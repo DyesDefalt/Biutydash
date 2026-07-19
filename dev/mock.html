@@ -39,6 +39,7 @@
           checkLicense: function() { setTimeout(function() { onOk({ok: false, message: 'This copy has no license key yet.'}); }, 80); },
           getUpdateInfo: function() { setTimeout(function() { onOk({updateAvailable: true, latest: '1.1.0', current: '1.0.0'}); }, 80); },
           saveLicenseKey: function() { setTimeout(function() { onOk({ok: true}); }, 80); },
+          hasAISettings: function() { setTimeout(function() { onOk(true); }, 60); },
           aiClassifyGoals: function() { setTimeout(function() { onOk({}); }, 50); }
         };
         return api;

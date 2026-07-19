@@ -55,6 +55,7 @@ node dev/test_dataservice.js   # runs the real .gs code against fixture tabs, wr
 node dev/server.js             # serve repo, then open http://localhost:8787/dev/mock.html
 node dev/qa_scan.js            # ship gate: AI-writing tells, dashes, emoji in shipped files
 node dev/deploy_maton.js --parent <sheetId>   # push all files into a bound script via the Maton gateway
+node dev/package.js            # build dist/BiutyDash-v<version>.zip, the buyer package
 ```
 
 `dev/mock.html` runs the full dashboard in a browser against fixture data with
@@ -75,13 +76,14 @@ annual security assessment.
 
 ### Distribution plan
 
-- International storefront: Gumroad (license keys come from here; USD pricing,
-  $59 launch, $79 regular).
-- Indonesian storefront: Mayar or Lynk.id with IDR pricing and local payment
-  methods (QRIS, bank transfer, e-wallets). These platforms do not issue
-  Gumroad-style license keys, so either skip the license field for local buyers
-  or generate Gumroad keys manually per sale. Keep the delivered file
-  identical on all stores so updates stay one build.
+- International storefront: Gumroad, USD 9.99 launch pricing (license keys
+  come from here when licensing is switched on; currently sold without keys,
+  buyers get a no-resale notice instead).
+- Indonesian storefront: Mayar or Lynk.id, Rp 99.000 with a 50% launch promo
+  capped at the first 10 buyers. No license keys for now; the package ships a
+  bilingual NOTICE.txt against resharing. Switch the license system on (set
+  GUMROAD_PRODUCT_ID) once sales justify it. Keep the delivered ZIP identical
+  on all stores so updates stay one build.
 - Promotion: adkivo.my.id and databridge.id for the marketing pages
   (`product/landing.md` is the draft copy), azzamadie.me for the personal
   angle: build-in-public posts, tutorials, and the demo video. Point every

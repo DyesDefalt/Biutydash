@@ -1,10 +1,8 @@
 # BiutyDash listing copy (Gumroad international, Mayar / Lynk.id for Indonesia)
 
-Pricing: $59 launch, $79 regular on Gumroad. For Mayar or Lynk.id, set an IDR
-price near the USD equivalent and round to a local-friendly number (for
-example Rp 899.000 launch, Rp 1.199.000 regular; adjust to taste before
-publishing). Same file everywhere: one-time purchase, single user, free
-updates for 1 year via re-download.
+Current launch pricing and the ready-to-paste store texts live in
+store-copy.md (Gumroad USD 9.99, Indonesia Rp 99.000 with a first-10-buyers
+promo). The long-form copy below is the full positioning reference
 
 For the Indonesian listings, translate the copy below to Bahasa Indonesia
 rather than publishing English; the structure and claims stay the same.

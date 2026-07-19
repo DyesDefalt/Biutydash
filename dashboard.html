@@ -161,6 +161,9 @@ tbody tr:hover{background:var(--accent-soft)}
 .notice ol{margin:4px 0 8px 18px;font-size:12.5px;line-height:1.8}
 .notice-dismiss{float:right}
 
+/* Footer */
+.footer-note{text-align:center;font-size:10.5px;color:var(--label);padding:18px 0 4px}
+
 /* Keyboard focus */
 .pill:focus-visible,.btn:focus-visible,.icon-btn:focus-visible,.chart-select:focus-visible,.date-input:focus-visible,thead th:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
@@ -384,6 +387,12 @@ function initDashboard(data) {
   buildLayout();
   renderNotices();
   update();
+
+  // AI availability decides whether the insights section offers the dynamic
+  // analysis layer. The key itself never reaches the client.
+  google.script.run.withSuccessHandler(function(ready) {
+    if (!!ready !== !!G.aiReady) { G.aiReady = !!ready; update(); }
+  }).hasAISettings();
 }
 
 /* ---------- Notices: first-run checklist, license, update ---------- */
@@ -415,9 +424,14 @@ function renderNotices() {
     area.appendChild(el);
   }).checkLicense();
 
-  // Update notice (silent unless a newer version is published).
+  // Update notice (silent unless a newer version is published) + footer version.
   google.script.run.withSuccessHandler(function(info) {
-    if (!info || !info.updateAvailable) return;
+    if (!info) return;
+    var foot = document.getElementById('footerNote');
+    if (foot && info.current) {
+      foot.textContent = 'BiutyDash v' + info.current + ' · Licensed for a single user. Please do not redistribute or resell.';
+    }
+    if (!info.updateAvailable) return;
     var el = document.createElement('div');
     el.className = 'card notice';
     el.style.marginBottom = '14px';
@@ -735,6 +749,8 @@ function buildLayout() {
     '<input class="ai-input" id="aiInput" placeholder="Example: which platform has the best cost per install this month?">' +
     '<button class="btn" id="aiAskBtn" onclick="askAI()">Ask</button></div>' +
     '<div class="ai-response" id="aiResponse" style="display:none"></div></div>', false);
+
+  html += '<div class="footer-note" id="footerNote">BiutyDash · Licensed for a single user. Please do not redistribute or resell.</div>';
 
   document.getElementById('app').innerHTML = html;
 
@@ -1091,14 +1107,19 @@ function renderRetention(agg) {
 
 /* ---------- Insights (rule-based, English) ---------- */
 function renderInsights(sets, agg) {
-  var lines = [];
-  function add(icon, text) { lines.push({icon: icon, text: text}); }
+  // Static layer: rule-based and intentionally limited. Anomaly alerts,
+  // best highlights, and a short list of next steps. The AI layer below it
+  // (when the user configured an API key) goes deeper and is dynamic.
+  var alerts = [], highlights = [], steps = [];
+  function add(icon, text) {
+    if (icon === '!') alerts.push({icon: icon, text: text});
+    else if (icon === '>') steps.push({icon: icon, text: text});
+    else highlights.push({icon: icon, text: text});
+  }
   var f = G.fmts;
   var B = G.benchmarks;
   var installsLabel = label('mmp_installs', 'installs');
   var purchasesLabel = label('mmp_purchases', 'purchases');
-
-  lines.push({group: 'Funnel drop-off'});
   var ctr = BD.safeDiv(agg.clicks, agg.impressions) * 100;
   if (agg.impressions) {
     if (ctr < B.ctrGood) add('!', 'CTR is ' + ctr.toFixed(2) + '%, under the ' + B.ctrGood + '-' + B.ctrGreat + '% range typical for this vertical. Creative refresh and headline tests are the usual fix.');
@@ -1126,7 +1147,6 @@ function renderInsights(sets, agg) {
     else add('+', 'Uninstall rate is ' + uninstallRate.toFixed(1) + '%, within the normal range.');
   }
 
-  lines.push({group: 'Highlights'});
   var byCamp = {};
   sets.ads.forEach(function(r) {
     byCamp[r.campaign] = (byCamp[r.campaign] || 0) + (r.cost || 0);
@@ -1155,15 +1175,81 @@ function renderInsights(sets, agg) {
   if (mmpInstalls && agg.clicks && c2i < B.c2iGood) actions.push('Rework the landing step: screenshots, headline, and load speed before touching bids.');
   if (uninstallRate > B.uninstallHigh) actions.push('Audit crashes and onboarding. Retention problems undo acquisition spend.');
   if (agg.mmp_revenue && agg.roas < B.roasBreakEven) actions.push('Move budget toward the campaigns and groups with above-average ROAS in the table below.');
-  if (actions.length) {
-    lines.push({group: 'Suggested next steps'});
-    actions.forEach(function(a) { add('>', a); });
-  }
+  actions.forEach(function(a) { add('>', a); });
 
-  document.getElementById('insightsBody').innerHTML = lines.map(function(l) {
-    if (l.group) return '<div class="insight-group-title">' + l.group + '</div>';
-    return '<div class="insight-line"><span class="insight-icon ' + (l.icon === '!' ? 'warn' : l.icon === '+' ? 'good' : '') + '">' + l.icon + '</span><span>' + BD.esc(l.text) + '</span></div>';
-  }).join('') || '<div class="empty-note">Not enough data for insights yet.</div>';
+  function block(title, arr, emptyText) {
+    var body = arr.length ? arr.map(function(l) {
+      return '<div class="insight-line"><span class="insight-icon ' + (l.icon === '!' ? 'warn' : l.icon === '+' ? 'good' : '') + '">' + l.icon + '</span><span>' + BD.esc(l.text) + '</span></div>';
+    }).join('') : '<div class="insight-line"><span class="insight-icon good">+</span><span>' + emptyText + '</span></div>';
+    return '<div class="insight-group-title">' + title + '</div>' + body;
+  }
+  var html =
+    block('Anomaly alerts', alerts, 'No anomalies against the benchmarks for this vertical.') +
+    block('Best highlights', highlights, 'Not enough data for highlights yet.') +
+    block('Suggested next steps', steps, 'Nothing urgent. Keep the current setup running.');
+
+  // AI layer: static rules above are limited by design. With an API key
+  // configured, the analysis becomes dynamic and the next steps specific.
+  if (G.aiReady) {
+    html += '<div style="margin-top:12px">' +
+      '<button class="btn btn-sm" id="aiInsightBtn" onclick="generateAIInsights()">Generate detailed AI analysis</button>' +
+      '<div class="ai-response" id="aiInsightBody" style="display:' + (G.lastAIInsight ? 'block' : 'none') + ';margin-top:10px">' +
+      BD.esc(G.lastAIInsight || '') + '</div></div>';
+  } else {
+    html += '<div class="empty-note" style="margin-top:10px">These insights are rule-based and limited on purpose. ' +
+      'Add an API key under Biuty Dash, AI Settings, and this section can generate a detailed, data-specific analysis with prioritized next steps.</div>';
+  }
+  document.getElementById('insightsBody').innerHTML = html;
+}
+
+function generateAIInsights() {
+  var btn = document.getElementById('aiInsightBtn');
+  var out = document.getElementById('aiInsightBody');
+  btn.disabled = true;
+  btn.textContent = 'Analyzing...';
+  out.style.display = 'block';
+  out.textContent = 'Reading the filtered data...';
+
+  var sets = currentSets();
+  var agg = aggregate(sets);
+  var prev = prevPeriodAgg();
+  var campRows = campaignTableRows(sets);
+  var bySpend = campRows.slice().sort(function(a, b) { return b.cost - a.cost; });
+  function packRow(r) {
+    return {platform: r.platform, campaign: r.campaign, goal: r.goal, spend: r.cost,
+            impressions: r.impressions, clicks: r.clicks, ctr: r.ctr,
+            installs: r.mmp_installs, purchases: r.mmp_purchases, revenue: r.mmp_revenue, roas: r.roas};
+  }
+  var context = {
+    vertical: G.vertical.name,
+    dateRange: [G.state.from, G.state.to],
+    totals: agg,
+    previousPeriodTotals: prev || null,
+    topSpendCampaigns: bySpend.slice(0, 5).map(packRow),
+    worstRoasCampaigns: campRows.filter(function(r) { return r.cost > 0 && r.mmp_revenue > 0; })
+      .sort(function(a, b) { return a.roas - b.roas; }).slice(0, 5).map(packRow),
+    currency: (G.display && G.display.currency) || 'Rp'
+  };
+  var question = 'Act as a senior performance marketing analyst reviewing this ' + G.vertical.name +
+    ' account. Using only the numbers in the context, write three short sections: ' +
+    '1) Anomaly alerts: what looks wrong or unusual, with the numbers that prove it. ' +
+    '2) Best highlights: what is working and deserves more budget. ' +
+    '3) Next steps: 3 to 6 prioritized, concrete actions with the specific campaign or metric each one targets and the expected effect. ' +
+    'Reference campaigns by name. No generic advice, no filler, plain text only.';
+
+  google.script.run
+    .withSuccessHandler(function(answer) {
+      G.lastAIInsight = answer || 'No response received.';
+      out.textContent = G.lastAIInsight;
+      btn.disabled = false;
+      btn.textContent = 'Regenerate analysis';
+    })
+    .withFailureHandler(function(e) {
+      out.textContent = 'Error: ' + (e.message || e);
+      btn.disabled = false;
+      btn.textContent = 'Generate detailed AI analysis';
+    })
+    .askAI(question, context);
 }
 
 /* ---------- Doughnut ---------- */

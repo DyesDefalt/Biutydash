@@ -102,6 +102,13 @@ function getAISettings() {
   return JSON.parse(raw);
 }
 
+// Lets the dashboard know whether AI insights are available, without ever
+// sending the API key to the client.
+function hasAISettings() {
+  var s = getAISettings();
+  return !!(s && s.endpoint && s.apiKey);
+}
+
 function askAI(question, contextData) {
   var settings = getAISettings();
   if (!settings || !settings.endpoint || !settings.apiKey) {

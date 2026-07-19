@@ -1,0 +1,96 @@
+# BiutyDash
+
+Version 1.0.0
+
+An interactive, multi-platform ads dashboard that runs inside Google Sheets.
+Reads the daily exports you already download (Google Ads, Meta, TikTok, GA4,
+AppsFlyer, or anything with a date and a campaign column), joins them by
+campaign name, and renders KPI cards, funnels, retention, insights and
+breakdown tables in a dialog. Configured through a sidebar. No connectors,
+no subscription, data never leaves the spreadsheet.
+
+Buyers: read `product/BUYER-GUIDE.md`. This file covers the codebase.
+
+## Files
+
+| File | Ships to Apps Script | Purpose |
+|------|---|---------|
+| `Code.gs` | yes | Menu, dialogs, version and update check, AI proxy, authorize() helper |
+| `ConfigService.gs` | yes | Chunked config storage in Document Properties, legacy migration |
+| `DataService.gs` | yes | Sheet reading, normalization, auto-detection, zero-config first run |
+| `License.gs` | yes | Optional Gumroad license check (disabled until a product id is set) |
+| `Demo.gs` | yes | Seeded demo data generator plus demo configuration |
+| `js_shared.html` | yes | Shared client JS: campaign key join, goal parser, formula engine, aggregation safety, vertical presets |
+| `sidebar.html` | yes | Config wizard: Sources, Fields, Display, Actions |
+| `dashboard.html` | yes | The dashboard (Chart.js, Tom Select, dark and light themes) |
+| `setApiKey.html` | yes | AI endpoint and key settings |
+| `appsscript.json` | yes | Manifest. Scopes stay sensitive-only: currentonly, container.ui, external_request |
+| `dev/` | no | Local test harness, fixtures, QA gate, Maton deployer |
+| `product/` | no | Listing copy, landing copy, buyer guide, license text |
+
+## Architecture
+
+Server (Apps Script) reads configured tabs once per load, normalizes dates to
+ISO and numbers to floats, and returns compact arrays. The client joins ads
+rows with MMP and web-analytics rows by a normalized campaign key, classifies
+goals from naming-convention rules, and does all filtering and aggregation in
+the dialog. Config lives in Document Properties, chunked under the 9 KB per
+property limit.
+
+Aggregation safety: every metric carries an aggregation type. Base metrics
+sum. Ratios (CTR, CPC, ROAS and friends) are always recomputed from summed
+components and never summed themselves. Averages (ARPU, DAU/MAU, frequency)
+average across rows and are labeled as such. Unique counts show a dash for
+totals. The sidebar detects rate-like column headers on mapping and picks a
+safe aggregation with an explanation.
+
+Vertical presets (ecommerce, lead generation, mobile app, SaaS, local,
+awareness) seed KPI selection, metric labels, section layout and insight
+benchmarks. Everything a preset sets remains editable.
+
+## Development
+
+```
+node dev/test_dataservice.js   # runs the real .gs code against fixture tabs, writes dev/payload.json
+node dev/server.js             # serve repo, then open http://localhost:8787/dev/mock.html
+node dev/qa_scan.js            # ship gate: AI-writing tells, dashes, emoji in shipped files
+node dev/deploy_maton.js --parent <sheetId>   # push all files into a bound script via the Maton gateway
+```
+
+`dev/mock.html` runs the full dashboard in a browser against fixture data with
+`google.script.run` stubbed, so client changes are testable without touching
+Apps Script.
+
+## Selling notes
+
+Sold as a copy-the-Sheet bundle: buyers get the code and a frozen copy, and
+fetch updates by re-downloading (the dashboard shows a notice when
+`UPDATE_INFO_URL` in `Code.gs` points at a version JSON). The Gumroad license
+check in `License.gs` activates when `GUMROAD_PRODUCT_ID` is set; it is a
+deterrent against casual resharing, not copy protection, and it fails open so
+a network problem never locks out a buyer. Keep scopes sensitive-only: do not
+enable the Sheets Advanced Service or call Google REST APIs with a token, both
+of which escalate to restricted scopes and, on the Marketplace route, a paid
+annual security assessment.
+
+### Distribution plan
+
+- International storefront: Gumroad (license keys come from here; USD pricing,
+  $59 launch, $79 regular).
+- Indonesian storefront: Mayar or Lynk.id with IDR pricing and local payment
+  methods (QRIS, bank transfer, e-wallets). These platforms do not issue
+  Gumroad-style license keys, so either skip the license field for local buyers
+  or generate Gumroad keys manually per sale. Keep the delivered file
+  identical on all stores so updates stay one build.
+- Promotion: adkivo.my.id and databridge.id for the marketing pages
+  (`product/landing.md` is the draft copy), azzamadie.me for the personal
+  angle: build-in-public posts, tutorials, and the demo video. Point every
+  channel at the same checkout links and keep UTM tags on them so GA4 shows
+  which site sells.
+- Keep the GitHub repository private. The repository contains the entire
+  product; a public repo is a free copy of the thing being sold.
+
+Roadmap options, in the order the economics favor them: move core logic behind
+a Web App on the seller account (hides code, enables instant updates and real
+license enforcement), then a Google Workspace Marketplace listing (OAuth
+verification takes 2 to 3 weeks; billing must stay external).

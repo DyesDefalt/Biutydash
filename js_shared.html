@@ -1,0 +1,264 @@
+<script>
+// Biuty Dash - shared client helpers (included in sidebar.html and dashboard.html
+// via <?!= include('js_shared') ?>). Plain script, no dependencies.
+var BD = (function() {
+  'use strict';
+
+  // Robust number parse: strips thousands separators, %, currency, lone dashes.
+  function num(v) {
+    if (typeof v === 'number') return isNaN(v) ? 0 : v;
+    if (v === null || v === undefined || v === '') return 0;
+    var s = String(v).replace(/,/g, '').replace(/%/g, '').replace(/Rp/gi, '').trim();
+    if (s === '-' || s === '') return 0;
+    var n = Number(s);
+    return isNaN(n) ? 0 : n;
+  }
+
+  // Normalized join key for campaign names across sources (ads vs MMP vs GA4
+  // exports differ in case, URL-encoding, trailing rate tokens like "/127770").
+  function campaignKey(v) {
+    return String(v || '').trim()
+      .replace(/%20/g, ' ').replace(/%2F/gi, '/')
+      .replace(/\s+/g, ' ')
+      .replace(/(?:\/[0-9]+(?:\.[0-9]+)?)+$/g, '')
+      .replace(/_+$/g, '')
+      .toLowerCase();
+  }
+
+  // Classify a campaign name into a goal via ordered {pattern, goal} regex rules.
+  function goalOf(name, rules) {
+    var c = name || '';
+    for (var i = 0; i < (rules || []).length; i++) {
+      try {
+        if (new RegExp(rules[i].pattern, 'i').test(c)) return rules[i].goal;
+      } catch (e) { /* bad user pattern: skip */ }
+    }
+    return 'Other';
+  }
+
+  function tokenize(name, delimiter) {
+    return String(name || '').split(delimiter || '_').map(function(t) { return t.trim(); });
+  }
+
+  // Value of a naming-convention dimension (1-based token position) for a campaign.
+  function dimValue(name, position, delimiter) {
+    var toks = tokenize(name, delimiter);
+    var t = toks[position - 1];
+    return (t === undefined || t === '') ? '(none)' : t;
+  }
+
+  // --- Custom metric formula engine ---------------------------------------
+  // Grammar: expr := term (('+'|'-') term)* ; term := factor (('*'|'/') factor)* ;
+  // factor := NUMBER | IDENT | '(' expr ')' | '-' factor
+  // Division by zero yields 0 (marketing convention: no installs -> CPI hidden).
+  function parseFormula(src) {
+    var tokens = [];
+    var re = /\s*(?:(\d+\.?\d*)|([A-Za-z_][A-Za-z0-9_]*)|([+\-*/()]))/g;
+    var m, consumed = 0;
+    while ((m = re.exec(src)) !== null) {
+      if (m.index !== consumed) return {ok: false, error: 'Unexpected character at position ' + consumed};
+      consumed = re.lastIndex;
+      if (m[1] !== undefined) tokens.push({t: 'num', v: parseFloat(m[1])});
+      else if (m[2] !== undefined) tokens.push({t: 'id', v: m[2]});
+      else tokens.push({t: 'op', v: m[3]});
+    }
+    if (consumed < src.replace(/\s+$/, '').length) {
+      return {ok: false, error: 'Unexpected character at position ' + consumed};
+    }
+    if (!tokens.length) return {ok: false, error: 'Empty formula'};
+
+    var pos = 0;
+    var vars = {};
+    function peek() { return tokens[pos]; }
+    function take() { return tokens[pos++]; }
+    function expr() {
+      var node = term();
+      while (peek() && peek().t === 'op' && (peek().v === '+' || peek().v === '-')) {
+        var op = take().v, right = term();
+        node = {op: op, l: node, r: right};
+      }
+      return node;
+    }
+    function term() {
+      var node = factor();
+      while (peek() && peek().t === 'op' && (peek().v === '*' || peek().v === '/')) {
+        var op = take().v, right = factor();
+        node = {op: op, l: node, r: right};
+      }
+      return node;
+    }
+    function factor() {
+      var tk = peek();
+      if (!tk) throw new Error('Unexpected end of formula');
+      if (tk.t === 'num') { take(); return {val: tk.v}; }
+      if (tk.t === 'id') { take(); vars[tk.v] = 1; return {ref: tk.v}; }
+      if (tk.t === 'op' && tk.v === '(') {
+        take();
+        var node = expr();
+        if (!peek() || peek().v !== ')') throw new Error('Missing closing parenthesis');
+        take();
+        return node;
+      }
+      if (tk.t === 'op' && tk.v === '-') { take(); return {op: 'neg', l: factor()}; }
+      throw new Error('Unexpected token "' + tk.v + '"');
+    }
+
+    var ast;
+    try {
+      ast = expr();
+      if (pos < tokens.length) return {ok: false, error: 'Unexpected token "' + tokens[pos].v + '"'};
+    } catch (e) {
+      return {ok: false, error: e.message};
+    }
+
+    function run(node, lookup) {
+      if (node.val !== undefined) return node.val;
+      if (node.ref !== undefined) return num(lookup(node.ref));
+      var l = run(node.l, lookup);
+      if (node.op === 'neg') return -l;
+      var r = run(node.r, lookup);
+      if (node.op === '+') return l + r;
+      if (node.op === '-') return l - r;
+      if (node.op === '*') return l * r;
+      return r === 0 ? 0 : l / r; // '/'
+    }
+
+    return {
+      ok: true,
+      vars: Object.keys(vars),
+      eval: function(values) {
+        return run(ast, function(k) { return values[k]; });
+      }
+    };
+  }
+
+  // --- Formatters ----------------------------------------------------------
+  // makeFormatters({currency:'Rp', locale:'id-ID'}) -> {cur, pct, int, ratio, val}
+  function makeFormatters(display) {
+    var cur = (display && display.currency) || 'Rp';
+    var loc = (display && display.locale) || 'id-ID';
+    function fmtInt(n) {
+      return (n === null || n === undefined || isNaN(n)) ? '-' : Math.round(n).toLocaleString(loc);
+    }
+    function fmtCur(n) {
+      return (n === null || n === undefined || isNaN(n)) ? '-' : cur + ' ' + Math.round(n).toLocaleString(loc);
+    }
+    function fmtPct(n) {
+      return (n === null || n === undefined || isNaN(n)) ? '-' : n.toFixed(2) + '%';
+    }
+    function fmtRatio(n) {
+      return (n === null || n === undefined || isNaN(n)) ? '-' : n.toFixed(2) + 'x';
+    }
+    function fmtVal(n, type) {
+      if (n === 0 || n === null || n === undefined || isNaN(n)) return '-';
+      if (type === 'currency') return fmtCur(n);
+      if (type === 'percent' || type === 'pct') return fmtPct(n);
+      if (type === 'ratio') return fmtRatio(n);
+      return fmtInt(n);
+    }
+    return {cur: fmtCur, pct: fmtPct, int: fmtInt, ratio: fmtRatio, val: fmtVal};
+  }
+
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function safeDiv(a, b) { return b ? a / b : 0; }
+
+  // --- Aggregation safety ---------------------------------------------------
+  // Ratios, averages and unique counts must never be summed across rows.
+  // Detect likely non-additive columns from their header so the mapping UI can
+  // pick a safe aggregation and explain why.
+  var RATE_RE = /%|rate|ctr|cvr|vtr|roas|cpm|cpc|cpa|cpl|cpi|cpp|cps|cpv|per (user|click|view|session)|score|position|rank|index/i;
+  var AVG_RE = /freq|dau|mau|arpu|arppu|avg|average|mean|ltv/i;
+  var UNIQUE_RE = /unique|reach|distinct|deduplicat/i;
+
+  // Returns 'sum' | 'avg' | 'unique' for a column header.
+  function detectAgg(header) {
+    var h = String(header || '');
+    if (UNIQUE_RE.test(h)) return 'unique';
+    if (RATE_RE.test(h) || AVG_RE.test(h)) return 'avg';
+    return 'sum';
+  }
+
+  // One-line explanation for a chosen aggregation, used by mapping UI + tooltips.
+  var AGG_NOTES = {
+    sum: '',
+    ratio: 'Recomputed from totals, never summed.',
+    avg: 'Averaged across rows, not summed. Treat totals as approximate.',
+    unique: 'Unique counts cannot be added across rows or days without double-counting. No total is shown.'
+  };
+
+  // --- Vertical presets -------------------------------------------------------
+  // Each preset seeds labels, KPI selection/order, funnel stages and insight
+  // benchmarks so the dashboard reads natively for that industry.
+  var VERTICALS = {
+    custom: {
+      name: 'Custom / General',
+      labels: {},
+      kpis: null, // keep whatever is visible
+      sections: {retention: true},
+      benchmarks: {ctrGood: 2, ctrGreat: 5, roasBreakEven: 100, c2iGood: 5, s2pGood: 2, uninstallHigh: 20}
+    },
+    ecommerce: {
+      name: 'Ecommerce / DTC',
+      labels: {mmp_purchases: 'Purchases', mmp_revenue: 'Revenue', web_purchases: 'Web orders', mmp_sessions: 'App sessions'},
+      kpis: ['cost', 'impressions', 'clicks', 'mmp_revenue', 'roas', 'mmp_purchases', 'web_purchases', 'web_sessions'],
+      sections: {retention: false},
+      benchmarks: {ctrGood: 1.5, ctrGreat: 3, roasBreakEven: 100, c2iGood: 3, s2pGood: 2, uninstallHigh: 25}
+    },
+    leadgen: {
+      name: 'Lead Generation',
+      labels: {purchases: 'Leads (ads)', webPurchases: 'Leads (web)', mmp_purchases: 'Qualified leads', web_purchases: 'Leads', web_sessions: 'Landing sessions'},
+      kpis: ['cost', 'impressions', 'clicks', 'web_sessions', 'web_purchases', 'mmp_purchases'],
+      sections: {retention: false},
+      benchmarks: {ctrGood: 2, ctrGreat: 5, roasBreakEven: 100, c2iGood: 5, s2pGood: 3, uninstallHigh: 25}
+    },
+    app: {
+      name: 'Mobile App / Gaming',
+      labels: {},
+      kpis: ['cost', 'impressions', 'clicks', 'mmp_installs', 'mmp_sessions', 'mmp_purchases', 'mmp_revenue', 'roas', 'mmp_uninstalls'],
+      sections: {retention: true},
+      benchmarks: {ctrGood: 1, ctrGreat: 3, roasBreakEven: 100, c2iGood: 5, s2pGood: 2, uninstallHigh: 20}
+    },
+    saas: {
+      name: 'SaaS / Subscription',
+      labels: {web_purchases: 'Trial signups', mmp_purchases: 'Paid conversions', mmp_sessions: 'Product sessions'},
+      kpis: ['cost', 'impressions', 'clicks', 'web_sessions', 'web_purchases', 'mmp_purchases', 'roas'],
+      sections: {retention: true},
+      benchmarks: {ctrGood: 1.5, ctrGreat: 4, roasBreakEven: 100, c2iGood: 4, s2pGood: 2, uninstallHigh: 30}
+    },
+    local: {
+      name: 'Local / Services',
+      labels: {web_purchases: 'Bookings and calls', web_sessions: 'Site visits', mmp_purchases: 'Bookings (app)'},
+      kpis: ['cost', 'impressions', 'clicks', 'web_sessions', 'web_purchases'],
+      sections: {retention: false},
+      benchmarks: {ctrGood: 3, ctrGreat: 6, roasBreakEven: 100, c2iGood: 5, s2pGood: 4, uninstallHigh: 25}
+    },
+    awareness: {
+      name: 'Awareness / Branding',
+      labels: {views: 'Video views', engagements: 'Engagements'},
+      kpis: ['impressions', 'cost', 'views', 'engagements', 'clicks'],
+      sections: {retention: false},
+      benchmarks: {ctrGood: 0.5, ctrGreat: 1.5, roasBreakEven: 100, c2iGood: 5, s2pGood: 2, uninstallHigh: 25}
+    }
+  };
+
+  return {
+    num: num,
+    campaignKey: campaignKey,
+    goalOf: goalOf,
+    tokenize: tokenize,
+    dimValue: dimValue,
+    parseFormula: parseFormula,
+    makeFormatters: makeFormatters,
+    esc: esc,
+    safeDiv: safeDiv,
+    detectAgg: detectAgg,
+    AGG_NOTES: AGG_NOTES,
+    VERTICALS: VERTICALS
+  };
+})();
+</script>

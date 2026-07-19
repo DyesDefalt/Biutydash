@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.min.css">
+<?!= include('js_shared') ?>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --accent:#0d9488;--accent-soft:rgba(13,148,136,.12);
+  --bg:#0b0f19;--card:#131726;--card-border:#232838;--input-bg:#0f1320;
+  --text:#e2e8f0;--muted:#9daebe;--label:#8494a8;--grid:#1e2536;
+  --green:#10b981;--amber:#f59e0b;--red:#ef4444;--blue:#3b82f6;
+  --radius:12px;--shadow:0 1px 3px rgba(0,0,0,.3)
+}
+html[data-theme="light"]{
+  --bg:#f1f5f9;--card:#ffffff;--card-border:#e2e8f0;--input-bg:#f8fafc;
+  --text:#0f172a;--muted:#42566e;--label:#526078;--grid:#e2e8f0;
+  --shadow:0 1px 3px rgba(15,23,42,.08)
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:13px;line-height:1.5}
+input,select,button,textarea{font-family:inherit;font-size:inherit;color:inherit}
+.lbl{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--label);font-weight:600}
+.card{background:var(--card);border:1px solid var(--card-border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+.btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:7px 16px;cursor:pointer;font-weight:600;font-size:12px}
+.btn:hover{filter:brightness(1.1)}
+.btn:active{transform:scale(.97)}
+.btn-ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.btn-sm{padding:4px 10px;font-size:11px}
+
+/* Header */
+.header{position:sticky;top:0;z-index:100;background:var(--card);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;border-bottom:1px solid var(--card-border);flex-wrap:wrap}
+.header-left{display:flex;align-items:center;gap:12px;min-width:0}
+.accent-bar{width:4px;height:30px;border-radius:2px;background:var(--accent);flex-shrink:0}
+.brand{font-size:18px;font-weight:700}
+.brand em{font-style:normal;color:var(--accent)}
+.brand-sub{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--label)}
+.header-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.status-chip{font-size:11px;color:var(--muted);background:var(--input-bg);border:1px solid var(--card-border);border-radius:8px;padding:5px 10px}
+.icon-btn{background:var(--input-bg);border:1px solid var(--card-border);border-radius:8px;padding:5px 9px;cursor:pointer;font-size:13px}
+
+.content{padding:16px 20px 48px;max-width:1500px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+
+/* Filters */
+.filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px}
+.filter-card{padding:12px 14px}
+.filter-card .lbl{display:block;margin-bottom:8px}
+.date-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.date-input{background:var(--input-bg);border:1px solid var(--card-border);border-radius:8px;color:var(--text);padding:6px 10px;font-size:12px}
+html[data-theme="dark"] .date-input::-webkit-calendar-picker-indicator{filter:invert(.7)}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pill{padding:5px 13px;border-radius:16px;border:1px solid var(--card-border);background:transparent;color:var(--muted);cursor:pointer;font-size:11px;font-weight:600;transition:all .12s}
+.pill.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.pill:hover:not(.active){border-color:var(--label)}
+.clear-link{font-size:11px;color:var(--accent);cursor:pointer;background:none;border:none;font-weight:600;float:right}
+
+/* Tom Select dark adaptation */
+.ts-wrapper .ts-control{background:var(--input-bg);border:1px solid var(--card-border);border-radius:8px;color:var(--text);font-size:12px;padding:6px 8px;box-shadow:none}
+.ts-dropdown{background:var(--card);border:1px solid var(--card-border);color:var(--text);font-size:12px;z-index:200}
+.ts-dropdown .option.active{background:var(--accent-soft);color:var(--text)}
+.ts-control input{color:var(--text)!important;font-size:12px}
+.ts-wrapper.multi .ts-control>div{background:var(--accent-soft);color:var(--text);border-radius:5px;font-size:11px}
+.ts-wrapper.multi .ts-control>div .remove{border-left:1px solid var(--card-border)}
+
+/* KPI */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.kpi-card{padding:12px 14px;position:relative}
+.kpi-card .val{font-size:21px;font-weight:700;margin-top:2px;word-break:break-word}
+.kpi-card.hero{grid-column:span 2}
+.kpi-card.hero .val{font-size:25px;color:var(--accent)}
+.delta{font-size:10px;font-weight:700;padding:1px 7px;border-radius:9px;margin-left:6px;vertical-align:middle;white-space:nowrap}
+.delta.up{background:rgba(16,185,129,.14);color:var(--green)}
+.delta.down{background:rgba(239,68,68,.13);color:var(--red)}
+.delta.flat{background:var(--input-bg);color:var(--muted)}
+
+/* Sections */
+.section-title{display:flex;align-items:center;gap:8px;cursor:pointer;padding:4px 0;font-size:14px;font-weight:700;border:none;background:none;width:100%;color:var(--text);text-align:left}
+.section-title .arrow{transition:transform .2s;font-size:10px;color:var(--label)}
+.section-title.open .arrow{transform:rotate(90deg)}
+.section-title .sub{font-size:11px;font-weight:400;color:var(--muted);margin-left:4px}
+.section-body{display:none}
+.section-body.open{display:block}
+
+/* Trend */
+.chart-header{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.chart-select{background:var(--input-bg);border:1px solid var(--card-border);border-radius:8px;color:var(--text);padding:5px 8px;font-size:12px}
+.chart-box{position:relative;width:100%;height:320px}
+
+/* Funnels */
+.funnel-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+.funnel-stage{position:relative;border-radius:8px;padding:9px 13px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:38px;font-size:12px;font-weight:600;overflow:hidden;border:1px solid var(--card-border)}
+.funnel-bar{position:absolute;inset:0;border-radius:8px;pointer-events:none}
+.funnel-label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:relative;z-index:1}
+.funnel-pct{font-size:10px;color:var(--muted);white-space:nowrap;position:relative;z-index:1}
+.dropoff{font-size:10px;font-weight:700;padding:1px 7px;border-radius:4px}
+.dropoff.green{background:rgba(16,185,129,.15);color:var(--green)}
+.dropoff.amber{background:rgba(245,158,11,.15);color:var(--amber)}
+.dropoff.red{background:rgba(239,68,68,.15);color:var(--red)}
+
+/* Retention */
+.retention-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.retention-card .big{font-size:26px;font-weight:700;color:var(--accent)}
+.retention-card .bench{font-size:11px;color:var(--muted);margin-top:2px}
+
+/* Insights */
+.insight-line{display:flex;gap:10px;padding:5px 0;font-size:12.5px;line-height:1.55;border-bottom:1px dashed var(--card-border)}
+.insight-line:last-child{border-bottom:none}
+.insight-icon{flex-shrink:0;width:16px;height:16px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;background:var(--input-bg);color:var(--muted);margin-top:2px}
+.insight-icon.warn{background:rgba(245,158,11,.15);color:var(--amber)}
+.insight-icon.good{background:rgba(16,185,129,.14);color:var(--green)}
+.insight-group-title{font-size:12px;font-weight:700;color:var(--accent);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+.insight-group-title:first-child{margin-top:0}
+
+/* Doughnut */
+.doughnut-wrap{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+.doughnut-box{position:relative;width:260px;height:260px;flex-shrink:0}
+.doughnut-legend{display:flex;flex-direction:column;gap:6px}
+.legend-item{display:flex;align-items:center;gap:8px;font-size:12px}
+.legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+
+/* Efficiency */
+.calc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.calc-card{padding:10px 12px}
+.calc-card .lbl{font-size:9px}
+.calc-card .val{font-size:15px;font-weight:700;margin-top:2px}
+
+/* Tables */
+.table-tools{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.table-wrap{overflow:auto;border-radius:var(--radius);border:1px solid var(--card-border);max-height:520px}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+thead th{position:sticky;top:0;background:var(--card);font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--label);font-weight:600;padding:9px 10px;text-align:right;white-space:nowrap;z-index:10;border-bottom:1px solid var(--card-border);cursor:pointer;user-select:none}
+thead th.txt{text-align:left}
+thead th:hover{color:var(--text)}
+tbody td{padding:7px 10px;border-bottom:1px solid var(--grid);white-space:nowrap;text-align:right}
+tbody td.txt{text-align:left;max-width:280px;overflow:hidden;text-overflow:ellipsis}
+tbody tr:hover{background:var(--accent-soft)}
+.sort-ind{font-size:9px;margin-left:3px}
+
+/* AI */
+.ai-input-row{display:flex;gap:8px}
+.ai-input{flex:1;background:var(--input-bg);border:1px solid var(--card-border);border-radius:8px;color:var(--text);padding:8px 12px;font-size:13px}
+.ai-response{margin-top:12px;padding:14px;background:var(--input-bg);border-radius:8px;border:1px solid var(--card-border);font-size:13px;line-height:1.6;white-space:pre-wrap}
+
+/* Loading / empty */
+.loading{display:flex;align-items:center;justify-content:center;height:60vh;color:var(--muted);font-size:14px;flex-direction:column;gap:14px}
+.spinner{width:26px;height:26px;border:3px solid var(--card-border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty-note{color:var(--muted);padding:12px;font-size:12px}
+
+/* Aggregation badges */
+.agg-badge{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border-radius:50%;border:1px solid var(--label);color:var(--label);font-size:9px;font-weight:700;font-style:normal;cursor:help;vertical-align:1px;margin-left:2px}
+.agg-badge.warn{border-color:var(--amber);color:var(--amber)}
+
+/* Notices (setup checklist, license, update) */
+.notice{border-left:3px solid var(--accent);padding:12px 16px}
+.notice .lbl{margin-bottom:6px;display:block}
+.notice ol{margin:4px 0 8px 18px;font-size:12.5px;line-height:1.8}
+.notice-dismiss{float:right}
+
+/* Keyboard focus */
+.pill:focus-visible,.btn:focus-visible,.icon-btn:focus-visible,.chart-select:focus-visible,.date-input:focus-visible,thead th:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--card-border);border-radius:4px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="accent-bar"></div>
+    <div>
+      <div class="brand" id="brandName">Dashboard</div>
+      <div class="brand-sub" id="brandSub">Multi-Channel Performance</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="status-chip" id="statusChip">Loading…</div>
+    <button class="icon-btn" id="themeBtn" title="Toggle theme">Dark</button>
+    <button class="btn" onclick="loadData()">Refresh</button>
+  </div>
+</div>
+
+<div class="content" id="app">
+  <div class="loading" id="loadingState"><div class="spinner"></div>Loading data…</div>
+</div>
+
+<script>
+/* globals google, Chart, TomSelect, BD */
+'use strict';
+
+var G = {
+  raw: null,            // server payload
+  records: [],          // ads rows (objects)
+  mmpRows: [],
+  webRows: [],
+  groupMap: {},         // campaignKey -> {group:1}
+  allGroups: [],
+  config: {},
+  display: {},
+  fmts: null,
+  customMetrics: [],    // compiled
+  dims: [],             // naming dimensions
+  mmpTag: 'MMP', webTag: 'Web',
+  charts: {},
+  tomSelect: null,
+  state: {
+    from: '', to: '',
+    platforms: {},      // active set; empty = all
+    goals: {},
+    groups: {},
+    dims: {},           // dimName -> {value:1}
+    theme: localStorage.getItem('bd_theme') || 'dark',
+    trend1: 'cost', trend2: 'impressions',
+    sort: {campaign: {col: 'cost', dir: -1}, adset: {col: 'cost', dir: -1}, daily: {col: 'date', dir: 1}},
+    showAll: {campaign: false, adset: false}
+  },
+  minDate: '', maxDate: ''
+};
+
+document.documentElement.dataset.theme = G.state.theme;
+document.getElementById('themeBtn').textContent = G.state.theme === 'dark' ? 'Dark' : 'Light';
+document.getElementById('themeBtn').addEventListener('click', function() {
+  G.state.theme = G.state.theme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('bd_theme', G.state.theme);
+  document.documentElement.dataset.theme = G.state.theme;
+  this.textContent = G.state.theme === 'dark' ? 'Dark' : 'Light';
+  update();
+});
+
+/* ---------- Load ---------- */
+function loadData() {
+  var chip = document.getElementById('statusChip');
+  chip.textContent = 'Loading sheets…';
+  google.script.run
+    .withSuccessHandler(initDashboard)
+    .withFailureHandler(function(e) {
+      chip.textContent = 'Error';
+      document.getElementById('app').innerHTML =
+        '<div class="card" style="margin:40px auto;max-width:520px;text-align:center">' +
+        '<p style="color:var(--red);font-weight:600">Failed to load data</p>' +
+        '<p style="color:var(--muted);font-size:12px;margin-top:8px">' + BD.esc(e.message || e) + '</p></div>';
+    })
+    .getDashboardData();
+}
+loadData();
+
+function rowsToObjects(block) {
+  var cols = block.cols || [];
+  return (block.rows || []).map(function(r) {
+    var o = {};
+    for (var i = 0; i < cols.length; i++) o[cols[i]] = r[i];
+    return o;
+  });
+}
+
+function initDashboard(data) {
+  G.raw = data;
+  G.config = data.config || {};
+  G.display = G.config.display || {};
+  G.fmts = BD.makeFormatters(G.display);
+  var naming = G.config.naming || {delimiter: '_', dimensions: [], goalRules: []};
+  G.goalRules = naming.goalRules && naming.goalRules.length ? naming.goalRules : [
+    {pattern: 'Purchase', goal: 'Purchase'}, {pattern: 'Log In|Login', goal: 'Login'},
+    {pattern: 'Install|CPI', goal: 'Install'}, {pattern: 'Click|CPC', goal: 'Clicks'},
+    {pattern: 'View|CPV', goal: 'Views'}, {pattern: 'Reach|CPM', goal: 'Reach'}
+  ];
+  G.dims = (naming.dimensions || []).filter(function(d) { return d.name && d.position; });
+  G.delimiter = naming.delimiter || '_';
+
+  // Vertical preset: seeds labels, KPI set, section visibility, benchmarks.
+  G.vertical = BD.VERTICALS[G.display.vertical] || BD.VERTICALS.custom;
+  G.labels = {};
+  Object.keys(G.vertical.labels || {}).forEach(function(k) { G.labels[k] = G.vertical.labels[k]; });
+  Object.keys(G.display.labels || {}).forEach(function(k) {
+    if (G.display.labels[k]) G.labels[k] = G.display.labels[k];
+  });
+  G.benchmarks = G.vertical.benchmarks || BD.VERTICALS.custom.benchmarks;
+
+  // Source tags for labels (e.g. Appsflyer -> AF)
+  var sources = G.config.sources || [];
+  var mmpSrc = sources.filter(function(s) { return s.sourceType === 'mmp'; })[0];
+  var webSrc = sources.filter(function(s) { return s.sourceType === 'web'; })[0];
+  G.mmpTag = mmpSrc ? (mmpSrc.platform === 'Appsflyer' ? 'AF' : mmpSrc.platform) : 'MMP';
+  G.webTag = webSrc ? webSrc.platform : 'GA4';
+
+  // Compile custom metrics
+  G.customMetrics = (G.config.customMetrics || []).map(function(cm) {
+    var p = BD.parseFormula(cm.formula || '');
+    return {key: cm.key, label: cm.label || cm.key, format: cm.format || 'number', parsed: p};
+  }).filter(function(cm) { return cm.key && cm.parsed.ok; });
+
+  // Aggregation type per extra-metric key (prefixed like the payload columns).
+  // Anything not listed aggregates as a plain sum.
+  G.extraAgg = {};
+  sources.forEach(function(src) {
+    var prefix = src.sourceType === 'mmp' ? 'mmp_' : src.sourceType === 'web' ? 'web_' : '';
+    (src.extraMetrics || []).forEach(function(em) {
+      if (em.key) G.extraAgg[prefix + em.key] = em.agg || 'sum';
+    });
+  });
+
+  // Ads records
+  G.records = rowsToObjects(data.ads).map(function(r) {
+    r.key = BD.campaignKey(r.campaign);
+    r.goal = BD.goalOf(r.campaign, G.goalRules);
+    if (G.dims.length) {
+      r.dims = {};
+      G.dims.forEach(function(d) { r.dims[d.name] = BD.dimValue(r.campaign, d.position, G.delimiter); });
+    }
+    // Route generic "Conversions" (e.g. Google Ads) into install/purchase buckets by goal.
+    if (r.conversions) {
+      var srcCfg = sources.filter(function(s) { return s.platform === r.platform && s.sourceType === 'ads'; })[0];
+      if (!srcCfg || srcCfg.conversionRouting !== false) {
+        if (r.goal === 'Install') r.installs += r.conversions;
+        else if (r.goal === 'Purchase') {
+          if (/app|uac/i.test(r.campaign)) r.purchases += r.conversions;
+          else r.webPurchases += r.conversions;
+        }
+      }
+    }
+    return r;
+  });
+
+  // MMP records
+  G.mmpRows = rowsToObjects(data.mmp).map(function(r) {
+    r.key = BD.campaignKey(r.campaign);
+    r.goal = BD.goalOf(r.campaign, G.goalRules);
+    r.purchasesTotal = (r.purchases || 0) + (r.purchases2 || 0);
+    if (r.dauMau > 100) r.dauMau = 0; // sanity guard: percentages over 100 are export artifacts
+    return r;
+  });
+
+  // Web records
+  G.webRows = rowsToObjects(data.web).map(function(r) {
+    r.key = BD.campaignKey(r.campaign);
+    r.goal = BD.goalOf(r.campaign, G.goalRules);
+    return r;
+  });
+
+  // Groupings
+  G.groupMap = {};
+  var groupSet = {};
+  (data.groupings || []).forEach(function(pair) {
+    var grp = pair[0], key = BD.campaignKey(pair[1]);
+    if (!G.groupMap[key]) G.groupMap[key] = {};
+    G.groupMap[key][grp] = 1;
+    groupSet[grp] = 1;
+  });
+  G.allGroups = Object.keys(groupSet).sort();
+
+  // Date bounds
+  var dates = [];
+  G.records.forEach(function(r) { if (r.date) dates.push(r.date); });
+  G.mmpRows.forEach(function(r) { if (r.date) dates.push(r.date); });
+  G.webRows.forEach(function(r) { if (r.date) dates.push(r.date); });
+  dates.sort();
+  G.minDate = dates[0] || '';
+  G.maxDate = dates[dates.length - 1] || '';
+  if (!G.state.from) applyPreset(G.display.defaultDatePreset || 'all', true);
+
+  document.getElementById('brandName').innerHTML = BD.esc(G.display.brandName || 'Ad Performance');
+  var m = G.raw.meta || {};
+  document.getElementById('statusChip').textContent =
+    'Loaded ' + G.fmts.int(m.adRows || 0) + ' ad rows + ' + G.fmts.int(m.webRows || 0) + ' ' + G.webTag +
+    ' + ' + G.fmts.int(m.mmpRows || 0) + ' ' + G.mmpTag + ' + ' + (m.groupCount || 0) + ' groupings • ' +
+    new Date().toLocaleTimeString();
+  if (m.errors && m.errors.length) {
+    document.getElementById('statusChip').textContent += ' | Warning: ' + m.errors.join('; ');
+  }
+  if (G.display.accentColor) {
+    document.documentElement.style.setProperty('--accent', G.display.accentColor);
+    var c = G.display.accentColor;
+    var rgb = parseInt(c.slice(1), 16);
+    document.documentElement.style.setProperty('--accent-soft',
+      'rgba(' + ((rgb >> 16) & 255) + ',' + ((rgb >> 8) & 255) + ',' + (rgb & 255) + ',.12)');
+  }
+
+  buildLayout();
+  renderNotices();
+  update();
+}
+
+/* ---------- Notices: first-run checklist, license, update ---------- */
+function renderNotices() {
+  var area = document.getElementById('noticeArea');
+  if (!area) return;
+  var html = '';
+  if (G.config && G.config.autoConfigured && !localStorage.getItem('bd_checklist_done')) {
+    html += '<div class="card notice" id="setupNotice" style="margin-bottom:14px">' +
+      '<button class="btn btn-ghost btn-sm notice-dismiss" onclick="dismissChecklist()">Done, hide this</button>' +
+      '<span class="lbl">First run: BiutyDash configured itself from your tabs</span>' +
+      '<ol>' +
+      '<li>Check the numbers below against one of your source tabs.</li>' +
+      '<li>Open the sidebar (Biuty Dash menu) to adjust column mappings if anything looks off.</li>' +
+      '<li>Pick your industry preset and brand name in the Display tab, then save.</li>' +
+      '</ol></div>';
+  }
+  area.innerHTML = html;
+
+  // License state (only active when the seller enabled a product id).
+  google.script.run.withSuccessHandler(function(lic) {
+    if (!lic || lic.skipped || lic.ok) return;
+    var el = document.createElement('div');
+    el.className = 'card notice';
+    el.style.cssText = 'margin-bottom:14px;border-left-color:var(--amber)';
+    el.innerHTML = '<span class="lbl">License</span>' +
+      '<div style="font-size:12.5px">' + BD.esc(lic.message || 'No valid license key found.') +
+      ' Enter your key from the purchase receipt in the sidebar, under Actions.</div>';
+    area.appendChild(el);
+  }).checkLicense();
+
+  // Update notice (silent unless a newer version is published).
+  google.script.run.withSuccessHandler(function(info) {
+    if (!info || !info.updateAvailable) return;
+    var el = document.createElement('div');
+    el.className = 'card notice';
+    el.style.marginBottom = '14px';
+    el.innerHTML = '<span class="lbl">Update available</span>' +
+      '<div style="font-size:12.5px">Version ' + BD.esc(info.latest) + ' is out (you run ' + BD.esc(info.current) +
+      '). Re-download from your purchase link to get it.</div>';
+    area.appendChild(el);
+  }).getUpdateInfo();
+}
+function dismissChecklist() {
+  localStorage.setItem('bd_checklist_done', '1');
+  var n = document.getElementById('setupNotice');
+  if (n) n.remove();
+}
+
+/* ---------- Metric registry ---------- */
+// Display label for a metric key: user override > vertical preset > registry.
+function label(key, fallback) {
+  return G.labels[key] || fallback;
+}
+
+function metricList() {
+  var mt = G.mmpTag, wt = G.webTag;
+  var base = [
+    {key: 'cost', label: 'Spend (Cost)', format: 'currency', agg: 'sum'},
+    {key: 'impressions', label: 'Impressions', format: 'number', agg: 'sum'},
+    {key: 'clicks', label: 'Clicks', format: 'number', agg: 'sum'},
+    {key: 'views', label: 'Views / ThruPlay', format: 'number', agg: 'sum'},
+    {key: 'engagements', label: 'Engagements', format: 'number', agg: 'sum'},
+    {key: 'installs', label: 'Installs (Ads)', format: 'number', agg: 'sum'},
+    {key: 'purchases', label: 'Purchases (Ads)', format: 'number', agg: 'sum'},
+    {key: 'webPurchases', label: 'Web Purchases (Ads)', format: 'number', agg: 'sum'},
+    {key: 'revenue', label: 'Revenue (Ads)', format: 'currency', agg: 'sum'},
+    {key: 'mmp_sessions', label: 'In-App Sessions (' + mt + ')', format: 'number', agg: 'sum'},
+    {key: 'mmp_installs', label: 'In-App Installs (' + mt + ')', format: 'number', agg: 'sum'},
+    {key: 'mmp_purchases', label: 'In-App Purchases (' + mt + ')', format: 'number', agg: 'sum'},
+    {key: 'mmp_revenue', label: 'Revenue (' + mt + ')', format: 'currency', agg: 'sum'},
+    {key: 'mmp_arpu', label: 'ARPU (' + mt + ')', format: 'currency', agg: 'avg'},
+    {key: 'mmp_dauMau', label: 'DAU/MAU (' + mt + ')', format: 'percent', agg: 'avg'},
+    {key: 'mmp_totalAttr', label: 'Total Attributions (' + mt + ')', format: 'number', agg: 'sum'},
+    {key: 'mmp_uninstalls', label: 'Uninstalls (' + mt + ')', format: 'number', agg: 'sum'},
+    {key: 'roas', ratio: 1, label: 'ROAS (' + mt + ')', format: 'percent', agg: 'ratio'},
+    {key: 'web_sessions', label: 'Web Sessions (' + wt + ')', format: 'number', agg: 'sum'},
+    {key: 'web_newUsers', label: 'New Users (' + wt + ')', format: 'number', agg: 'sum'},
+    {key: 'web_purchases', label: 'Web Purchases (' + wt + ')', format: 'number', agg: 'sum'}
+  ];
+  var list = base.map(function(m) {
+    return {key: m.key, label: label(m.key, m.label), format: m.format, agg: m.agg};
+  });
+  // Extra metrics from config
+  (G.config.sources || []).forEach(function(src) {
+    (src.extraMetrics || []).forEach(function(em) {
+      var key = (src.sourceType === 'mmp' ? 'mmp_' : src.sourceType === 'web' ? 'web_' : '') + em.key;
+      if (!list.some(function(x) { return x.key === key; })) {
+        list.push({key: key, label: label(key, em.label || em.key), format: em.format || 'number',
+                   agg: em.agg || 'sum'});
+      }
+    });
+  });
+  G.customMetrics.forEach(function(cm) {
+    list.push({key: cm.key, label: cm.label + ' *', format: cm.format, agg: 'ratio'});
+  });
+  return list;
+}
+function metricByKey(k) {
+  return metricList().filter(function(m) { return m.key === k; })[0] || {key: k, label: k, format: 'number', agg: 'sum'};
+}
+
+/* ---------- Filtering ---------- */
+function anyKeys(o) { return Object.keys(o).length > 0; }
+
+function activeCampaignKeys() {
+  // Set of campaignKeys allowed by group-filter + campaign multiselect; null = no restriction
+  var sel = G.tomSelect ? G.tomSelect.getValue() : [];
+  var selKeys = null;
+  if (sel && sel.length) {
+    selKeys = {};
+    sel.forEach(function(c) { selKeys[BD.campaignKey(c)] = 1; });
+  }
+  var grpKeys = null;
+  if (anyKeys(G.state.groups)) {
+    grpKeys = {};
+    Object.keys(G.groupMap).forEach(function(k) {
+      for (var g in G.groupMap[k]) if (G.state.groups[g]) { grpKeys[k] = 1; break; }
+    });
+  }
+  if (!selKeys && !grpKeys) return null;
+  if (selKeys && grpKeys) {
+    var both = {};
+    Object.keys(selKeys).forEach(function(k) { if (grpKeys[k]) both[k] = 1; });
+    return both;
+  }
+  return selKeys || grpKeys;
+}
+
+function inDate(r, from, to) {
+  if (from && r.date < from) return false;
+  if (to && r.date > to) return false;
+  return true;
+}
+
+function filterAds(from, to, campKeys) {
+  var pf = anyKeys(G.state.platforms), gf = anyKeys(G.state.goals);
+  return G.records.filter(function(r) {
+    if (!inDate(r, from, to)) return false;
+    if (pf && !G.state.platforms[r.platform]) return false;
+    if (gf && !G.state.goals[r.goal]) return false;
+    if (campKeys && !campKeys[r.key]) return false;
+    for (var d in G.state.dims) {
+      if (anyKeys(G.state.dims[d]) && !(r.dims && G.state.dims[d][r.dims[d]])) return false;
+    }
+    return true;
+  });
+}
+
+// MMP/web rows have no platform of their own; when a platform (or dimension)
+// filter is active, restrict them to campaigns present in the filtered ads set.
+function filterJoined(rows, from, to, campKeys, adsKeySet) {
+  var gf = anyKeys(G.state.goals);
+  return rows.filter(function(r) {
+    if (!inDate(r, from, to)) return false;
+    if (gf && !G.state.goals[r.goal]) return false;
+    if (campKeys && !campKeys[r.key]) return false;
+    if (adsKeySet && !adsKeySet[r.key]) return false;
+    return true;
+  });
+}
+
+function currentSets(from, to) {
+  from = from !== undefined ? from : G.state.from;
+  to = to !== undefined ? to : G.state.to;
+  var campKeys = activeCampaignKeys();
+  var ads = filterAds(from, to, campKeys);
+  var adsKeySet = null;
+  if (anyKeys(G.state.platforms) || Object.keys(G.state.dims).some(function(d) { return anyKeys(G.state.dims[d]); })) {
+    adsKeySet = {};
+    ads.forEach(function(r) { adsKeySet[r.key] = 1; });
+  }
+  return {
+    ads: ads,
+    mmp: filterJoined(G.mmpRows, from, to, campKeys, adsKeySet),
+    web: filterJoined(G.webRows, from, to, campKeys, adsKeySet)
+  };
+}
+
+/* ---------- Aggregation ---------- */
+var ADS_SUM = ['cost', 'impressions', 'clicks', 'views', 'engagements', 'installs',
+               'purchases', 'webPurchases', 'conversions', 'revenue'];
+var MMP_SUM = ['sessions', 'installs', 'purchasesTotal', 'revenue', 'unique0', 'unique7',
+               'unique14', 'unique21', 'unique28', 'totalAttr', 'uninstalls'];
+var WEB_SUM = ['sessions', 'newUsers', 'purchases'];
+
+// Aggregation safety: base metrics sum; extras follow their configured agg type
+// (sum, avg across nonzero rows, or unique which yields null so no total is
+// ever shown); every ratio KPI is recomputed from the summed components.
+function accumulateExtra_(acc, key, v) {
+  var agg = G.extraAgg[key] || 'sum';
+  if (agg === 'unique') { acc[key] = null; return; }
+  if (agg === 'avg') {
+    if (v) { acc._avg[key] = acc._avg[key] || []; acc._avg[key].push(v); }
+    return;
+  }
+  acc[key] = (acc[key] || 0) + (v || 0);
+}
+function finalizeExtras_(a, keys) {
+  keys.forEach(function(k) {
+    var agg = G.extraAgg[k] || 'sum';
+    if (agg === 'unique') { a[k] = null; return; }
+    if (agg === 'avg') {
+      var vals = a._avg[k] || [];
+      a[k] = vals.length ? vals.reduce(function(s, x) { return s + x; }, 0) / vals.length : 0;
+    } else if (a[k] === undefined) {
+      a[k] = 0;
+    }
+  });
+}
+
+function aggregate(sets) {
+  var a = {_avg: {}};
+  ADS_SUM.forEach(function(k) { a[k] = 0; });
+  var adsExtras = (G.raw.ads.cols || []).slice(1 + 13); // after platform + fixed roles
+  sets.ads.forEach(function(r) {
+    ADS_SUM.forEach(function(k) { a[k] += r[k] || 0; });
+    adsExtras.forEach(function(k) { accumulateExtra_(a, k, r[k]); });
+  });
+  finalizeExtras_(a, adsExtras);
+
+  MMP_SUM.forEach(function(k) { a['mmp_' + (k === 'purchasesTotal' ? 'purchases' : k)] = 0; });
+  var mmpExtras = (G.raw.mmp.cols || []).slice(16).map(function(k) { return 'mmp_' + k; });
+  var arpuVals = [], dmVals = [];
+  sets.mmp.forEach(function(r) {
+    MMP_SUM.forEach(function(k) { a['mmp_' + (k === 'purchasesTotal' ? 'purchases' : k)] += r[k] || 0; });
+    mmpExtras.forEach(function(k) { accumulateExtra_(a, k, r[k.slice(4)]); });
+    if (r.arpu) arpuVals.push(r.arpu);
+    if (r.dauMau) dmVals.push(r.dauMau);
+  });
+  finalizeExtras_(a, mmpExtras);
+  a.mmp_arpu = arpuVals.length ? arpuVals.reduce(function(s, x) { return s + x; }, 0) / arpuVals.length : 0;
+  a.mmp_dauMau = dmVals.length ? dmVals.reduce(function(s, x) { return s + x; }, 0) / dmVals.length : 0;
+
+  WEB_SUM.forEach(function(k) { a['web_' + k] = 0; });
+  var webExtras = (G.raw.web.cols || []).slice(6).map(function(k) { return 'web_' + k; });
+  sets.web.forEach(function(r) {
+    WEB_SUM.forEach(function(k) { a['web_' + k] += r[k] || 0; });
+    webExtras.forEach(function(k) { accumulateExtra_(a, k, r[k.slice(4)]); });
+  });
+  finalizeExtras_(a, webExtras);
+  delete a._avg;
+
+  a.roas = BD.safeDiv(a.mmp_revenue, a.cost) * 100;
+  G.customMetrics.forEach(function(cm) {
+    a[cm.key] = cm.parsed.eval(a);
+  });
+  return a;
+}
+
+/* ---------- Layout (static skeleton, built once) ---------- */
+function collapsible(id, title, sub, inner, startOpen) {
+  return '<div>' +
+    '<button class="section-title' + (startOpen ? ' open' : '') + '" data-collapse="' + id + '" onclick="toggleSection(\'' + id + '\')">' +
+    '<span class="arrow">&#9654;</span> ' + title + (sub ? '<span class="sub">' + sub + '</span>' : '') +
+    '</button>' +
+    '<div class="section-body' + (startOpen ? ' open' : '') + '" id="' + id + '">' + inner + '</div></div>';
+}
+function toggleSection(id) {
+  document.querySelector('[data-collapse="' + id + '"]').classList.toggle('open');
+  document.getElementById(id).classList.toggle('open');
+}
+
+function buildLayout() {
+  var html = '';
+
+  // Notices: setup checklist (auto-configured first run), license, update.
+  html += '<div id="noticeArea"></div>';
+
+  // Filters
+  var presets = [['all', 'All'], ['last7', 'Last 7d'], ['last14', 'Last 14d'], ['last30', 'Last 30d'], ['thisMonth', 'This month']];
+  var presetBtns = presets.map(function(p) {
+    return '<button class="pill preset-pill" data-preset="' + p[0] + '">' + p[1] + '</button>';
+  }).join('');
+  var dimCards = G.dims.map(function(d, i) {
+    return '<div class="card filter-card"><span class="lbl">' + BD.esc(d.name) + '</span>' +
+      '<div class="pills" id="dimPills_' + i + '"></div></div>';
+  }).join('');
+  html += '<div class="filter-grid">' +
+    '<div class="card filter-card"><span class="lbl">Date Range</span>' +
+      '<div class="date-row">' +
+      '<input type="date" class="date-input" id="dateFrom"> <span class="lbl">to</span> ' +
+      '<input type="date" class="date-input" id="dateTo">' +
+      '</div><div class="pills" style="margin-top:8px">' + presetBtns + '</div></div>' +
+    '<div class="card filter-card"><span class="lbl">Platform Grouping</span><div class="pills" id="platformPills"></div></div>' +
+    '<div class="card filter-card"><span class="lbl">Objective / Goal Grouping</span><div class="pills" id="goalPills"></div></div>' +
+    (G.allGroups.length ? '<div class="card filter-card"><span class="lbl">Campaign Grouping</span><div class="pills" id="groupPills"></div></div>' : '') +
+    dimCards +
+    '</div>';
+  html += '<div class="card filter-card">' +
+    '<button class="clear-link" id="clearCampaigns">Clear All</button>' +
+    '<span class="lbl">Campaign Filter</span>' +
+    '<select id="campaignSelect" multiple placeholder="Search and filter campaigns…"></select></div>';
+
+  html += '<div class="kpi-grid" id="kpiGrid"></div>';
+
+  // Trend
+  html += '<div class="card"><div class="chart-header">' +
+    '<span class="lbl">Performance Trend</span>' +
+    '<select class="chart-select" id="trendMetric1"></select>' +
+    '<span class="lbl">vs</span>' +
+    '<select class="chart-select" id="trendMetric2"></select>' +
+    '</div><div class="chart-box"><canvas id="trendChart"></canvas></div></div>';
+
+  // Funnels
+  html += collapsible('funnels', 'Conversion Funnels', 'from ad platforms to app and web outcomes',
+    '<div class="funnel-wrap">' +
+    '<div class="card"><div class="lbl" style="margin-bottom:10px">App Funnel</div><div id="appFunnel"></div></div>' +
+    '<div class="card"><div class="lbl" style="margin-bottom:10px">Web Funnel</div><div id="webFunnel"></div></div>' +
+    '</div>', true);
+
+  // Retention (hidden for verticals where install cohorts make no sense)
+  if (G.vertical.sections.retention !== false && G.mmpRows.length) {
+    html += collapsible('retention', 'User Retention (' + G.mmpTag + ')',
+      'share of install-cohort users still active after N days. Cohort sums, on-period data',
+      '<div class="retention-grid" id="retentionGrid"></div>', true);
+  }
+
+  // Insights
+  html += collapsible('insights', 'Campaign Insights', 'computed from the data behind your current filters',
+    '<div class="card" id="insightsBody"></div>', true);
+
+  // Doughnut
+  html += collapsible('objective', 'Spend by Campaign Objective', 'based on goal grouping',
+    '<div class="card"><div class="doughnut-wrap">' +
+    '<div class="doughnut-box"><canvas id="doughnutChart"></canvas></div>' +
+    '<div class="doughnut-legend" id="doughnutLegend"></div></div></div>', true);
+
+  // Efficiency
+  html += collapsible('efficiency', 'Calculated Efficiency Metrics', 'zero-value metrics hidden',
+    '<div class="calc-grid" id="calcGrid"></div>', true);
+
+  // Tables
+  html += collapsible('campaignTable', 'Campaign Breakdown', 'ads + ' + G.mmpTag + ' + ' + G.webTag + ' joined by campaign',
+    '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'campaign\')">Export CSV</button>' +
+    '<button class="btn btn-ghost btn-sm" id="campaignShowAll" onclick="toggleShowAll(\'campaign\')"></button></div>' +
+    '<div class="table-wrap" id="campaignTableWrap"></div>', true);
+  html += collapsible('adsetTable', 'Adset / Ad Group Breakdown', 'ad-platform metrics only',
+    '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'adset\')">Export CSV</button>' +
+    '<button class="btn btn-ghost btn-sm" id="adsetShowAll" onclick="toggleShowAll(\'adset\')"></button></div>' +
+    '<div class="table-wrap" id="adsetTableWrap"></div>', false);
+  html += collapsible('dailyTable', 'Daily Breakdown', 'all sources by date',
+    '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'daily\')">Export CSV</button></div>' +
+    '<div class="table-wrap" id="dailyTableWrap"></div>', false);
+
+  // AI
+  html += collapsible('ai', 'Ask AI', 'answers come from your own API key, set in AI Settings',
+    '<div class="card"><div class="ai-input-row">' +
+    '<input class="ai-input" id="aiInput" placeholder="Example: which platform has the best cost per install this month?">' +
+    '<button class="btn" id="aiAskBtn" onclick="askAI()">Ask</button></div>' +
+    '<div class="ai-response" id="aiResponse" style="display:none"></div></div>', false);
+
+  document.getElementById('app').innerHTML = html;
+
+  // --- bind filters ---
+  var df = document.getElementById('dateFrom'), dt = document.getElementById('dateTo');
+  df.min = G.minDate; df.max = G.maxDate; dt.min = G.minDate; dt.max = G.maxDate;
+  df.value = G.state.from; dt.value = G.state.to;
+  df.addEventListener('change', function() { G.state.from = this.value; update(); });
+  dt.addEventListener('change', function() { G.state.to = this.value; update(); });
+  document.querySelectorAll('.preset-pill').forEach(function(b) {
+    b.addEventListener('click', function() { applyPreset(this.dataset.preset); update(); });
+  });
+
+  buildPillGroup('platformPills', uniqueValues('platform'), G.state.platforms);
+  buildPillGroup('goalPills', uniqueGoals(), G.state.goals);
+  if (G.allGroups.length) buildPillGroup('groupPills', G.allGroups, G.state.groups);
+  G.dims.forEach(function(d, i) {
+    G.state.dims[d.name] = G.state.dims[d.name] || {};
+    buildPillGroup('dimPills_' + i, uniqueDimValues(d.name), G.state.dims[d.name]);
+  });
+
+  // Campaign multiselect
+  var camps = {};
+  G.records.forEach(function(r) { if (r.campaign) camps[r.campaign] = 1; });
+  var sel = document.getElementById('campaignSelect');
+  sel.innerHTML = Object.keys(camps).sort().map(function(c) {
+    return '<option value="' + BD.esc(c) + '">' + BD.esc(c) + '</option>';
+  }).join('');
+  if (G.tomSelect) G.tomSelect.destroy();
+  G.tomSelect = new TomSelect('#campaignSelect', {
+    plugins: ['remove_button'],
+    maxItems: null,
+    maxOptions: 2000,
+    onChange: function() { update(); }
+  });
+  document.getElementById('clearCampaigns').addEventListener('click', function() {
+    G.tomSelect.clear();
+  });
+
+  // Trend selects. Unique-count metrics are excluded: they cannot be summed
+  // per day without double-counting, so a trend line would mislead.
+  var opts = metricList().filter(function(m) { return m.agg !== 'unique'; }).map(function(m) {
+    return '<option value="' + m.key + '">' + BD.esc(m.label) + '</option>';
+  }).join('');
+  var t1 = document.getElementById('trendMetric1'), t2 = document.getElementById('trendMetric2');
+  t1.innerHTML = opts;
+  t2.innerHTML = opts + '<option value="">None</option>';
+  t1.value = G.state.trend1; t2.value = G.state.trend2;
+  t1.addEventListener('change', function() { G.state.trend1 = this.value; renderTrend(); });
+  t2.addEventListener('change', function() { G.state.trend2 = this.value; renderTrend(); });
+}
+
+function uniqueValues(field) {
+  var s = {};
+  G.records.forEach(function(r) { if (r[field]) s[r[field]] = 1; });
+  return Object.keys(s).sort();
+}
+function uniqueGoals() {
+  var s = {};
+  G.records.forEach(function(r) { s[r.goal] = 1; });
+  G.mmpRows.forEach(function(r) { s[r.goal] = 1; });
+  var order = ['Reach', 'Views', 'Clicks', 'Install', 'Login', 'Purchase', 'Other'];
+  return Object.keys(s).sort(function(a, b) {
+    var ia = order.indexOf(a), ib = order.indexOf(b);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  });
+}
+function uniqueDimValues(name) {
+  var s = {};
+  G.records.forEach(function(r) { if (r.dims && r.dims[name]) s[r.dims[name]] = 1; });
+  return Object.keys(s).sort();
+}
+
+function buildPillGroup(containerId, values, stateObj) {
+  var el = document.getElementById(containerId);
+  if (!el) return;
+  var html = values.map(function(v) {
+    return '<button class="pill" data-v="' + BD.esc(v) + '">' + BD.esc(v) + '</button>';
+  }).join('');
+  html += '<button class="pill active" data-v="__all__">All</button>';
+  el.innerHTML = html;
+  el.querySelectorAll('.pill').forEach(function(p) {
+    p.addEventListener('click', function() {
+      var v = this.dataset.v;
+      if (v === '__all__') {
+        Object.keys(stateObj).forEach(function(k) { delete stateObj[k]; });
+      } else {
+        if (stateObj[v]) delete stateObj[v]; else stateObj[v] = 1;
+      }
+      el.querySelectorAll('.pill').forEach(function(x) {
+        var xv = x.dataset.v;
+        x.classList.toggle('active', xv === '__all__' ? !anyKeys(stateObj) : !!stateObj[xv]);
+      });
+      update();
+    });
+  });
+}
+
+// Local-time yyyy-mm-dd (toISOString would shift the day in non-UTC timezones)
+function isoLocal(d) {
+  var p = function(n) { return n < 10 ? '0' + n : '' + n; };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
+function applyPreset(preset, silent) {
+  var max = G.maxDate ? new Date(G.maxDate + 'T00:00:00') : new Date();
+  var iso = isoLocal;
+  if (preset === 'all' || !preset) {
+    G.state.from = G.minDate; G.state.to = G.maxDate;
+  } else if (preset === 'thisMonth') {
+    G.state.from = iso(new Date(max.getFullYear(), max.getMonth(), 1, 12));
+    G.state.to = G.maxDate;
+  } else {
+    var days = preset === 'last7' ? 7 : preset === 'last14' ? 14 : 30;
+    var from = new Date(max.getTime() - (days - 1) * 86400000);
+    G.state.from = iso(from);
+    G.state.to = G.maxDate;
+  }
+  if (G.state.from < G.minDate) G.state.from = G.minDate;
+  var df = document.getElementById('dateFrom'), dt = document.getElementById('dateTo');
+  if (df && !silent) { df.value = G.state.from; dt.value = G.state.to; }
+}
+
+/* ---------- Update (all dynamic sections) ---------- */
+var _updTimer = null;
+function update() {
+  // setTimeout (not rAF): rAF is throttled in backgrounded dialogs/iframes.
+  if (_updTimer) clearTimeout(_updTimer);
+  _updTimer = setTimeout(function() {
+    var sets = currentSets();
+    var agg = aggregate(sets);
+    renderKPIs(agg);
+    renderTrend(sets);
+    renderFunnels(agg);
+    renderRetention(agg);
+    renderInsights(sets, agg);
+    renderDoughnut(sets);
+    renderCalc(agg);
+    renderCampaignTable(sets);
+    renderAdsetTable(sets);
+    renderDailyTable(sets);
+  }, 60);
+}
+
+/* ---------- KPI ---------- */
+function prevPeriodAgg() {
+  var from = G.state.from, to = G.state.to;
+  if (!from || !to) return null;
+  var f = new Date(from + 'T00:00:00'), t = new Date(to + 'T00:00:00');
+  var len = Math.round((t - f) / 86400000) + 1;
+  var pf = new Date(f.getTime() - len * 86400000), pt = new Date(f.getTime() - 86400000);
+  if (isoLocal(pt) < G.minDate) return null;
+  return aggregate(currentSets(isoLocal(pf), isoLocal(pt)));
+}
+
+function deltaChip(cur, prev, key) {
+  if (prev === null || prev === undefined || !isFinite(prev) || prev === 0) return '';
+  var pct = (cur - prev) / prev * 100;
+  if (!isFinite(pct)) return '';
+  var badUp = {mmp_uninstalls: 1};
+  var cls = Math.abs(pct) < 0.05 ? 'flat' : (pct > 0 ? (badUp[key] ? 'down' : 'up') : (badUp[key] ? 'up' : 'down'));
+  if (key === 'cost') cls = 'flat';
+  var arrow = pct > 0 ? '▲' : pct < 0 ? '▼' : '•';
+  return '<span class="delta ' + cls + '" title="vs previous period">' + arrow + ' ' + Math.abs(pct).toFixed(1) + '%</span>';
+}
+
+function renderKPIs(agg) {
+  var hasMmp = G.mmpRows.length > 0, hasWeb = G.webRows.length > 0;
+  var registry = metricList();
+  var byKey = {};
+  registry.forEach(function(m) { byKey[m.key] = m; });
+
+  // Card order: vertical preset first (if it defines one), otherwise the
+  // default multi-source order. Spend is always the hero card when shown.
+  var order;
+  if (G.vertical.kpis && G.vertical.kpis.length) {
+    order = G.vertical.kpis.slice();
+  } else {
+    order = ['cost', 'impressions', 'engagements', 'views', 'clicks'];
+    if (hasMmp) {
+      order = order.concat(['mmp_sessions', 'mmp_installs', 'mmp_purchases', 'mmp_revenue',
+                            'roas', 'mmp_totalAttr', 'mmp_uninstalls', 'mmp_dauMau']);
+    } else {
+      order = order.concat(['installs', 'purchases', 'revenue']);
+    }
+    if (hasWeb) order = order.concat(['web_sessions', 'web_purchases']);
+  }
+
+  var visible = G.display.visibleKpis || {};
+  var prev = prevPeriodAgg();
+  var html = '';
+  order.forEach(function(key) {
+    if (visible[key] === false) return;
+    var m = byKey[key];
+    if (!m || m.agg === 'unique') return;
+    var v = agg[key] || 0;
+    if (!v) return;
+    var note = BD.AGG_NOTES[m.agg] || '';
+    var badge = note ? ' <span class="agg-badge" title="' + BD.esc(note) + '">i</span>' : '';
+    var kpiLabel = key === 'cost' ? label('cost_total', 'Total Spend') : m.label;
+    html += '<div class="card kpi-card' + (key === 'cost' ? ' hero' : '') + '">' +
+      '<div class="lbl">' + BD.esc(kpiLabel) + badge + '</div>' +
+      '<div class="val">' + G.fmts.val(v, m.format) +
+      (prev ? deltaChip(v, prev[key], key) : '') + '</div></div>';
+  });
+  document.getElementById('kpiGrid').innerHTML = html ||
+    '<div class="card empty-note" style="grid-column:1/-1">No data for the selected filters.</div>';
+}
+
+/* ---------- Trend ---------- */
+function dailyAggregates(sets) {
+  var byDate = {};
+  function bucket(d) {
+    if (!byDate[d]) byDate[d] = {ads: [], mmp: [], web: []};
+    return byDate[d];
+  }
+  sets.ads.forEach(function(r) { if (r.date) bucket(r.date).ads.push(r); });
+  sets.mmp.forEach(function(r) { if (r.date) bucket(r.date).mmp.push(r); });
+  sets.web.forEach(function(r) { if (r.date) bucket(r.date).web.push(r); });
+  var dates = Object.keys(byDate).sort();
+  return {dates: dates, aggs: dates.map(function(d) { return aggregate(byDate[d]); })};
+}
+
+function chartTheme() {
+  var cs = getComputedStyle(document.documentElement);
+  return {
+    text: cs.getPropertyValue('--muted').trim(),
+    grid: cs.getPropertyValue('--grid').trim(),
+    accent: cs.getPropertyValue('--accent').trim()
+  };
+}
+
+var _lastSets = null;
+function renderTrend(sets) {
+  if (sets) _lastSets = sets;
+  if (!_lastSets) return;
+  var daily = dailyAggregates(_lastSets);
+  var m1 = metricByKey(G.state.trend1);
+  var m2 = G.state.trend2 ? metricByKey(G.state.trend2) : null;
+  var th = chartTheme();
+
+  var datasets = [{
+    label: m1.label,
+    data: daily.aggs.map(function(a) { return a[m1.key] || 0; }),
+    borderColor: th.accent,
+    backgroundColor: th.accent + '22',
+    fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2, yAxisID: 'y'
+  }];
+  if (m2) {
+    datasets.push({
+      label: m2.label,
+      data: daily.aggs.map(function(a) { return a[m2.key] || 0; }),
+      borderColor: '#3b82f6', borderDash: [5, 3],
+      fill: false, tension: 0.3, pointRadius: 0, borderWidth: 2, yAxisID: 'y1'
+    });
+  }
+  var scales = {
+    x: {ticks: {color: th.text, font: {size: 10}, maxTicksLimit: 14}, grid: {color: th.grid}},
+    y: {ticks: {color: th.text, font: {size: 10}}, grid: {color: th.grid}}
+  };
+  if (m2) scales.y1 = {position: 'right', ticks: {color: th.text, font: {size: 10}}, grid: {drawOnChartArea: false}};
+  if (G.charts.trend) G.charts.trend.destroy();
+  G.charts.trend = new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {labels: daily.dates, datasets: datasets},
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: {mode: 'index', intersect: false},
+      plugins: {legend: {labels: {color: th.text, boxWidth: 12, font: {size: 11}}}},
+      scales: scales
+    }
+  });
+}
+
+/* ---------- Funnels ---------- */
+var FUNNEL_META = {
+  impressions:   {label: 'Impressions', icon: '', color: '#0d9488'},
+  views:         {label: 'Views', icon: '', color: '#0891b2'},
+  engagements:   {label: 'Engagements', icon: '', color: '#0284c7'},
+  clicks:        {label: 'Clicks', icon: '', color: '#3b82f6'},
+  mmp_installs:  {label: 'App Installs', icon: '', color: '#10b981'},
+  mmp_sessions:  {label: 'In-App Sessions', icon: '', color: '#f59e0b'},
+  mmp_purchases: {label: 'In-App Purchases', icon: '', color: '#ef4444'},
+  web_sessions:  {label: 'Web Sessions', icon: '', color: '#06b6d4'},
+  web_purchases: {label: 'Web Purchases', icon: '', color: '#ef4444'},
+  installs:      {label: 'Installs (Ads)', icon: '', color: '#10b981'},
+  purchases:     {label: 'Purchases (Ads)', icon: '', color: '#ef4444'}
+};
+
+function renderFunnelInto(elId, stageKeys, agg) {
+  var el = document.getElementById(elId);
+  var stages = stageKeys
+    .map(function(k) {
+      var meta = FUNNEL_META[k] || {label: metricByKey(k).label, icon: '•', color: '#64748b'};
+      return {key: k, meta: {label: label(k, meta.label), icon: meta.icon, color: meta.color}, v: agg[k] || 0};
+    })
+    .filter(function(s) { return s.v > 0; });
+  if (stages.length < 2) {
+    el.innerHTML = '<div class="empty-note">Not enough funnel data.</div>';
+    return;
+  }
+  var top = stages[0].v;
+  var html = '';
+  stages.forEach(function(s, i) {
+    // Full-width row; the colored bar behind it is proportional to the top stage
+    // (log-ish floor so tiny stages remain visible).
+    var barPct = Math.max(BD.safeDiv(s.v, top) * 100, 6);
+    var pctOfTop = BD.safeDiv(s.v, top) * 100;
+    var dropHtml = '';
+    if (i > 0) {
+      var cvr = BD.safeDiv(s.v, stages[i - 1].v) * 100;
+      dropHtml = '<span class="dropoff ' + (cvr >= 50 ? 'green' : cvr >= 3 ? 'amber' : 'red') + '">↓ ' + cvr.toFixed(1) + '% CVR</span>';
+    }
+    html += '<div class="funnel-stage" style="border-color:' + s.meta.color + '55">' +
+      '<div class="funnel-bar" style="width:' + barPct + '%;background:linear-gradient(90deg,' + s.meta.color + '40,' + s.meta.color + '14)"></div>' +
+      '<span class="funnel-label">' + s.meta.icon + ' ' + s.meta.label + ': <b>' + G.fmts.int(s.v) + '</b>' + dropHtml + '</span>' +
+      '<span class="funnel-pct">' + (pctOfTop < 0.1 && pctOfTop > 0 ? pctOfTop.toFixed(3) : pctOfTop.toFixed(1)) + '% of top</span></div>';
+  });
+  el.innerHTML = html;
+}
+
+function renderFunnels(agg) {
+  var hasMmp = G.mmpRows.length > 0;
+  var appStages = (G.display.appFunnel && G.display.appFunnel.length) ? G.display.appFunnel :
+    (hasMmp ? ['impressions', 'clicks', 'mmp_installs', 'mmp_sessions', 'mmp_purchases']
+            : ['impressions', 'clicks', 'installs', 'purchases']);
+  var webStages = (G.display.webFunnel && G.display.webFunnel.length) ? G.display.webFunnel :
+    ['impressions', 'clicks', 'web_sessions', 'web_purchases'];
+  renderFunnelInto('appFunnel', appStages, agg);
+  renderFunnelInto('webFunnel', webStages, agg);
+}
+
+/* ---------- Retention ---------- */
+function renderRetention(agg) {
+  var el = document.getElementById('retentionGrid');
+  if (!el) return; // section hidden by vertical preset
+  var u0 = agg.mmp_unique0 || 0;
+  if (!u0) {
+    el.innerHTML = '<div class="empty-note">No retention data (map the "Unique users N days" columns in your MMP source).</div>';
+    return;
+  }
+  var items = [
+    {label: 'D7 Retention', v: BD.safeDiv(agg.mmp_unique7, u0) * 100, bench: 'benchmark 11-13%'},
+    {label: 'D14 Retention', v: BD.safeDiv(agg.mmp_unique14, u0) * 100, bench: 'benchmark 8-10%'},
+    {label: 'D21 Retention', v: BD.safeDiv(agg.mmp_unique21, u0) * 100, bench: 'benchmark 6-8%'},
+    {label: 'D28 Retention', v: BD.safeDiv(agg.mmp_unique28, u0) * 100, bench: 'benchmark 5-7%'}
+  ].filter(function(it) { return it.v > 0; });
+  el.innerHTML = items.map(function(it) {
+    return '<div class="card retention-card"><div class="lbl">' + it.label + '</div>' +
+      '<div class="big">' + it.v.toFixed(1) + '%</div>' +
+      '<div class="bench">vs ' + it.bench + '</div></div>';
+  }).join('') || '<div class="empty-note">No retention data in range.</div>';
+}
+
+/* ---------- Insights (rule-based, English) ---------- */
+function renderInsights(sets, agg) {
+  var lines = [];
+  function add(icon, text) { lines.push({icon: icon, text: text}); }
+  var f = G.fmts;
+  var B = G.benchmarks;
+  var installsLabel = label('mmp_installs', 'installs');
+  var purchasesLabel = label('mmp_purchases', 'purchases');
+
+  lines.push({group: 'Funnel drop-off'});
+  var ctr = BD.safeDiv(agg.clicks, agg.impressions) * 100;
+  if (agg.impressions) {
+    if (ctr < B.ctrGood) add('!', 'CTR is ' + ctr.toFixed(2) + '%, under the ' + B.ctrGood + '-' + B.ctrGreat + '% range typical for this vertical. Creative refresh and headline tests are the usual fix.');
+    else add('+', 'CTR is ' + ctr.toFixed(2) + '%, inside or above the ' + B.ctrGood + '-' + B.ctrGreat + '% range typical for this vertical.');
+  }
+  var vtr = BD.safeDiv(agg.views, agg.impressions) * 100;
+  if (agg.views && agg.impressions) {
+    if (vtr < 15) add('!', 'View-through rate is ' + vtr.toFixed(1) + '%. Viewers drop before the video counts as a view: strengthen the first 3 seconds or shorten the cut.');
+    else add('+', 'View-through rate is ' + vtr.toFixed(1) + '%, a healthy level.');
+  }
+  var mmpInstalls = agg.mmp_installs || agg.installs;
+  var c2i = BD.safeDiv(mmpInstalls, agg.clicks) * 100;
+  if (mmpInstalls && agg.clicks) {
+    if (c2i < B.c2iGood) add('!', 'Only ' + c2i.toFixed(1) + '% of clicks become ' + installsLabel + '. The landing step (store listing or landing page) is losing people the ads already won.');
+    else add('+', c2i.toFixed(1) + '% of clicks become ' + installsLabel + '. The landing step converts well.');
+  }
+  var s2p = BD.safeDiv(agg.mmp_purchases, agg.mmp_sessions) * 100;
+  if (agg.mmp_sessions && agg.mmp_purchases) {
+    add(s2p >= B.s2pGood ? '+' : '!', s2p.toFixed(2) + '% of sessions end in ' + purchasesLabel + '. ' +
+      (s2p >= B.s2pGood ? 'Conversion inside the product is healthy.' : 'Review the conversion flow and offers inside the product.'));
+  }
+  var uninstallRate = BD.safeDiv(agg.mmp_uninstalls, mmpInstalls) * 100;
+  if (agg.mmp_uninstalls && mmpInstalls) {
+    if (uninstallRate > B.uninstallHigh) add('!', 'Uninstall rate is ' + uninstallRate.toFixed(1) + '%, above the ' + B.uninstallHigh + '% warning line. Check crashes, onboarding, and whether the ads promise something the app does not deliver.');
+    else add('+', 'Uninstall rate is ' + uninstallRate.toFixed(1) + '%, within the normal range.');
+  }
+
+  lines.push({group: 'Highlights'});
+  var byCamp = {};
+  sets.ads.forEach(function(r) {
+    byCamp[r.campaign] = (byCamp[r.campaign] || 0) + (r.cost || 0);
+  });
+  var top = Object.keys(byCamp).map(function(c) { return [c, byCamp[c]]; })
+    .sort(function(a, b) { return b[1] - a[1]; }).slice(0, 3);
+  if (top.length) {
+    add('#', 'Top ' + top.length + ' by spend: ' + top.map(function(t) {
+      var name = t[0].length > 60 ? t[0].slice(0, 60) + '...' : t[0];
+      return name + ' (' + f.cur(t[1]) + ')';
+    }).join('  ·  '));
+  }
+  if (agg.mmp_revenue && agg.cost) {
+    var roas = agg.roas;
+    add(roas >= B.roasBreakEven ? '+' : '!', 'ROAS is ' + roas.toFixed(0) + '%, ' +
+      (roas >= B.roasBreakEven ? 'above' : 'below') + ' break-even: ' + f.cur(agg.mmp_revenue) + ' revenue on ' + f.cur(agg.cost) + ' spend.');
+  }
+  var costBits = [];
+  if (agg.impressions) costBits.push('CPM ' + f.cur(BD.safeDiv(agg.cost, agg.impressions) * 1000));
+  if (agg.clicks) costBits.push('CPC ' + f.cur(BD.safeDiv(agg.cost, agg.clicks)));
+  if (mmpInstalls) costBits.push('cost per ' + installsLabel.toLowerCase().replace(/s$/, '') + ' ' + f.cur(BD.safeDiv(agg.cost, mmpInstalls)));
+  if (costBits.length) add('=', costBits.join(' · '));
+
+  var actions = [];
+  if (agg.impressions && ctr < B.ctrGood) actions.push('Produce 3 to 5 new creative variants and test the opening hook.');
+  if (mmpInstalls && agg.clicks && c2i < B.c2iGood) actions.push('Rework the landing step: screenshots, headline, and load speed before touching bids.');
+  if (uninstallRate > B.uninstallHigh) actions.push('Audit crashes and onboarding. Retention problems undo acquisition spend.');
+  if (agg.mmp_revenue && agg.roas < B.roasBreakEven) actions.push('Move budget toward the campaigns and groups with above-average ROAS in the table below.');
+  if (actions.length) {
+    lines.push({group: 'Suggested next steps'});
+    actions.forEach(function(a) { add('>', a); });
+  }
+
+  document.getElementById('insightsBody').innerHTML = lines.map(function(l) {
+    if (l.group) return '<div class="insight-group-title">' + l.group + '</div>';
+    return '<div class="insight-line"><span class="insight-icon ' + (l.icon === '!' ? 'warn' : l.icon === '+' ? 'good' : '') + '">' + l.icon + '</span><span>' + BD.esc(l.text) + '</span></div>';
+  }).join('') || '<div class="empty-note">Not enough data for insights yet.</div>';
+}
+
+/* ---------- Doughnut ---------- */
+var GOAL_COLORS = {Purchase: '#ef4444', Login: '#06b6d4', Install: '#10b981', Clicks: '#3b82f6', Views: '#f59e0b', Reach: '#0d9488', Other: '#64748b'};
+function renderDoughnut(sets) {
+  var spend = {};
+  sets.ads.forEach(function(r) { spend[r.goal] = (spend[r.goal] || 0) + (r.cost || 0); });
+  var keys = Object.keys(spend).filter(function(k) { return spend[k] > 0; })
+    .sort(function(a, b) { return spend[b] - spend[a]; });
+  var legend = document.getElementById('doughnutLegend');
+  if (!keys.length) {
+    if (G.charts.doughnut) { G.charts.doughnut.destroy(); G.charts.doughnut = null; }
+    legend.innerHTML = '<div class="empty-note">No spend data.</div>';
+    return;
+  }
+  var colors = keys.map(function(k) { return GOAL_COLORS[k] || '#64748b'; });
+  if (G.charts.doughnut) G.charts.doughnut.destroy();
+  G.charts.doughnut = new Chart(document.getElementById('doughnutChart'), {
+    type: 'doughnut',
+    data: {labels: keys, datasets: [{data: keys.map(function(k) { return spend[k]; }), backgroundColor: colors, borderWidth: 0}]},
+    options: {responsive: true, maintainAspectRatio: false, animation: false, cutout: '58%', plugins: {legend: {display: false}}}
+  });
+  var total = keys.reduce(function(s, k) { return s + spend[k]; }, 0);
+  legend.innerHTML = keys.map(function(k, i) {
+    return '<div class="legend-item"><div class="legend-dot" style="background:' + colors[i] + '"></div>' +
+      '<span><b>' + k + '</b>: ' + G.fmts.cur(spend[k]) + ' (' + (spend[k] / total * 100).toFixed(1) + '%)</span></div>';
+  }).join('');
+}
+
+/* ---------- Efficiency metrics ---------- */
+function renderCalc(agg) {
+  var f = G.fmts, mt = G.mmpTag, wt = G.webTag;
+  var items = [
+    {label: 'CPM', v: BD.safeDiv(agg.cost, agg.impressions) * 1000, fmt: 'currency'},
+    {label: 'CPC', v: BD.safeDiv(agg.cost, agg.clicks), fmt: 'currency'},
+    {label: 'CTR', v: BD.safeDiv(agg.clicks, agg.impressions) * 100, fmt: 'percent'},
+    {label: 'CPV', v: BD.safeDiv(agg.cost, agg.views), fmt: 'currency'},
+    {label: 'CPE', v: BD.safeDiv(agg.cost, agg.engagements), fmt: 'currency'},
+    {label: 'CPI (' + mt + ')', v: BD.safeDiv(agg.cost, agg.mmp_installs), fmt: 'currency'},
+    {label: 'Install Rate (' + mt + ')', v: BD.safeDiv(agg.mmp_installs, agg.clicks) * 100, fmt: 'percent'},
+    {label: 'CPP (' + mt + ')', v: BD.safeDiv(agg.cost, agg.mmp_purchases), fmt: 'currency'},
+    {label: 'Purch/Session (' + mt + ')', v: BD.safeDiv(agg.mmp_purchases, agg.mmp_sessions) * 100, fmt: 'percent'},
+    {label: 'Purch/Install (' + mt + ')', v: BD.safeDiv(agg.mmp_purchases, agg.mmp_installs) * 100, fmt: 'percent'},
+    {label: 'CPS (' + mt + ')', v: BD.safeDiv(agg.cost, agg.mmp_sessions), fmt: 'currency'},
+    {label: 'Sess/Click (' + mt + ')', v: BD.safeDiv(agg.mmp_sessions, agg.clicks) * 100, fmt: 'percent'},
+    {label: 'CPS (' + wt + ')', v: BD.safeDiv(agg.cost, agg.web_sessions), fmt: 'currency'},
+    {label: 'Session Rate (' + wt + ')', v: BD.safeDiv(agg.web_sessions, agg.clicks) * 100, fmt: 'percent'},
+    {label: 'CPA Web', v: BD.safeDiv(agg.cost, agg.web_purchases), fmt: 'currency'},
+    {label: 'Web Purch Rate', v: BD.safeDiv(agg.web_purchases, agg.web_sessions) * 100, fmt: 'percent'},
+    {label: 'ROAS (' + mt + ')', v: agg.roas, fmt: 'percent'}
+  ];
+  G.customMetrics.forEach(function(cm) {
+    items.push({label: cm.label + ' *', v: agg[cm.key], fmt: cm.format});
+  });
+  // Every card here is a ratio recomputed from summed base metrics.
+  var note = BD.AGG_NOTES.ratio;
+  var html = '';
+  items.forEach(function(it) {
+    if (!it.v || !isFinite(it.v)) return;
+    html += '<div class="card calc-card" title="' + BD.esc(note) + '"><div class="lbl">' + BD.esc(it.label) +
+      ' <span class="agg-badge">i</span></div>' +
+      '<div class="val">' + f.val(it.v, it.fmt) + '</div></div>';
+  });
+  document.getElementById('calcGrid').innerHTML = html ||
+    '<div class="empty-note" style="grid-column:1/-1">Not enough data yet. Calculated metrics appear once base metrics are mapped.</div>';
+}
+
+/* ---------- Tables ---------- */
+var _tableData = {campaign: null, adset: null, daily: null};
+
+function joinLookups(sets) {
+  var mmpBy = {}, webBy = {};
+  sets.mmp.forEach(function(r) {
+    var o = mmpBy[r.key] || (mmpBy[r.key] = {sessions: 0, installs: 0, purchases: 0, revenue: 0, totalAttr: 0, uninstalls: 0});
+    o.sessions += r.sessions || 0; o.installs += r.installs || 0; o.purchases += r.purchasesTotal || 0;
+    o.revenue += r.revenue || 0; o.totalAttr += r.totalAttr || 0; o.uninstalls += r.uninstalls || 0;
+  });
+  sets.web.forEach(function(r) {
+    var o = webBy[r.key] || (webBy[r.key] = {sessions: 0, purchases: 0});
+    o.sessions += r.sessions || 0; o.purchases += r.purchases || 0;
+  });
+  return {mmp: mmpBy, web: webBy};
+}
+
+function campaignTableRows(sets) {
+  var lk = joinLookups(sets);
+  var groups = {};
+  sets.ads.forEach(function(r) {
+    var k = r.platform + '|||' + r.campaign;
+    var g = groups[k] || (groups[k] = {platform: r.platform, campaign: r.campaign, key: r.key, goal: r.goal,
+      cost: 0, impressions: 0, clicks: 0, views: 0, engagements: 0});
+    g.cost += r.cost || 0; g.impressions += r.impressions || 0; g.clicks += r.clicks || 0;
+    g.views += r.views || 0; g.engagements += r.engagements || 0;
+  });
+  return Object.keys(groups).map(function(k) {
+    var g = groups[k];
+    var m = lk.mmp[g.key] || {};
+    var w = lk.web[g.key] || {};
+    g.mmp_installs = m.installs || 0; g.mmp_purchases = m.purchases || 0;
+    g.mmp_sessions = m.sessions || 0; g.mmp_revenue = m.revenue || 0; g.mmp_uninstalls = m.uninstalls || 0;
+    g.web_sessions = w.sessions || 0; g.web_purchases = w.purchases || 0;
+    g.cpm = BD.safeDiv(g.cost, g.impressions) * 1000;
+    g.cpc = BD.safeDiv(g.cost, g.clicks);
+    g.ctr = BD.safeDiv(g.clicks, g.impressions) * 100;
+    g.cpv = BD.safeDiv(g.cost, g.views);
+    g.cpi = BD.safeDiv(g.cost, g.mmp_installs);
+    g.cpp = BD.safeDiv(g.cost, g.mmp_purchases);
+    g.roas = BD.safeDiv(g.mmp_revenue, g.cost) * 100;
+    return g;
+  });
+}
+
+var CAMPAIGN_COLS = [
+  {key: 'platform', label: 'Platform', txt: 1},
+  {key: 'campaign', label: 'Campaign', txt: 1},
+  {key: 'goal', label: 'Goal', txt: 1},
+  {key: 'cost', label: 'Spend', fmt: 'currency'},
+  {key: 'impressions', label: 'Impr.', fmt: 'number'},
+  {key: 'clicks', label: 'Clicks', fmt: 'number'},
+  {key: 'views', label: 'Views', fmt: 'number'},
+  {key: 'engagements', label: 'Engage.', fmt: 'number'},
+  {key: 'mmp_installs', label: 'Installs*', fmt: 'number'},
+  {key: 'mmp_purchases', label: 'Purchases*', fmt: 'number'},
+  {key: 'mmp_sessions', label: 'Sessions*', fmt: 'number'},
+  {key: 'mmp_revenue', label: 'Revenue*', fmt: 'currency'},
+  {key: 'mmp_uninstalls', label: 'Uninst.*', fmt: 'number'},
+  {key: 'web_sessions', label: 'Web Sess.', fmt: 'number'},
+  {key: 'web_purchases', label: 'Web Purch.', fmt: 'number'},
+  {key: 'cpm', ratio: 1, label: 'CPM', fmt: 'currency'},
+  {key: 'cpc', ratio: 1, label: 'CPC', fmt: 'currency'},
+  {key: 'ctr', ratio: 1, label: 'CTR %', fmt: 'percent'},
+  {key: 'cpv', ratio: 1, label: 'CPV', fmt: 'currency'},
+  {key: 'cpi', ratio: 1, label: 'CPI*', fmt: 'currency'},
+  {key: 'cpp', ratio: 1, label: 'CPP*', fmt: 'currency'},
+  {key: 'roas', ratio: 1, label: 'ROAS %*', fmt: 'percent'}
+];
+
+function adsetTableRows(sets) {
+  var groups = {};
+  sets.ads.forEach(function(r) {
+    var k = r.platform + '|||' + r.campaign + '|||' + (r.adset || '');
+    var g = groups[k] || (groups[k] = {platform: r.platform, campaign: r.campaign, adset: r.adset || '-', goal: r.goal,
+      cost: 0, impressions: 0, clicks: 0, views: 0, engagements: 0, installs: 0, purchases: 0});
+    g.cost += r.cost || 0; g.impressions += r.impressions || 0; g.clicks += r.clicks || 0;
+    g.views += r.views || 0; g.engagements += r.engagements || 0;
+    g.installs += r.installs || 0; g.purchases += r.purchases || 0;
+  });
+  return Object.keys(groups).map(function(k) {
+    var g = groups[k];
+    g.cpm = BD.safeDiv(g.cost, g.impressions) * 1000;
+    g.cpc = BD.safeDiv(g.cost, g.clicks);
+    g.ctr = BD.safeDiv(g.clicks, g.impressions) * 100;
+    g.cpv = BD.safeDiv(g.cost, g.views);
+    return g;
+  });
+}
+
+var ADSET_COLS = [
+  {key: 'platform', label: 'Platform', txt: 1},
+  {key: 'campaign', label: 'Campaign', txt: 1},
+  {key: 'adset', label: 'Adset / Ad Group', txt: 1},
+  {key: 'goal', label: 'Goal', txt: 1},
+  {key: 'cost', label: 'Spend', fmt: 'currency'},
+  {key: 'impressions', label: 'Impr.', fmt: 'number'},
+  {key: 'clicks', label: 'Clicks', fmt: 'number'},
+  {key: 'views', label: 'Views', fmt: 'number'},
+  {key: 'engagements', label: 'Engage.', fmt: 'number'},
+  {key: 'installs', label: 'Installs (Ads)', fmt: 'number'},
+  {key: 'purchases', label: 'Purch. (Ads)', fmt: 'number'},
+  {key: 'cpm', ratio: 1, label: 'CPM', fmt: 'currency'},
+  {key: 'cpc', ratio: 1, label: 'CPC', fmt: 'currency'},
+  {key: 'ctr', ratio: 1, label: 'CTR %', fmt: 'percent'},
+  {key: 'cpv', ratio: 1, label: 'CPV', fmt: 'currency'}
+];
+
+function dailyTableRows(sets) {
+  var daily = dailyAggregates(sets);
+  return daily.dates.map(function(d, i) {
+    var a = daily.aggs[i];
+    return {
+      date: d, cost: a.cost, impressions: a.impressions, clicks: a.clicks, views: a.views,
+      mmp_installs: a.mmp_installs, mmp_purchases: a.mmp_purchases, mmp_revenue: a.mmp_revenue,
+      web_sessions: a.web_sessions, roas: a.roas,
+      ctr: BD.safeDiv(a.clicks, a.impressions) * 100,
+      cpc: BD.safeDiv(a.cost, a.clicks)
+    };
+  });
+}
+
+var DAILY_COLS = [
+  {key: 'date', label: 'Date', txt: 1},
+  {key: 'cost', label: 'Spend', fmt: 'currency'},
+  {key: 'impressions', label: 'Impr.', fmt: 'number'},
+  {key: 'clicks', label: 'Clicks', fmt: 'number'},
+  {key: 'views', label: 'Views', fmt: 'number'},
+  {key: 'mmp_installs', label: 'Installs*', fmt: 'number'},
+  {key: 'mmp_purchases', label: 'Purchases*', fmt: 'number'},
+  {key: 'mmp_revenue', label: 'Revenue*', fmt: 'currency'},
+  {key: 'web_sessions', label: 'Web Sess.', fmt: 'number'},
+  {key: 'ctr', ratio: 1, label: 'CTR %', fmt: 'percent'},
+  {key: 'cpc', ratio: 1, label: 'CPC', fmt: 'currency'},
+  {key: 'roas', ratio: 1, label: 'ROAS %*', fmt: 'percent'}
+];
+
+function renderGenericTable(name, wrapId, cols, rows, topN) {
+  _tableData[name] = {cols: cols, rows: rows};
+  var sort = G.state.sort[name];
+  rows = rows.slice().sort(function(a, b) {
+    var av = a[sort.col], bv = b[sort.col];
+    if (typeof av === 'string' || typeof bv === 'string') {
+      return String(av).localeCompare(String(bv)) * sort.dir;
+    }
+    return ((av || 0) - (bv || 0)) * sort.dir;
+  });
+  var showAll = G.state.showAll[name];
+  var limited = (!showAll && topN && rows.length > topN) ? rows.slice(0, topN) : rows;
+
+  // hide all-zero numeric columns
+  var active = cols.filter(function(c) {
+    if (c.txt) return true;
+    return rows.some(function(r) { return (r[c.key] || 0) !== 0; });
+  });
+
+  var html = '<table><thead><tr>' + active.map(function(c) {
+    var ind = sort.col === c.key ? '<span class="sort-ind">' + (sort.dir === 1 ? '▲' : '▼') + '</span>' : '';
+    var title = c.ratio ? ' title="' + BD.esc(BD.AGG_NOTES.ratio) + '"' : '';
+    return '<th class="' + (c.txt ? 'txt' : '') + '" tabindex="0" data-sort="' + c.key + '" data-table="' + name + '"' + title + '>' + c.label + ind + '</th>';
+  }).join('') + '</tr></thead><tbody>';
+  limited.forEach(function(r) {
+    html += '<tr>' + active.map(function(c) {
+      if (c.txt) return '<td class="txt" title="' + BD.esc(r[c.key]) + '">' + BD.esc(r[c.key]) + '</td>';
+      var v = r[c.key] || 0;
+      return '<td>' + (v && isFinite(v) ? G.fmts.val(v, c.fmt) : '-') + '</td>';
+    }).join('') + '</tr>';
+  });
+  html += '</tbody></table>';
+  var wrap = document.getElementById(wrapId);
+  wrap.innerHTML = rows.length ? html : '<div class="empty-note">No data.</div>';
+  wrap.querySelectorAll('th').forEach(function(th) {
+    th.addEventListener('click', function() {
+      var col = this.dataset.sort, tn = this.dataset.table;
+      var s = G.state.sort[tn];
+      if (s.col === col) s.dir = -s.dir; else { s.col = col; s.dir = -1; }
+      update();
+    });
+  });
+  var btn = document.getElementById(name + 'ShowAll');
+  if (btn) {
+    if (topN && _tableData[name].rows.length > topN) {
+      btn.style.display = '';
+      btn.textContent = showAll ? 'Show top ' + topN : 'Show all ' + _tableData[name].rows.length;
+    } else btn.style.display = 'none';
+  }
+}
+
+function renderCampaignTable(sets) { renderGenericTable('campaign', 'campaignTableWrap', CAMPAIGN_COLS, campaignTableRows(sets), 100); }
+function renderAdsetTable(sets) { renderGenericTable('adset', 'adsetTableWrap', ADSET_COLS, adsetTableRows(sets), 200); }
+function renderDailyTable(sets) { renderGenericTable('daily', 'dailyTableWrap', DAILY_COLS, dailyTableRows(sets)); }
+
+function toggleShowAll(name) {
+  G.state.showAll[name] = !G.state.showAll[name];
+  update();
+}
+
+function exportTable(name) {
+  var t = _tableData[name];
+  if (!t || !t.rows.length) return;
+  var head = t.cols.map(function(c) { return '"' + c.label.replace(/"/g, '""') + '"'; }).join(',');
+  var lines = t.rows.map(function(r) {
+    return t.cols.map(function(c) {
+      var v = r[c.key];
+      if (c.txt) return '"' + String(v === undefined ? '' : v).replace(/"/g, '""') + '"';
+      return (v === undefined || !isFinite(v)) ? 0 : Math.round((v + Number.EPSILON) * 100) / 100;
+    }).join(',');
+  });
+  var blob = new Blob([head + '\n' + lines.join('\n')], {type: 'text/csv;charset=utf-8'});
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'biutydash_' + name + '_' + (G.state.from || 'all') + '_' + (G.state.to || 'all') + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+}
+
+/* ---------- AI ---------- */
+function askAI() {
+  var q = document.getElementById('aiInput').value.trim();
+  if (!q) return;
+  var resp = document.getElementById('aiResponse');
+  resp.style.display = 'block';
+  resp.textContent = 'Thinking…';
+  var sets = currentSets();
+  var agg = aggregate(sets);
+  var context = {
+    dateRange: [G.state.from, G.state.to],
+    totals: agg,
+    topCampaignsBySpend: campaignTableRows(sets)
+      .sort(function(a, b) { return b.cost - a.cost; }).slice(0, 15)
+      .map(function(r) {
+        return {platform: r.platform, campaign: r.campaign, goal: r.goal, spend: r.cost,
+                impressions: r.impressions, clicks: r.clicks, installs: r.mmp_installs,
+                purchases: r.mmp_purchases, revenue: r.mmp_revenue, roas: r.roas};
+      })
+  };
+  google.script.run
+    .withSuccessHandler(function(answer) { resp.textContent = answer || 'No response received.'; })
+    .withFailureHandler(function(e) { resp.textContent = 'Error: ' + (e.message || e); })
+    .askAI(q, context);
+}
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && document.activeElement && document.activeElement.id === 'aiInput') askAI();
+});
+</script>
+</body>
+</html>

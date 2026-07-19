@@ -1,0 +1,412 @@
+// Biuty Dash - Data reading, normalization, auto-detection.
+// Reads configured sheet tabs, maps columns to canonical roles per source type,
+// normalizes dates to yyyy-MM-dd and numbers to floats, and returns a compact
+// array payload the dashboard consumes client-side.
+
+var MAX_ROWS_PER_SHEET = 50000;
+
+// Canonical roles per source type. Order defines payload column order.
+var SOURCE_ROLES = {
+  ads: ['date', 'campaign', 'adset', 'cost', 'impressions', 'clicks', 'views',
+        'engagements', 'installs', 'purchases', 'webPurchases', 'conversions', 'revenue'],
+  mmp: ['date', 'campaign', 'sessions', 'installs', 'purchases', 'purchases2',
+        'revenue', 'arpu', 'dauMau', 'unique0', 'unique7', 'unique14', 'unique21',
+        'unique28', 'totalAttr', 'uninstalls'],
+  web: ['date', 'campaign', 'event', 'sessions', 'newUsers', 'purchases']
+};
+
+var STRING_ROLES = {date: 1, campaign: 1, adset: 1, event: 1};
+
+// --- Sheet reading ---
+
+function getSheetNames() {
+  return SpreadsheetApp.getActiveSpreadsheet().getSheets().map(function(s) {
+    return s.getName();
+  });
+}
+
+function getSheetHeaders(sheetName) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+  if (!sheet) return [];
+  var lastCol = sheet.getLastColumn();
+  if (lastCol === 0) return [];
+  return sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
+}
+
+function getSheetData_(sheetName) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+  if (!sheet) return {headers: [], rows: []};
+  var lastCol = sheet.getLastColumn();
+  var lastRow = sheet.getLastRow();
+  if (lastCol === 0 || lastRow === 0) return {headers: [], rows: []};
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
+  var dataRows = Math.min(lastRow - 1, MAX_ROWS_PER_SHEET);
+  var rows = dataRows > 0 ? sheet.getRange(2, 1, dataRows, lastCol).getValues() : [];
+  return {headers: headers, rows: rows};
+}
+
+// --- Normalization helpers ---
+
+function parseNum_(v) {
+  if (typeof v === 'number') return isNaN(v) ? 0 : v;
+  if (v === null || v === undefined || v === '') return 0;
+  var s = String(v).replace(/,/g, '').replace(/%/g, '').replace(/Rp/gi, '').trim();
+  if (s === '-' || s === '') return 0;
+  var n = Number(s);
+  return isNaN(n) ? 0 : n;
+}
+
+// Decide day-first vs month-first for slash/dot/dash dates by sampling values:
+// any first segment > 12 proves dmy; any second segment > 12 proves mdy.
+function detectDayFirst_(samples) {
+  for (var i = 0; i < samples.length; i++) {
+    var m = String(samples[i]).match(/^(\d{1,2})[\/\.\-](\d{1,2})[\/\.\-](\d{2,4})$/);
+    if (!m) continue;
+    if (parseInt(m[1], 10) > 12) return true;
+    if (parseInt(m[2], 10) > 12) return false;
+  }
+  return true; // default day-first (id-ID and most non-US exports)
+}
+
+function normalizeDate_(v, tz, dayFirst) {
+  if (v === null || v === undefined || v === '') return '';
+  if (Object.prototype.toString.call(v) === '[object Date]') {
+    if (isNaN(v.getTime())) return '';
+    return Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+  }
+  var s = String(v).trim();
+  var iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (iso) return iso[1] + '-' + pad2_(iso[2]) + '-' + pad2_(iso[3]);
+  var m = s.match(/^(\d{1,2})[\/\.\-](\d{1,2})[\/\.\-](\d{2,4})$/);
+  if (m) {
+    var d = dayFirst ? m[1] : m[2];
+    var mo = dayFirst ? m[2] : m[1];
+    var y = m[3].length === 2 ? '20' + m[3] : m[3];
+    return y + '-' + pad2_(mo) + '-' + pad2_(d);
+  }
+  return '';
+}
+
+function pad2_(n) {
+  n = String(parseInt(n, 10));
+  return n.length === 1 ? '0' + n : n;
+}
+
+// --- Main payload ---
+
+function getDashboardData() {
+  var config = getConfig();
+  // Zero-config first run: scan all tabs and auto-configure detectable sources.
+  if (!config || !config.sources || config.sources.length === 0) {
+    config = autoConfigureFromTabs_();
+    if (config) {
+      try { saveConfig(config); } catch (e) { /* still serve data; sidebar can save later */ }
+    }
+  }
+  var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'Etc/GMT';
+  var out = {
+    ads: {cols: [], rows: []},
+    mmp: {cols: [], rows: []},
+    web: {cols: [], rows: []},
+    groupings: [],
+    config: config,
+    meta: {adRows: 0, mmpRows: 0, webRows: 0, groupCount: 0, sheetsUsed: 0,
+           errors: [], generatedAt: new Date().toISOString()}
+  };
+  if (!config || !config.sources || config.sources.length === 0) return out;
+
+  // Column layout per source type: fixed roles + union of extra metric keys.
+  var extrasByType = {ads: [], mmp: [], web: []};
+  config.sources.forEach(function(src) {
+    var type = src.sourceType || 'ads';
+    (src.extraMetrics || []).forEach(function(em) {
+      if (em.key && extrasByType[type] && extrasByType[type].indexOf(em.key) === -1) {
+        extrasByType[type].push(em.key);
+      }
+    });
+  });
+  ['ads', 'mmp', 'web'].forEach(function(type) {
+    var cols = SOURCE_ROLES[type].concat(extrasByType[type]);
+    if (type === 'ads') cols = ['platform'].concat(cols);
+    out[type].cols = cols;
+  });
+
+  config.sources.forEach(function(src) {
+    var type = src.sourceType || 'ads';
+    if (!SOURCE_ROLES[type]) return;
+    var data = getSheetData_(src.name);
+    if (data.headers.length === 0) {
+      out.meta.errors.push('Sheet "' + src.name + '" not found or empty');
+      return;
+    }
+    out.meta.sheetsUsed++;
+
+    var colMap = src.columnMap || {};
+    var roleIdx = {};
+    SOURCE_ROLES[type].forEach(function(role) {
+      if (colMap[role]) {
+        var idx = data.headers.indexOf(colMap[role]);
+        if (idx !== -1) roleIdx[role] = idx;
+      }
+    });
+    var extraIdx = {};
+    (src.extraMetrics || []).forEach(function(em) {
+      if (!em.key || !em.header) return;
+      var idx = data.headers.indexOf(em.header);
+      if (idx !== -1) extraIdx[em.key] = idx;
+    });
+
+    // Date format: explicit or auto-detected from string date samples.
+    var dayFirst = true;
+    if (src.dateFormat === 'mdy') dayFirst = false;
+    else if (src.dateFormat === 'dmy') dayFirst = true;
+    else if (roleIdx.date !== undefined) {
+      var samples = [];
+      for (var i = 0; i < data.rows.length && samples.length < 50; i++) {
+        var dv = data.rows[i][roleIdx.date];
+        if (typeof dv === 'string' && dv) samples.push(dv);
+      }
+      dayFirst = detectDayFirst_(samples);
+    }
+
+    // Optional event filter for long-format web (GA4) sheets.
+    var eventFilter = null;
+    if (type === 'web' && src.eventFilter && src.eventFilter.values &&
+        src.eventFilter.values.length && roleIdx.event !== undefined) {
+      eventFilter = {};
+      src.eventFilter.values.forEach(function(v) { eventFilter[String(v).toLowerCase()] = 1; });
+    }
+
+    data.rows.forEach(function(row) {
+      var date = roleIdx.date !== undefined ? normalizeDate_(row[roleIdx.date], tz, dayFirst) : '';
+      var campaign = roleIdx.campaign !== undefined ? String(row[roleIdx.campaign]).trim() : '';
+      if (!date && !campaign) return;
+      if (eventFilter) {
+        var ev = String(row[roleIdx.event]).trim().toLowerCase();
+        if (!eventFilter[ev]) return;
+      }
+
+      var rec = [];
+      if (type === 'ads') rec.push(src.platform || 'Custom');
+      SOURCE_ROLES[type].forEach(function(role) {
+        if (role === 'date') { rec.push(date); return; }
+        if (role === 'campaign') { rec.push(campaign); return; }
+        var idx = roleIdx[role];
+        if (STRING_ROLES[role]) {
+          rec.push(idx !== undefined ? String(row[idx]).trim() : '');
+        } else {
+          rec.push(idx !== undefined ? parseNum_(row[idx]) : 0);
+        }
+      });
+      extrasByType[type].forEach(function(key) {
+        rec.push(extraIdx[key] !== undefined ? parseNum_(row[extraIdx[key]]) : 0);
+      });
+      out[type].rows.push(rec);
+    });
+  });
+
+  // Grouping sheet: [group label, campaign name]
+  if (config.groupingSheet && config.groupingSheet.name) {
+    var g = getSheetData_(config.groupingSheet.name);
+    var gi = g.headers.indexOf(config.groupingSheet.groupCol);
+    var ci = g.headers.indexOf(config.groupingSheet.campaignCol);
+    if (gi !== -1 && ci !== -1) {
+      var seen = {};
+      g.rows.forEach(function(row) {
+        var grp = String(row[gi]).trim();
+        var camp = String(row[ci]).trim();
+        if (grp && camp) {
+          out.groupings.push([grp, camp]);
+          seen[grp] = 1;
+        }
+      });
+      out.meta.groupCount = Object.keys(seen).length;
+    } else {
+      out.meta.errors.push('Grouping sheet columns not found');
+    }
+  }
+
+  out.meta.adRows = out.ads.rows.length;
+  out.meta.mmpRows = out.mmp.rows.length;
+  out.meta.webRows = out.web.rows.length;
+  return out;
+}
+
+// Unique campaign names from configured ads sources (sidebar previews:
+// naming convention builder, goal rule matching, AI classification).
+function getCampaignSamples(limit) {
+  limit = limit || 300;
+  var config = getConfig();
+  if (!config || !config.sources) return [];
+  var seen = {};
+  var names = [];
+  config.sources.forEach(function(src) {
+    if ((src.sourceType || 'ads') !== 'ads') return;
+    var col = (src.columnMap || {}).campaign;
+    if (!col) return;
+    var data = getSheetData_(src.name);
+    var idx = data.headers.indexOf(col);
+    if (idx === -1) return;
+    for (var i = 0; i < data.rows.length && names.length < limit; i++) {
+      var c = String(data.rows[i][idx]).trim();
+      if (c && !seen[c]) { seen[c] = 1; names.push(c); }
+    }
+  });
+  return names;
+}
+
+// Build a full config by scanning every tab: data sources need at least a date,
+// a campaign and a value column; the first grouping-shaped tab becomes the
+// grouping sheet. Returns null when nothing usable is found.
+function autoConfigureFromTabs_() {
+  var names = getSheetNames();
+  var sources = [];
+  var grouping = null;
+  names.forEach(function(name) {
+    var det = autoDetectSource(name);
+    if (!det) return;
+    if (det.isGrouping) {
+      if (!grouping) grouping = det.grouping;
+      return;
+    }
+    var cm = det.columnMap || {};
+    if (!cm.date || !cm.campaign) return;
+    if (det.sourceType === 'ads' && !cm.cost) return;
+    if (det.sourceType === 'mmp' && !cm.sessions && !cm.installs) return;
+    if (det.sourceType === 'web' && !cm.sessions) return;
+    sources.push({
+      name: name, sourceType: det.sourceType, platform: det.platform,
+      dateFormat: 'auto', columnMap: cm, extraMetrics: [], eventFilter: null,
+      conversionRouting: true
+    });
+  });
+  if (!sources.length) return null;
+  return {
+    sources: sources,
+    groupingSheet: grouping,
+    naming: defaultNaming(), // ConfigService.gs
+    customMetrics: [],
+    display: {
+      brandName: 'Ad Performance', accentColor: '#0d9488', currency: 'Rp',
+      locale: 'id-ID', darkDefault: true, visibleKpis: {}, labels: {},
+      vertical: 'custom', appFunnel: [], webFunnel: [], defaultDatePreset: 'all'
+    },
+    autoConfigured: true,
+    savedAt: new Date().toISOString()
+  };
+}
+
+// --- Auto-detection ---
+
+var PLATFORM_PRESETS = ['Google', 'Meta', 'TikTok', 'X', 'DV360', 'GA4', 'Appsflyer', 'Custom'];
+
+// Ordered header regex candidates per source type & role; first match wins.
+var DETECT_PATTERNS = {
+  ads: {
+    date:        [/^date$/i, /^day$/i],
+    campaign:    [/^campaign name$/i, /^campaign$/i, /campaign.*name/i],
+    adset:       [/^ad ?set name$/i, /^ad ?group name$/i, /ad ?set|ad ?group|insertion order|line item/i],
+    cost:        [/^cost$/i, /^spend$/i, /amount spent|revenue \(adv currency\)|media cost/i],
+    impressions: [/^impressions?$/i],
+    clicks:      [/^link clicks$/i, /^clicks$/i],
+    views:       [/^thruplay actions?$/i, /15.second video views/i, /^video views$/i, /video views/i],
+    engagements: [/^post engagements$/i, /^engagements$/i, /tweet engagements/i],
+    installs:    [/^mobile app installs$/i, /^app installs$/i, /app.*install/i],
+    purchases:   [/^mobile app purchases$/i, /^purchase events$/i, /^purchases$/i],
+    conversions: [/^conversions$/i, /^total conversions$/i],
+    revenue:     [/^revenue$/i, /conversion value/i]
+  },
+  mmp: {
+    date:      [/^date$/i],
+    campaign:  [/^campaign$/i, /^campaign name$/i],
+    sessions:  [/^sessions/i],
+    installs:  [/^installs/i],
+    purchases: [/count ltv.*(paymentoutcome|purchase)/i, /purchase/i],
+    purchases2:[/count ltv.*(fulfillment|sts_)/i],
+    revenue:   [/^revenue/i],
+    arpu:      [/^arpu ltv/i, /^arpu/i],
+    dauMau:    [/dau.?mau/i],
+    unique0:   [/unique users 0 /i],
+    unique7:   [/unique users 7 /i],
+    unique14:  [/unique users 14 /i],
+    unique21:  [/unique users 21 /i],
+    unique28:  [/unique users 28 /i],
+    totalAttr: [/total attributions/i],
+    uninstalls:[/^uninstalls/i]
+  },
+  web: {
+    date:      [/^date$/i],
+    campaign:  [/^session campaign name$/i, /campaign/i],
+    event:     [/^event name$/i],
+    sessions:  [/^sessions$/i],
+    newUsers:  [/^new users$/i],
+    purchases: [/^total purchases$/i, /^purchases$/i]
+  }
+};
+
+// Detect platform + sourceType from headers. Returns {platform, sourceType}.
+function detectPlatform_(headers) {
+  function has(re) {
+    for (var i = 0; i < headers.length; i++) if (re.test(headers[i])) return true;
+    return false;
+  }
+  if (has(/session campaign name/i)) return {platform: 'GA4', sourceType: 'web'};
+  if (has(/appsflyer/i)) return {platform: 'Appsflyer', sourceType: 'mmp'};
+  if (has(/thruplay|^ad set name$/i)) return {platform: 'Meta', sourceType: 'ads'};
+  if (has(/15.second video views|paid likes|purchase events/i)) return {platform: 'TikTok', sourceType: 'ads'};
+  if (has(/tweet|promoted/i)) return {platform: 'X', sourceType: 'ads'};
+  if (has(/insertion order|line item/i)) return {platform: 'DV360', sourceType: 'ads'};
+  if (has(/^ad group name$/i) || (has(/^campaign name$/i) && has(/^conversions$/i))) {
+    return {platform: 'Google', sourceType: 'ads'};
+  }
+  return {platform: 'Custom', sourceType: 'ads'};
+}
+
+function detectColumnMap_(headers, sourceType) {
+  var patterns = DETECT_PATTERNS[sourceType] || DETECT_PATTERNS.ads;
+  var result = {};
+  var used = {};
+  Object.keys(patterns).forEach(function(role) {
+    result[role] = null;
+    var cands = patterns[role];
+    for (var p = 0; p < cands.length && !result[role]; p++) {
+      for (var h = 0; h < headers.length; h++) {
+        if (!used[h] && cands[p].test(headers[h])) {
+          result[role] = headers[h];
+          used[h] = 1;
+          break;
+        }
+      }
+    }
+  });
+  return result;
+}
+
+// One-shot detection for the sidebar: type, platform, column map, grouping hint.
+function autoDetectSource(sheetName) {
+  var headers = getSheetHeaders(sheetName);
+  if (!headers.length) return null;
+
+  // Grouping sheet heuristic: two text columns named like Campaign/Group.
+  var lower = headers.map(function(h) { return h.toLowerCase().trim(); });
+  if (headers.length <= 3 && lower.indexOf('campaign name') !== -1 &&
+      (lower.indexOf('campaign') !== -1 || lower.indexOf('group') !== -1 || lower.indexOf('grouping') !== -1)) {
+    var groupCol = headers[lower.indexOf('campaign') !== -1 ? lower.indexOf('campaign') :
+                   (lower.indexOf('group') !== -1 ? lower.indexOf('group') : lower.indexOf('grouping'))];
+    return {
+      isGrouping: true,
+      headers: headers,
+      grouping: {name: sheetName, groupCol: groupCol, campaignCol: headers[lower.indexOf('campaign name')]}
+    };
+  }
+
+  var det = detectPlatform_(headers);
+  return {
+    isGrouping: false,
+    headers: headers,
+    platform: det.platform,
+    sourceType: det.sourceType,
+    columnMap: detectColumnMap_(headers, det.sourceType),
+    dateFormat: 'auto'
+  };
+}

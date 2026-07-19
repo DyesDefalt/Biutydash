@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background: #0f1117; color: #e2e8f0; padding: 20px; font-size: 13px; }
+h2 { font-size: 16px; font-weight: 600; margin-bottom: 4px; color: #fff; }
+.sub { font-size: 11px; color: #64748b; margin-bottom: 20px; }
+label { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 6px; margin-top: 16px; }
+input, select { width: 100%; padding: 10px 12px; background: #12141c; border: 1px solid #2a2d3a; border-radius: 8px; color: #e2e8f0; font-size: 13px; outline: none; transition: border-color 0.15s; }
+input:focus, select:focus { border-color: #0d9488; box-shadow: 0 0 0 2px rgba(13,148,136,0.15); }
+.hint { font-size: 11px; color: #64748b; margin-top: 4px; }
+.btn { display: block; width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 24px; transition: background 0.15s, transform 0.1s; }
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: #0d9488; color: #fff; }
+.btn-primary:hover { background: #0f766e; }
+.btn-ghost { background: transparent; color: #ef4444; border: 1px solid #ef4444; margin-top: 8px; }
+.btn-ghost:hover { background: rgba(239,68,68,0.1); }
+.status { font-size: 11px; color: #22c55e; margin-top: 12px; text-align: center; display: none; }
+.err { color: #ef4444; }
+</style>
+</head>
+<body>
+<h2>AI Settings</h2>
+<p class="sub">Connect an OpenAI-compatible API for data insights.</p>
+
+<label>API Endpoint</label>
+<input type="url" id="endpoint" placeholder="https://api.openai.com/v1/chat/completions">
+<p class="hint">Any OpenAI-compatible endpoint works (OpenAI, 9Router, Groq, etc.)</p>
+
+<label>API Key</label>
+<input type="password" id="apiKey" placeholder="sk-...">
+
+<label>Model</label>
+<input type="text" id="model" placeholder="gpt-4o-mini" value="gpt-4o-mini">
+<p class="hint">Model name sent in the request body.</p>
+
+<button class="btn btn-primary" onclick="save()">Save</button>
+<button class="btn btn-ghost" onclick="clear_()">Clear Settings</button>
+<div class="status" id="status"></div>
+
+<script>
+function load() {
+  google.script.run.withSuccessHandler(function(s) {
+    if (!s) return;
+    document.getElementById('endpoint').value = s.endpoint || '';
+    document.getElementById('apiKey').value = s.apiKey || '';
+    document.getElementById('model').value = s.model || 'gpt-4o-mini';
+  }).getAISettings();
+}
+
+function save() {
+  var settings = {
+    endpoint: document.getElementById('endpoint').value.trim(),
+    apiKey: document.getElementById('apiKey').value.trim(),
+    model: document.getElementById('model').value.trim() || 'gpt-4o-mini'
+  };
+  if (!settings.endpoint || !settings.apiKey) {
+    showStatus('Endpoint and API Key required.', true);
+    return;
+  }
+  google.script.run
+    .withSuccessHandler(function() { showStatus('Saved.', false); })
+    .withFailureHandler(function(e) { showStatus(e.message, true); })
+    .saveAISettings(settings);
+}
+
+function clear_() {
+  google.script.run
+    .withSuccessHandler(function() {
+      document.getElementById('endpoint').value = '';
+      document.getElementById('apiKey').value = '';
+      document.getElementById('model').value = 'gpt-4o-mini';
+      showStatus('Cleared.', false);
+    })
+    .saveAISettings({endpoint:'', apiKey:'', model:''});
+}
+
+function showStatus(msg, isErr) {
+  var el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = 'status' + (isErr ? ' err' : '');
+  el.style.display = 'block';
+  setTimeout(function() { el.style.display = 'none'; }, 3000);
+}
+
+load();
+</script>
+</body>
+</html>

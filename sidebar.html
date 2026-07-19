@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<?!= include('js_shared') ?>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0f1117;--card:#1a1d27;--border:#2a2d3a;--input-bg:#12141c;--accent:#0d9488;--text:#e2e4e9;--text-dim:#8b8fa3;--green:#22c55e;--red:#ef4444;--amber:#f59e0b;--radius:8px}
+body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:13px;color:var(--text);background:var(--bg);line-height:1.5;overflow-x:hidden;padding-bottom:70px}
+label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dim);margin-bottom:3px;font-weight:600}
+h3{font-size:13px;font-weight:600;word-break:break-all}
+input[type="text"],input[type="color"],select,textarea{
+  background:var(--input-bg);border:1px solid var(--border);border-radius:var(--radius);
+  color:var(--text);font-size:12px;padding:7px 9px;width:100%;outline:none;font-family:inherit}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%238b8fa3'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;padding-right:26px;cursor:pointer}
+select[multiple]{background-image:none;padding-right:9px}
+button{font-family:inherit;font-size:12px;cursor:pointer;border:none;outline:none}
+button:active{transform:scale(.98)}
+.btn-accent{background:var(--accent);color:#fff;border-radius:var(--radius);padding:8px 13px;font-weight:600}
+.btn-accent:hover{background:#0f766e}
+.btn-outline{background:transparent;color:var(--accent);border:1px solid var(--accent);border-radius:var(--radius);padding:8px 13px;font-weight:600}
+.btn-sm{padding:4px 9px;font-size:11px}
+.btn-lg{width:100%;padding:11px;font-size:13px}
+.btn-danger{background:transparent;color:var(--red);border:1px solid var(--red);border-radius:var(--radius)}
+
+.tab-bar{display:flex;background:var(--card);border-radius:var(--radius);padding:3px;margin:10px;gap:2px;position:sticky;top:8px;z-index:20}
+.tab-btn{flex:1;padding:7px 0;border-radius:6px;background:transparent;color:var(--text-dim);font-size:11px;font-weight:600;text-align:center}
+.tab-btn.active{background:var(--accent);color:#fff}
+.tab-panel{display:none;padding:0 10px 10px}
+.tab-panel.active{display:block}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:11px;margin-bottom:10px}
+.card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;margin-bottom:8px}
+.badge{font-size:9px;padding:2px 7px;border-radius:4px;background:rgba(13,148,136,.15);color:var(--accent);font-weight:700;text-transform:uppercase;white-space:nowrap}
+.remove-btn{background:transparent;color:var(--text-dim);font-size:16px;line-height:1;padding:2px 6px;border-radius:4px;flex-shrink:0}
+.remove-btn:hover{color:var(--red)}
+.row2{display:flex;gap:6px}
+.row2>*{flex:1;min-width:0}
+.mb{margin-bottom:8px}
+.section{margin-bottom:14px}
+.hint{font-size:10.5px;color:var(--text-dim);margin-top:3px;line-height:1.4}
+.hint.warn{color:var(--amber)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+.collapse-toggle{background:transparent;color:var(--text-dim);font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding:6px 0;display:flex;align-items:center;gap:4px;font-weight:600;width:100%}
+.collapse-toggle:hover{color:var(--text)}
+.collapse-toggle .chev{transition:transform .15s;font-size:9px}
+.collapse-toggle.open .chev{transform:rotate(90deg)}
+.collapse-body{display:none;padding-top:6px}
+.collapse-body.open{display:block}
+.map-row{display:flex;gap:6px;align-items:center;margin-bottom:5px}
+.map-row label{width:88px;flex-shrink:0;margin:0;font-size:10px}
+.map-row select,.map-row input{flex:1;min-width:0;padding:5px 8px;font-size:11px}
+
+.sheet-picker{position:relative;width:100%}
+.sheet-menu{display:none;position:absolute;top:100%;left:0;right:0;z-index:30;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);margin-top:4px;max-height:190px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.sheet-menu.open{display:block}
+.sheet-menu-item{padding:8px 11px;cursor:pointer;font-size:12px}
+.sheet-menu-item:hover{background:rgba(13,148,136,.1)}
+.sheet-menu-item.disabled{color:var(--text-dim);pointer-events:none;opacity:.5}
+
+.check-row{display:flex;align-items:center;gap:7px;padding:3px 0}
+.check-row input[type="checkbox"]{accent-color:var(--accent);width:14px;height:14px;cursor:pointer;flex-shrink:0}
+.check-row span{font-size:12px}
+.color-row{display:flex;gap:8px;align-items:center}
+.color-row input[type="color"]{width:38px;height:34px;padding:2px;border-radius:var(--radius);border:1px solid var(--border);background:var(--input-bg);cursor:pointer;flex-shrink:0}
+
+.token-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.token-chip{background:var(--input-bg);border:1px solid var(--border);border-radius:5px;padding:3px 7px;font-size:10.5px;color:var(--text)}
+.token-chip b{color:var(--accent);margin-right:3px}
+.preview-box{background:var(--input-bg);border:1px solid var(--border);border-radius:var(--radius);padding:9px 11px;font-size:11px;color:var(--text-dim);line-height:1.7;max-height:180px;overflow-y:auto;white-space:pre-wrap}
+.ok{color:var(--green)} .err{color:var(--red)} .warn{color:var(--amber)}
+.status-box{background:var(--input-bg);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;font-size:12px;color:var(--text-dim);line-height:1.7;white-space:pre-wrap}
+
+.save-bar{position:fixed;bottom:0;left:0;right:0;padding:10px;background:var(--bg);border-top:1px solid var(--border);z-index:40}
+.toast{position:fixed;bottom:60px;left:10px;right:10px;background:var(--green);color:#fff;padding:10px 14px;border-radius:var(--radius);font-size:12px;font-weight:600;text-align:center;transform:translateY(80px);opacity:0;transition:all .25s;z-index:100;pointer-events:none}
+.toast.error{background:var(--red)}
+.toast.show{transform:translateY(0);opacity:1}
+</style>
+</head>
+<body>
+
+<div class="tab-bar">
+  <button class="tab-btn active" data-tab="sources">Sources</button>
+  <button class="tab-btn" data-tab="fields">Fields</button>
+  <button class="tab-btn" data-tab="display">Display</button>
+  <button class="tab-btn" data-tab="actions">Actions</button>
+</div>
+
+<!-- SOURCES -->
+<div id="tab-sources" class="tab-panel active">
+  <div class="section">
+    <div class="sheet-picker">
+      <button class="btn-accent btn-sm" id="addSheetBtn" style="width:100%">+ Add Sheet as Data Source</button>
+      <div class="sheet-menu" id="sheetMenu"></div>
+    </div>
+    <p class="hint">Pick a tab from this spreadsheet. Platform, source type and column mapping are auto-detected; adjust below if needed. Grouping tabs (Group | Campaign Name) are detected automatically.</p>
+  </div>
+  <div id="groupingCard"></div>
+  <div id="sourceCards"></div>
+</div>
+
+<!-- FIELDS -->
+<div id="tab-fields" class="tab-panel">
+  <div class="card">
+    <div class="card-header"><h3>Naming Convention</h3><span class="badge">Dimensions</span></div>
+    <div class="mb"><label>Token Delimiter</label><input type="text" id="nameDelim" value="_" maxlength="3" style="width:70px"></div>
+    <div class="mb">
+      <label>Sample Campaign</label>
+      <select id="sampleCampaign"><option value="">Loading campaigns…</option></select>
+      <div class="token-chips" id="tokenChips"></div>
+    </div>
+    <label>Custom Dimensions (token position → name)</label>
+    <div id="dimRows"></div>
+    <button class="btn-outline btn-sm" onclick="addDimRow()">+ Add Dimension</button>
+    <p class="hint">Each dimension becomes a filter group on the dashboard, e.g. position 4 = "Platform Detail", position 9 = "Strategy".</p>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3>Campaign Goal Rules</h3><span class="badge">Goals</span></div>
+    <p class="hint" style="margin-bottom:6px">Ordered regex rules; the first match wins. Goals drive the Objective filter, doughnut and conversion routing.</p>
+    <div id="goalRows"></div>
+    <button class="btn-outline btn-sm" onclick="addGoalRow()">+ Add Rule</button>
+    <div style="margin-top:8px">
+      <button class="btn-outline btn-sm" onclick="previewGoals()">Preview Matches</button>
+      <button class="btn-outline btn-sm" onclick="aiAssistGoals()">AI Assist Unmatched</button>
+    </div>
+    <div class="preview-box" id="goalPreview" style="margin-top:8px;display:none"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3>Custom Metrics</h3><span class="badge">Formulas</span></div>
+    <div id="cmRows"></div>
+    <button class="btn-outline btn-sm" onclick="addCmRow()">+ Add Custom Metric</button>
+    <p class="hint">Formulas use + - * / ( ) over metric keys, e.g. <b>cost/mmp_installs</b> or <b>(clicks+views)/impressions*100</b>.<br>
+    Available: cost, impressions, clicks, views, engagements, installs, purchases, webPurchases, conversions, revenue, mmp_sessions, mmp_installs, mmp_purchases, mmp_revenue, mmp_totalAttr, mmp_uninstalls, web_sessions, web_newUsers, web_purchases, roas, plus any extra-metric keys you map in Sources.</p>
+  </div>
+</div>
+
+<!-- DISPLAY -->
+<div id="tab-display" class="tab-panel">
+  <div class="section">
+    <label>Industry Preset</label>
+    <select id="verticalSel"></select>
+    <p class="hint">Seeds KPI selection, labels and benchmarks for your industry. Applying a preset overwrites the KPI checkboxes and labels below; everything stays editable afterwards.</p>
+    <button class="btn-outline btn-sm" style="margin-top:6px" onclick="applyVertical()">Apply Preset</button>
+  </div>
+  <div class="section"><label>Brand Name</label><input type="text" id="brandName" value="Ad Performance"></div>
+  <div class="section">
+    <label>Accent Color</label>
+    <div class="color-row">
+      <input type="color" id="accentPicker" value="#0d9488">
+      <input type="text" id="accentHex" value="#0d9488" maxlength="7">
+    </div>
+  </div>
+  <div class="section row2">
+    <div><label>Currency</label><input type="text" id="currency" value="Rp"></div>
+    <div><label>Locale</label><input type="text" id="locale" value="id-ID"></div>
+  </div>
+  <div class="section">
+    <label>Default Date Range</label>
+    <select id="datePreset">
+      <option value="all">All data</option>
+      <option value="last7">Last 7 days</option>
+      <option value="last14">Last 14 days</option>
+      <option value="last30">Last 30 days</option>
+      <option value="thisMonth">This month</option>
+    </select>
+  </div>
+  <div class="section">
+    <label>Visible KPI Cards</label>
+    <div id="kpiToggles"></div>
+  </div>
+  <div class="section">
+    <label>Metric Labels</label>
+    <p class="hint" style="margin-bottom:6px">Rename metrics for your industry, e.g. Purchases becomes Leads or Bookings. Blank keeps the default.</p>
+    <div id="labelRows"></div>
+  </div>
+  <div class="section">
+    <label>App Funnel Stages (in order)</label>
+    <select id="appFunnelSel" multiple size="6"></select>
+    <p class="hint">Ctrl/Cmd-click to select. Leave empty for the default funnel.</p>
+  </div>
+  <div class="section">
+    <label>Web Funnel Stages (in order)</label>
+    <select id="webFunnelSel" multiple size="5"></select>
+  </div>
+</div>
+
+<!-- ACTIONS -->
+<div id="tab-actions" class="tab-panel">
+  <div class="section"><button class="btn-accent btn-lg" onclick="google.script.run.showDashboard()">Open Dashboard</button></div>
+  <div class="section"><button class="btn-outline btn-lg" onclick="google.script.run.showAISettings()">AI Settings</button></div>
+  <div class="section" id="licenseSection" style="display:none">
+    <label>License Key</label>
+    <input type="text" id="licenseKey" placeholder="From your purchase receipt">
+    <button class="btn-outline btn-sm" style="margin-top:6px" onclick="verifyLicense()">Verify</button>
+    <p class="hint" id="licenseStatus"></p>
+  </div>
+  <div class="section"><label>Status</label><div class="status-box" id="statusBox">Loading...</div></div>
+</div>
+
+<div class="save-bar"><button class="btn-accent btn-lg" id="saveBtn" onclick="saveAll()">Save Configuration</button></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* globals google, BD */
+'use strict';
+
+var SOURCE_TYPES = [['ads', 'Ad Platform'], ['mmp', 'MMP / Attribution'], ['web', 'Web Analytics']];
+var PLATFORMS = ['Google', 'Meta', 'TikTok', 'X', 'DV360', 'GA4', 'Appsflyer', 'Custom'];
+var ROLES = {
+  ads: ['date', 'campaign', 'adset', 'cost', 'impressions', 'clicks', 'views', 'engagements', 'installs', 'purchases', 'webPurchases', 'conversions', 'revenue'],
+  mmp: ['date', 'campaign', 'sessions', 'installs', 'purchases', 'purchases2', 'revenue', 'arpu', 'dauMau', 'unique0', 'unique7', 'unique14', 'unique21', 'unique28', 'totalAttr', 'uninstalls'],
+  web: ['date', 'campaign', 'event', 'sessions', 'newUsers', 'purchases']
+};
+var ROLE_LABELS = {
+  date: 'Date', campaign: 'Campaign', adset: 'Adset / Ad Group', cost: 'Cost / Spend',
+  impressions: 'Impressions', clicks: 'Clicks', views: 'Views / ThruPlay', engagements: 'Engagements',
+  installs: 'App Installs', purchases: 'Purchases', webPurchases: 'Web Purchases',
+  conversions: 'Conversions', revenue: 'Revenue', sessions: 'Sessions', purchases2: 'Purchases (2nd col)',
+  arpu: 'ARPU', dauMau: 'DAU/MAU', unique0: 'Unique Users D0', unique7: 'Unique Users D7',
+  unique14: 'Unique Users D14', unique21: 'Unique Users D21', unique28: 'Unique Users D28',
+  totalAttr: 'Total Attributions', uninstalls: 'Uninstalls', event: 'Event Name', newUsers: 'New Users'
+};
+var KPI_KEYS = [
+  ['cost', 'Total Spend'], ['impressions', 'Impressions'], ['engagements', 'Engagements'],
+  ['views', 'Views / ThruPlay'], ['clicks', 'Clicks'],
+  ['mmp_sessions', 'In-App Sessions'], ['mmp_installs', 'In-App Installs'], ['mmp_purchases', 'In-App Purchases'],
+  ['mmp_revenue', 'Revenue (MMP)'], ['roas', 'ROAS'], ['mmp_totalAttr', 'Total Attributions'],
+  ['mmp_uninstalls', 'Uninstalls'], ['mmp_dauMau', 'DAU/MAU'],
+  ['web_sessions', 'Web Sessions'], ['web_purchases', 'Web Purchases'],
+  ['installs', 'Installs (Ads)'], ['purchases', 'Purchases (Ads)'], ['revenue', 'Revenue (Ads)']
+];
+var FUNNEL_OPTIONS = [
+  ['impressions', 'Impressions'], ['views', 'Views'], ['engagements', 'Engagements'], ['clicks', 'Clicks'],
+  ['installs', 'Installs (Ads)'], ['purchases', 'Purchases (Ads)'],
+  ['mmp_installs', 'App Installs (MMP)'], ['mmp_sessions', 'In-App Sessions (MMP)'], ['mmp_purchases', 'In-App Purchases (MMP)'],
+  ['web_sessions', 'Web Sessions'], ['web_purchases', 'Web Purchases']
+];
+var DEFAULT_GOAL_RULES = [
+  {pattern: 'Purchase', goal: 'Purchase'}, {pattern: 'Log In|Login', goal: 'Login'},
+  {pattern: 'Install|CPI', goal: 'Install'}, {pattern: 'Click|CPC', goal: 'Clicks'},
+  {pattern: 'View|CPV', goal: 'Views'}, {pattern: 'Reach|CPM', goal: 'Reach'}
+];
+
+var sources = [];          // [{name, sourceType, platform, dateFormat, columnMap, extraMetrics, eventFilter, headers, collapsed}]
+var grouping = null;       // {name, groupCol, campaignCol, headers}
+var dims = [];             // [{position, name}]
+var goalRules = [];        // [{pattern, goal}]
+var customMetrics = [];    // [{key, label, formula, format}]
+var campaignSamples = [];
+var availableSheets = [];
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll('.tab-btn').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
+    document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.remove('active'); });
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'fields' && !campaignSamples.length) loadSamples();
+  });
+});
+
+function esc(s) { return BD.esc(s); }
+function toast(msg, isError) {
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast' + (isError ? ' error' : '');
+  setTimeout(function() { el.classList.add('show'); }, 10);
+  setTimeout(function() { el.classList.remove('show'); }, 2800);
+}
+
+/* ---------- Sheet picker ---------- */
+document.getElementById('addSheetBtn').addEventListener('click', function() {
+  var menu = document.getElementById('sheetMenu');
+  if (menu.classList.contains('open')) { menu.classList.remove('open'); return; }
+  google.script.run.withSuccessHandler(function(names) {
+    availableSheets = names || [];
+    renderSheetMenu();
+    menu.classList.add('open');
+  }).withFailureHandler(function(e) { toast(e.message || 'Failed to load sheets', true); })
+    .getSheetNames();
+});
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.sheet-picker')) document.getElementById('sheetMenu').classList.remove('open');
+});
+function renderSheetMenu() {
+  var menu = document.getElementById('sheetMenu');
+  var added = sources.map(function(s) { return s.name; });
+  if (grouping) added.push(grouping.name);
+  menu.innerHTML = '';
+  if (!availableSheets.length) {
+    menu.innerHTML = '<div class="sheet-menu-item disabled">No sheets found</div>';
+    return;
+  }
+  availableSheets.forEach(function(name) {
+    var item = document.createElement('div');
+    item.className = 'sheet-menu-item';
+    if (added.indexOf(name) !== -1) {
+      item.classList.add('disabled');
+      item.textContent = name + ' (added)';
+    } else {
+      item.textContent = name;
+      item.addEventListener('click', function() {
+        addSheet(name);
+        document.getElementById('sheetMenu').classList.remove('open');
+      });
+    }
+    menu.appendChild(item);
+  });
+}
+
+function addSheet(name) {
+  toast('Detecting "' + name + '"…');
+  google.script.run.withSuccessHandler(function(det) {
+    if (!det) { toast('Sheet is empty', true); return; }
+    if (det.isGrouping) {
+      grouping = {name: name, groupCol: det.grouping.groupCol, campaignCol: det.grouping.campaignCol, headers: det.headers};
+      renderGroupingCard();
+      toast('Added as grouping sheet');
+      return;
+    }
+    sources.push({
+      name: name, sourceType: det.sourceType, platform: det.platform, dateFormat: det.dateFormat || 'auto',
+      columnMap: det.columnMap || {}, extraMetrics: [], eventFilter: null,
+      headers: det.headers, collapsed: true
+    });
+    renderSourceCards();
+    toast('Added "' + name + '" as ' + det.platform + ' (' + det.sourceType + ')');
+  }).withFailureHandler(function(e) { toast(e.message || 'Detection failed', true); })
+    .autoDetectSource(name);
+}
+
+/* ---------- Grouping card ---------- */
+function renderGroupingCard() {
+  var el = document.getElementById('groupingCard');
+  if (!grouping) { el.innerHTML = ''; return; }
+  var colOpts = function(sel) {
+    return '<option value="">(none)</option>' + (grouping.headers || []).map(function(h) {
+      return '<option value="' + esc(h) + '"' + (h === sel ? ' selected' : '') + '>' + esc(h) + '</option>';
+    }).join('');
+  };
+  el.innerHTML = '<div class="card">' +
+    '<div class="card-header"><h3>' + esc(grouping.name) + '</h3>' +
+    '<div><span class="badge">Grouping</span> <button class="remove-btn" id="rmGrouping">x</button></div></div>' +
+    '<div class="row2 mb">' +
+    '<div><label>Group Column</label><select id="grpGroupCol">' + colOpts(grouping.groupCol) + '</select></div>' +
+    '<div><label>Campaign Column</label><select id="grpCampCol">' + colOpts(grouping.campaignCol) + '</select></div>' +
+    '</div></div>';
+  document.getElementById('rmGrouping').addEventListener('click', function() { grouping = null; renderGroupingCard(); });
+  document.getElementById('grpGroupCol').addEventListener('change', function() { grouping.groupCol = this.value; });
+  document.getElementById('grpCampCol').addEventListener('change', function() { grouping.campaignCol = this.value; });
+}
+
+/* ---------- Source cards ---------- */
+function renderSourceCards() {
+  var container = document.getElementById('sourceCards');
+  container.innerHTML = '';
+  sources.forEach(function(s, idx) {
+    var card = document.createElement('div');
+    card.className = 'card';
+    var html = '<div class="card-header"><h3>' + esc(s.name) + '</h3>' +
+      '<div><span class="badge">' + esc(s.platform) + '</span> ' +
+      '<button class="remove-btn" data-rm="' + idx + '">x</button></div></div>';
+
+    html += '<div class="row2 mb">' +
+      '<div><label>Source Type</label><select data-idx="' + idx + '" data-f="sourceType">' +
+      SOURCE_TYPES.map(function(t) { return '<option value="' + t[0] + '"' + (s.sourceType === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') +
+      '</select></div>' +
+      '<div><label>Platform</label><select data-idx="' + idx + '" data-f="platform">' +
+      PLATFORMS.map(function(p) { return '<option value="' + p + '"' + (s.platform === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') +
+      '</select></div></div>';
+
+    html += '<div class="mb"><label>Date Format</label><select data-idx="' + idx + '" data-f="dateFormat">' +
+      [['auto', 'Auto-detect'], ['dmy', 'Day first (31/12/2026)'], ['mdy', 'Month first (12/31/2026)']].map(function(o) {
+        return '<option value="' + o[0] + '"' + (s.dateFormat === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+      }).join('') + '</select></div>';
+
+    if (s.sourceType === 'ads') {
+      html += '<div class="check-row"><input type="checkbox" data-idx="' + idx + '" data-f="conversionRouting"' +
+        (s.conversionRouting !== false ? ' checked' : '') + '><span>Route generic "Conversions" to installs/purchases by goal</span></div>';
+    }
+
+    // Column mapping
+    html += '<button class="collapse-toggle' + (s.collapsed ? '' : ' open') + '" data-col="' + idx + '"><span class="chev">▶</span> Column Mapping</button>';
+    html += '<div class="collapse-body' + (s.collapsed ? '' : ' open') + '" data-colbody="' + idx + '">';
+    (ROLES[s.sourceType] || ROLES.ads).forEach(function(role) {
+      var opts = '<option value="">(none)</option>';
+      (s.headers || []).forEach(function(h) {
+        opts += '<option value="' + esc(h) + '"' + (s.columnMap[role] === h ? ' selected' : '') + '>' + esc(h) + '</option>';
+      });
+      html += '<div class="map-row"><label>' + (ROLE_LABELS[role] || role) + '</label>' +
+        '<select data-idx="' + idx + '" data-role="' + role + '">' + opts + '</select></div>';
+    });
+
+    // Event filter for web sources
+    if (s.sourceType === 'web') {
+      var ef = s.eventFilter || {};
+      html += '<div class="map-row"><label>Event Filter</label>' +
+        '<input type="text" data-idx="' + idx + '" data-f="eventFilterValues" placeholder="e.g. session_start, purchase (blank = all rows)" value="' +
+        esc((ef.values || []).join(', ')) + '"></div>' +
+        '<p class="hint">GA4 exports are one row per event. Blank sums every row (like the reference dashboard); or list event names to count only those rows.</p>';
+    }
+
+    // Extra metrics
+    html += '<label style="margin-top:8px">Extra Metrics</label><div data-em="' + idx + '">';
+    (s.extraMetrics || []).forEach(function(em, ei) {
+      html += extraMetricRow(idx, ei, em, s.headers);
+    });
+    html += '</div><button class="btn-outline btn-sm" data-addem="' + idx + '">+ Map Extra Metric</button>';
+    html += '</div>'; // collapse-body
+
+    card.innerHTML = html;
+    container.appendChild(card);
+  });
+
+  bindSourceEvents(container);
+}
+
+function extraMetricRow(idx, ei, em, headers) {
+  var hOpts = '<option value="">(column)</option>' + (headers || []).map(function(h) {
+    return '<option value="' + esc(h) + '"' + (em.header === h ? ' selected' : '') + '>' + esc(h) + '</option>';
+  }).join('');
+  var fmts = ['number', 'currency', 'percent', 'ratio'].map(function(f) {
+    return '<option value="' + f + '"' + ((em.format || 'number') === f ? ' selected' : '') + '>' + f + '</option>';
+  }).join('');
+  var aggs = [['sum', 'Sum'], ['avg', 'Average'], ['unique', 'Unique count']].map(function(a) {
+    return '<option value="' + a[0] + '"' + ((em.agg || 'sum') === a[0] ? ' selected' : '') + '>' + a[1] + '</option>';
+  }).join('');
+  // Warn when the chosen column looks non-additive but is set to Sum.
+  var warn = '';
+  if (em.header && (em.agg || 'sum') === 'sum' && BD.detectAgg(em.header) !== 'sum') {
+    warn = '<div class="hint warn">"' + esc(em.header) + '" looks like a rate, average or unique count. ' +
+      'Summing it gives a wrong number. Pick Average or Unique count and BiutyDash aggregates it safely.</div>';
+  } else if ((em.agg || 'sum') !== 'sum') {
+    warn = '<div class="hint">' + ((em.agg === 'unique')
+      ? 'Unique counts show per row only. Totals display a dash, because adding them would double-count people.'
+      : 'Averaged across rows instead of summed.') + '</div>';
+  }
+  return '<div class="card" style="padding:7px;margin-bottom:6px" data-emrow="' + idx + '_' + ei + '">' +
+    '<div class="row2 mb">' +
+    '<input type="text" placeholder="key (e.g. logins)" value="' + esc(em.key || '') + '" data-emf="key" data-emi="' + idx + '_' + ei + '">' +
+    '<input type="text" placeholder="Label" value="' + esc(em.label || '') + '" data-emf="label" data-emi="' + idx + '_' + ei + '">' +
+    '</div><div class="row2 mb">' +
+    '<select data-emf="header" data-emi="' + idx + '_' + ei + '">' + hOpts + '</select>' +
+    '<select data-emf="format" data-emi="' + idx + '_' + ei + '" style="max-width:90px">' + fmts + '</select>' +
+    '</div><div class="row2">' +
+    '<select data-emf="agg" data-emi="' + idx + '_' + ei + '">' + aggs + '</select>' +
+    '<button class="remove-btn" data-emrm="' + idx + '_' + ei + '">x</button>' +
+    '</div>' + warn + '</div>';
+}
+
+function bindSourceEvents(container) {
+  container.querySelectorAll('[data-rm]').forEach(function(b) {
+    b.addEventListener('click', function() { sources.splice(+this.dataset.rm, 1); renderSourceCards(); });
+  });
+  container.querySelectorAll('.collapse-toggle').forEach(function(b) {
+    b.addEventListener('click', function() {
+      var idx = +this.dataset.col;
+      sources[idx].collapsed = !sources[idx].collapsed;
+      this.classList.toggle('open');
+      container.querySelector('[data-colbody="' + idx + '"]').classList.toggle('open');
+    });
+  });
+  container.querySelectorAll('select[data-f], input[data-f]').forEach(function(el) {
+    el.addEventListener('change', function() {
+      var s = sources[+this.dataset.idx];
+      var f = this.dataset.f;
+      if (f === 'conversionRouting') s.conversionRouting = this.checked;
+      else if (f === 'eventFilterValues') {
+        var vals = this.value.split(',').map(function(v) { return v.trim(); }).filter(Boolean);
+        s.eventFilter = vals.length ? {values: vals} : null;
+      } else {
+        s[f] = this.value;
+        if (f === 'sourceType') { s.columnMap = {}; renderSourceCards(); }
+      }
+    });
+  });
+  container.querySelectorAll('select[data-role]').forEach(function(el) {
+    el.addEventListener('change', function() {
+      sources[+this.dataset.idx].columnMap[this.dataset.role] = this.value || null;
+    });
+  });
+  container.querySelectorAll('[data-addem]').forEach(function(b) {
+    b.addEventListener('click', function() {
+      sources[+this.dataset.addem].extraMetrics.push({key: '', label: '', header: '', format: 'number'});
+      renderSourceCards();
+    });
+  });
+  container.querySelectorAll('[data-emrm]').forEach(function(b) {
+    b.addEventListener('click', function() {
+      var p = this.dataset.emrm.split('_');
+      sources[+p[0]].extraMetrics.splice(+p[1], 1);
+      renderSourceCards();
+    });
+  });
+  container.querySelectorAll('[data-emf]').forEach(function(el) {
+    el.addEventListener('change', function() {
+      var p = this.dataset.emi.split('_');
+      var em = sources[+p[0]].extraMetrics[+p[1]];
+      em[this.dataset.emf] = this.value.trim();
+      if (this.dataset.emf === 'key') em.key = this.value.trim().replace(/[^A-Za-z0-9_]/g, '_');
+      if (this.dataset.emf === 'header') {
+        // Pre-select a safe aggregation for rate/average/unique columns.
+        var detected = BD.detectAgg(this.value);
+        if (detected !== 'sum') em.agg = detected;
+      }
+      renderSourceCards();
+    });
+  });
+}
+
+/* ---------- Fields: naming convention ---------- */
+document.getElementById('nameDelim').addEventListener('input', renderTokenChips);
+document.getElementById('sampleCampaign').addEventListener('change', renderTokenChips);
+
+function loadSamples() {
+  google.script.run.withSuccessHandler(function(names) {
+    campaignSamples = names || [];
+    var sel = document.getElementById('sampleCampaign');
+    sel.innerHTML = campaignSamples.length
+      ? campaignSamples.map(function(c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('')
+      : '<option value="">No campaigns found. Configure and save Sources first</option>';
+    renderTokenChips();
+  }).getCampaignSamples(300);
+}
+
+function renderTokenChips() {
+  var sample = document.getElementById('sampleCampaign').value;
+  var delim = document.getElementById('nameDelim').value || '_';
+  var el = document.getElementById('tokenChips');
+  if (!sample) { el.innerHTML = ''; return; }
+  el.innerHTML = BD.tokenize(sample, delim).map(function(t, i) {
+    return '<span class="token-chip"><b>' + (i + 1) + '</b>' + esc(t || '·') + '</span>';
+  }).join('');
+}
+
+function addDimRow(d) {
+  dims.push(d || {position: '', name: ''});
+  renderDimRows();
+}
+function renderDimRows() {
+  var el = document.getElementById('dimRows');
+  el.innerHTML = dims.map(function(d, i) {
+    return '<div class="map-row">' +
+      '<input type="text" style="max-width:52px;flex:0 0 52px" placeholder="#" value="' + esc(d.position || '') + '" data-dimf="position" data-dimi="' + i + '">' +
+      '<input type="text" placeholder="Dimension name" value="' + esc(d.name || '') + '" data-dimf="name" data-dimi="' + i + '">' +
+      '<button class="remove-btn" data-dimrm="' + i + '">x</button></div>';
+  }).join('');
+  el.querySelectorAll('[data-dimf]').forEach(function(inp) {
+    inp.addEventListener('change', function() {
+      dims[+this.dataset.dimi][this.dataset.dimf] =
+        this.dataset.dimf === 'position' ? parseInt(this.value, 10) || '' : this.value.trim();
+    });
+  });
+  el.querySelectorAll('[data-dimrm]').forEach(function(b) {
+    b.addEventListener('click', function() { dims.splice(+this.dataset.dimrm, 1); renderDimRows(); });
+  });
+}
+
+/* ---------- Fields: goal rules ---------- */
+function addGoalRow(r) {
+  goalRules.push(r || {pattern: '', goal: ''});
+  renderGoalRows();
+}
+function renderGoalRows() {
+  var el = document.getElementById('goalRows');
+  el.innerHTML = goalRules.map(function(r, i) {
+    return '<div class="map-row">' +
+      '<input type="text" placeholder="regex e.g. Install|CPI" value="' + esc(r.pattern || '') + '" data-grf="pattern" data-gri="' + i + '">' +
+      '<input type="text" style="max-width:90px;flex:0 0 90px" placeholder="Goal" value="' + esc(r.goal || '') + '" data-grf="goal" data-gri="' + i + '">' +
+      '<button class="remove-btn" data-grrm="' + i + '">x</button></div>';
+  }).join('');
+  el.querySelectorAll('[data-grf]').forEach(function(inp) {
+    inp.addEventListener('change', function() {
+      goalRules[+this.dataset.gri][this.dataset.grf] = this.value.trim();
+    });
+  });
+  el.querySelectorAll('[data-grrm]').forEach(function(b) {
+    b.addEventListener('click', function() { goalRules.splice(+this.dataset.grrm, 1); renderGoalRows(); });
+  });
+}
+
+function previewGoals() {
+  var box = document.getElementById('goalPreview');
+  box.style.display = 'block';
+  if (!campaignSamples.length) { box.textContent = 'No campaigns to preview. Save your Sources config first.'; return; }
+  var rules = goalRules.filter(function(r) { return r.pattern && r.goal; });
+  var counts = {}, unmatched = [];
+  campaignSamples.forEach(function(c) {
+    var g = BD.goalOf(c, rules);
+    counts[g] = (counts[g] || 0) + 1;
+    if (g === 'Other') unmatched.push(c);
+  });
+  var lines = Object.keys(counts).sort().map(function(g) {
+    return (g === 'Other' ? '[!] ' : '[ok] ') + g + ': ' + counts[g] + ' campaigns';
+  });
+  if (unmatched.length) {
+    lines.push('');
+    lines.push('Unmatched (' + unmatched.length + '):');
+    unmatched.slice(0, 10).forEach(function(c) { lines.push('  • ' + c); });
+    if (unmatched.length > 10) lines.push('  … and ' + (unmatched.length - 10) + ' more');
+  }
+  box.textContent = lines.join('\n');
+}
+
+function aiAssistGoals() {
+  var box = document.getElementById('goalPreview');
+  box.style.display = 'block';
+  var rules = goalRules.filter(function(r) { return r.pattern && r.goal; });
+  var unmatched = campaignSamples.filter(function(c) { return BD.goalOf(c, rules) === 'Other'; }).slice(0, 40);
+  if (!unmatched.length) { box.textContent = 'Nothing unmatched: every campaign is classified.'; return; }
+  var goals = rules.map(function(r) { return r.goal; });
+  if (!goals.length) goals = ['Reach', 'Views', 'Clicks', 'Install', 'Login', 'Purchase'];
+  box.textContent = 'Asking AI to classify ' + unmatched.length + ' unmatched campaigns…';
+  google.script.run.withSuccessHandler(function(res) {
+    if (res && res.error) { box.textContent = 'AI error: ' + res.error; return; }
+    var lines = ['AI suggestions (add matching rules above to make them permanent):', ''];
+    Object.keys(res || {}).forEach(function(c) { lines.push('• ' + c + ' → ' + res[c]); });
+    box.textContent = lines.join('\n');
+  }).withFailureHandler(function(e) { box.textContent = 'AI error: ' + (e.message || e); })
+    .aiClassifyGoals(unmatched, goals);
+}
+
+/* ---------- Fields: custom metrics ---------- */
+function addCmRow(m) {
+  customMetrics.push(m || {key: '', label: '', formula: '', format: 'number'});
+  renderCmRows();
+}
+function renderCmRows() {
+  var el = document.getElementById('cmRows');
+  el.innerHTML = customMetrics.map(function(m, i) {
+    var fmts = ['number', 'currency', 'percent', 'ratio'].map(function(f) {
+      return '<option value="' + f + '"' + ((m.format || 'number') === f ? ' selected' : '') + '>' + f + '</option>';
+    }).join('');
+    var check = '';
+    if (m.formula) {
+      var p = BD.parseFormula(m.formula);
+      if (!p.ok) {
+        check = '<span class="err">Invalid: ' + esc(p.error) + '</span>';
+      } else {
+        check = '<span class="ok">Valid. Uses: ' + p.vars.join(', ') + '</span>';
+        // Flag references to averaged or unique metrics: results are approximate.
+        var nonAdditive = {mmp_arpu: 1, mmp_dauMau: 1};
+        sources.forEach(function(s) {
+          var prefix = s.sourceType === 'mmp' ? 'mmp_' : s.sourceType === 'web' ? 'web_' : '';
+          (s.extraMetrics || []).forEach(function(em) {
+            if (em.key && em.agg && em.agg !== 'sum') nonAdditive[prefix + em.key] = 1;
+          });
+        });
+        var risky = p.vars.filter(function(v) { return nonAdditive[v]; });
+        if (risky.length) {
+          check += '<br><span class="warn">Heads up: ' + risky.join(', ') +
+            (risky.length > 1 ? ' are averages or unique counts' : ' is an average or unique count') +
+            ', not sums. The result is an approximation, not an exact total.</span>';
+        }
+      }
+    }
+    return '<div class="card" style="padding:7px;margin-bottom:6px">' +
+      '<div class="row2 mb">' +
+      '<input type="text" placeholder="key (e.g. cpl)" value="' + esc(m.key || '') + '" data-cmf="key" data-cmi="' + i + '">' +
+      '<input type="text" placeholder="Label (e.g. Cost per Login)" value="' + esc(m.label || '') + '" data-cmf="label" data-cmi="' + i + '">' +
+      '</div><div class="row2">' +
+      '<input type="text" placeholder="formula e.g. cost/mmp_installs" value="' + esc(m.formula || '') + '" data-cmf="formula" data-cmi="' + i + '">' +
+      '<select data-cmf="format" data-cmi="' + i + '" style="max-width:90px">' + fmts + '</select>' +
+      '<button class="remove-btn" data-cmrm="' + i + '">x</button></div>' +
+      '<div class="hint" style="min-height:14px">' + check + '</div></div>';
+  }).join('');
+  el.querySelectorAll('[data-cmf]').forEach(function(inp) {
+    inp.addEventListener('change', function() {
+      var m = customMetrics[+this.dataset.cmi];
+      m[this.dataset.cmf] = this.value.trim();
+      if (this.dataset.cmf === 'key') m.key = m.key.replace(/[^A-Za-z0-9_]/g, '_');
+      renderCmRows();
+    });
+  });
+  el.querySelectorAll('[data-cmrm]').forEach(function(b) {
+    b.addEventListener('click', function() { customMetrics.splice(+this.dataset.cmrm, 1); renderCmRows(); });
+  });
+}
+
+/* ---------- Display ---------- */
+document.getElementById('accentPicker').addEventListener('input', function() {
+  document.getElementById('accentHex').value = this.value;
+});
+document.getElementById('accentHex').addEventListener('input', function() {
+  if (/^#[0-9a-fA-F]{6}$/.test(this.value)) document.getElementById('accentPicker').value = this.value;
+});
+
+(function initKpiToggles() {
+  document.getElementById('kpiToggles').innerHTML = KPI_KEYS.map(function(k) {
+    return '<div class="check-row"><input type="checkbox" checked data-kpi="' + k[0] + '"><span>' + k[1] + '</span></div>';
+  }).join('');
+})();
+
+/* ---------- Vertical preset + metric labels ---------- */
+var labelOverrides = {}; // metricKey -> custom label
+
+(function initVertical() {
+  var sel = document.getElementById('verticalSel');
+  sel.innerHTML = Object.keys(BD.VERTICALS).map(function(k) {
+    return '<option value="' + k + '">' + esc(BD.VERTICALS[k].name) + '</option>';
+  }).join('');
+})();
+
+function applyVertical() {
+  var key = document.getElementById('verticalSel').value;
+  var preset = BD.VERTICALS[key];
+  if (!preset) return;
+  // Seed KPI visibility from the preset's list (null keeps current selection).
+  if (preset.kpis) {
+    document.querySelectorAll('[data-kpi]').forEach(function(cb) {
+      cb.checked = preset.kpis.indexOf(cb.dataset.kpi) !== -1;
+    });
+  }
+  labelOverrides = {};
+  Object.keys(preset.labels || {}).forEach(function(k) { labelOverrides[k] = preset.labels[k]; });
+  renderLabelRows();
+  toast('Preset "' + preset.name + '" applied. Save to keep it.');
+}
+
+var LABEL_KEYS = ['clicks', 'views', 'engagements', 'installs', 'purchases', 'webPurchases', 'revenue',
+                  'mmp_sessions', 'mmp_installs', 'mmp_purchases', 'mmp_revenue', 'web_sessions', 'web_purchases'];
+function renderLabelRows() {
+  var el = document.getElementById('labelRows');
+  el.innerHTML = LABEL_KEYS.map(function(k) {
+    return '<div class="map-row"><label>' + k + '</label>' +
+      '<input type="text" placeholder="(default)" value="' + esc(labelOverrides[k] || '') + '" data-labelkey="' + k + '"></div>';
+  }).join('');
+  el.querySelectorAll('[data-labelkey]').forEach(function(inp) {
+    inp.addEventListener('change', function() {
+      var v = this.value.trim();
+      if (v) labelOverrides[this.dataset.labelkey] = v;
+      else delete labelOverrides[this.dataset.labelkey];
+    });
+  });
+}
+renderLabelRows();
+
+/* ---------- License ---------- */
+function initLicense() {
+  google.script.run.withSuccessHandler(function(lic) {
+    if (!lic || lic.skipped) return; // seller has not enabled licensing
+    document.getElementById('licenseSection').style.display = '';
+    document.getElementById('licenseStatus').textContent = lic.ok ? 'License verified.' : (lic.message || '');
+  }).checkLicense();
+}
+function verifyLicense() {
+  var key = document.getElementById('licenseKey').value.trim();
+  var status = document.getElementById('licenseStatus');
+  status.textContent = 'Checking with Gumroad...';
+  google.script.run.withSuccessHandler(function(res) {
+    status.textContent = res.ok ? 'License verified. Thank you!' : (res.message || 'Verification failed.');
+  }).withFailureHandler(function(e) {
+    status.textContent = 'Error: ' + (e.message || e);
+  }).saveLicenseKey(key);
+}
+initLicense();
+(function initFunnelSelects() {
+  var opts = FUNNEL_OPTIONS.map(function(o) {
+    return '<option value="' + o[0] + '">' + o[1] + '</option>';
+  }).join('');
+  document.getElementById('appFunnelSel').innerHTML = opts;
+  document.getElementById('webFunnelSel').innerHTML = opts;
+})();
+
+/* ---------- Save / Load ---------- */
+function collectConfig() {
+  var visibleKpis = {};
+  document.querySelectorAll('[data-kpi]').forEach(function(cb) { visibleKpis[cb.dataset.kpi] = cb.checked; });
+  function selVals(id) {
+    var out = [];
+    var sel = document.getElementById(id);
+    for (var i = 0; i < sel.options.length; i++) if (sel.options[i].selected) out.push(sel.options[i].value);
+    return out;
+  }
+  return {
+    sources: sources.map(function(s) {
+      return {name: s.name, sourceType: s.sourceType, platform: s.platform, dateFormat: s.dateFormat,
+              columnMap: s.columnMap, extraMetrics: (s.extraMetrics || []).filter(function(e) { return e.key && e.header; }),
+              eventFilter: s.eventFilter || null,
+              conversionRouting: s.conversionRouting !== false};
+    }),
+    groupingSheet: grouping ? {name: grouping.name, groupCol: grouping.groupCol, campaignCol: grouping.campaignCol} : null,
+    naming: {
+      delimiter: document.getElementById('nameDelim').value || '_',
+      dimensions: dims.filter(function(d) { return d.position && d.name; }),
+      goalRules: goalRules.filter(function(r) { return r.pattern && r.goal; })
+    },
+    customMetrics: customMetrics.filter(function(m) {
+      return m.key && m.formula && BD.parseFormula(m.formula).ok;
+    }),
+    display: {
+      brandName: document.getElementById('brandName').value,
+      accentColor: document.getElementById('accentHex').value,
+      currency: document.getElementById('currency').value || 'Rp',
+      locale: document.getElementById('locale').value || 'id-ID',
+      defaultDatePreset: document.getElementById('datePreset').value,
+      vertical: document.getElementById('verticalSel').value || 'custom',
+      labels: labelOverrides,
+      visibleKpis: visibleKpis,
+      appFunnel: selVals('appFunnelSel'),
+      webFunnel: selVals('webFunnelSel')
+    },
+    savedAt: new Date().toISOString()
+  };
+}
+
+function saveAll() {
+  var cfg = collectConfig();
+  if (!cfg.sources.length) { toast('Add at least one data source first', true); return; }
+  var btn = document.getElementById('saveBtn');
+  btn.textContent = 'Saving...';
+  google.script.run
+    .withSuccessHandler(function() {
+      btn.textContent = 'Save Configuration';
+      toast('Configuration saved');
+      updateStatus(cfg);
+    })
+    .withFailureHandler(function(e) {
+      btn.textContent = 'Save Configuration';
+      toast(e.message || 'Save failed', true);
+    })
+    .saveConfig(cfg);
+}
+
+function loadConfig() {
+  google.script.run.withSuccessHandler(function(cfg) {
+    if (!cfg) {
+      goalRules = DEFAULT_GOAL_RULES.slice();
+      renderGoalRows();
+      updateStatus(null);
+      return;
+    }
+    // Sources
+    sources = [];
+    (cfg.sources || []).forEach(function(sc) {
+      var entry = {
+        name: sc.name, sourceType: sc.sourceType || 'ads', platform: sc.platform || 'Custom',
+        dateFormat: sc.dateFormat || 'auto', columnMap: sc.columnMap || {},
+        extraMetrics: sc.extraMetrics || [], eventFilter: sc.eventFilter || null,
+        conversionRouting: sc.conversionRouting !== false, headers: [], collapsed: true
+      };
+      sources.push(entry);
+      google.script.run.withSuccessHandler(function(h) {
+        entry.headers = h || [];
+        renderSourceCards();
+      }).getSheetHeaders(sc.name);
+    });
+    renderSourceCards();
+    // Grouping
+    if (cfg.groupingSheet && cfg.groupingSheet.name) {
+      grouping = {name: cfg.groupingSheet.name, groupCol: cfg.groupingSheet.groupCol,
+                  campaignCol: cfg.groupingSheet.campaignCol, headers: []};
+      google.script.run.withSuccessHandler(function(h) {
+        grouping.headers = h || [];
+        renderGroupingCard();
+      }).getSheetHeaders(grouping.name);
+      renderGroupingCard();
+    }
+    // Naming
+    var naming = cfg.naming || {};
+    document.getElementById('nameDelim').value = naming.delimiter || '_';
+    dims = naming.dimensions || [];
+    renderDimRows();
+    goalRules = (naming.goalRules && naming.goalRules.length) ? naming.goalRules : DEFAULT_GOAL_RULES.slice();
+    renderGoalRows();
+    // Custom metrics
+    customMetrics = cfg.customMetrics || [];
+    renderCmRows();
+    // Display
+    var d = cfg.display || {};
+    if (d.brandName) document.getElementById('brandName').value = d.brandName;
+    if (d.accentColor) {
+      document.getElementById('accentHex').value = d.accentColor;
+      document.getElementById('accentPicker').value = d.accentColor;
+    }
+    if (d.currency) document.getElementById('currency').value = d.currency;
+    if (d.locale) document.getElementById('locale').value = d.locale;
+    if (d.defaultDatePreset) document.getElementById('datePreset').value = d.defaultDatePreset;
+    if (d.vertical) document.getElementById('verticalSel').value = d.vertical;
+    labelOverrides = d.labels || {};
+    renderLabelRows();
+    if (d.visibleKpis) {
+      document.querySelectorAll('[data-kpi]').forEach(function(cb) {
+        if (d.visibleKpis.hasOwnProperty(cb.dataset.kpi)) cb.checked = d.visibleKpis[cb.dataset.kpi];
+      });
+    }
+    ['appFunnel', 'webFunnel'].forEach(function(fk) {
+      var sel = document.getElementById(fk + 'Sel');
+      (d[fk] || []).forEach(function(v) {
+        for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === v) sel.options[i].selected = true;
+      });
+    });
+    updateStatus(cfg);
+  }).withFailureHandler(function() { updateStatus(null); }).getConfig();
+}
+
+function updateStatus(cfg) {
+  var box = document.getElementById('statusBox');
+  if (!cfg) { box.textContent = 'No configuration saved yet.\nAdd data sources and press Save.'; return; }
+  var lines = [];
+  if (cfg.savedAt) {
+    var d = new Date(cfg.savedAt);
+    lines.push('Last saved: ' + d.toLocaleDateString() + ' ' + d.toLocaleTimeString());
+  }
+  lines.push('Data sources: ' + (cfg.sources || []).length);
+  lines.push('Grouping sheet: ' + (cfg.groupingSheet ? cfg.groupingSheet.name : 'none'));
+  lines.push('Goal rules: ' + ((cfg.naming || {}).goalRules || []).length);
+  lines.push('Custom dimensions: ' + ((cfg.naming || {}).dimensions || []).length);
+  lines.push('Custom metrics: ' + (cfg.customMetrics || []).length);
+  box.textContent = lines.join('\n');
+}
+
+loadConfig();
+</script>
+</body>
+</html>

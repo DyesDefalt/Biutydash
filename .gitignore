@@ -1,0 +1,4 @@
+node_modules/
+dev/payload.json
+dev/real_headers.json
+*.log

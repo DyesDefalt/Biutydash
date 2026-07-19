@@ -1,0 +1,199 @@
+// Dev-only: runs the real .gs server code in Node with Apps Script stubs,
+// feeds it the fixture tabs, asserts the payload, and writes dev/payload.json
+// for the browser mock. Usage: node dev/test_dataservice.js
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const {FIXTURE_SHEETS, FIXTURE_EXTRA} = require('./fixtures.js');
+
+// --- Apps Script stubs -------------------------------------------------------
+const docProps = {};
+function makeSheet(name, tab) {
+  return {
+    getName: () => name,
+    getLastColumn: () => tab.headers.length,
+    getLastRow: () => tab.rows.length + 1,
+    getRange: (row, col, numRows, numCols) => ({
+      getValues: () => {
+        if (row === 1) return [tab.headers.slice(col - 1, col - 1 + numCols)];
+        return tab.rows.slice(row - 2, row - 2 + numRows)
+          .map(r => r.slice(col - 1, col - 1 + numCols));
+      }
+    })
+  };
+}
+const sandbox = {
+  console,
+  SpreadsheetApp: {
+    getActiveSpreadsheet: () => ({
+      getSheets: () => Object.keys(FIXTURE_SHEETS).map(n => makeSheet(n, FIXTURE_SHEETS[n])),
+      getSheetByName: n => FIXTURE_SHEETS[n] ? makeSheet(n, FIXTURE_SHEETS[n]) : null,
+      getSpreadsheetTimeZone: () => 'Asia/Jakarta'
+    }),
+    getUi: () => { throw new Error('UI not available in tests'); }
+  },
+  PropertiesService: {
+    getDocumentProperties: () => ({
+      getProperty: k => (k in docProps ? docProps[k] : null),
+      setProperty: (k, v) => { docProps[k] = v; },
+      setProperties: obj => { Object.assign(docProps, obj); },
+      deleteProperty: k => { delete docProps[k]; }
+    }),
+    getUserProperties: () => ({getProperty: () => null, setProperty: () => {}})
+  },
+  Utilities: {
+    formatDate: (date, tz, fmt) => {
+      // fixture Dates are constructed in local time; yyyy-MM-dd only
+      const p = n => String(n).padStart(2, '0');
+      return date.getFullYear() + '-' + p(date.getMonth() + 1) + '-' + p(date.getDate());
+    }
+  },
+  HtmlService: {}, UrlFetchApp: {}
+};
+vm.createContext(sandbox);
+for (const f of ['ConfigService.gs', 'DataService.gs']) {
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), sandbox, {filename: f});
+}
+
+// --- Assertion helpers -------------------------------------------------------
+let failures = 0;
+function check(label, cond, detail) {
+  if (cond) console.log('  ✓ ' + label);
+  else { failures++; console.error('  ✗ ' + label + (detail !== undefined ? ' -- got: ' + JSON.stringify(detail) : '')); }
+}
+function approx(a, b) { return Math.abs(a - b) < 1e-6; }
+
+// --- 1. Auto-detection -------------------------------------------------------
+console.log('\n[1] autoDetectSource');
+const detected = {};
+for (const name of Object.keys(FIXTURE_SHEETS)) {
+  detected[name] = vm.runInContext(`autoDetectSource(${JSON.stringify(name)})`, sandbox);
+}
+check('Google -> ads/Google', detected.Google.platform === 'Google' && detected.Google.sourceType === 'ads', detected.Google);
+check('Meta -> ads/Meta', detected.Meta.platform === 'Meta' && detected.Meta.sourceType === 'ads', detected.Meta);
+check('TikTok -> ads/TikTok', detected.TikTok.platform === 'TikTok' && detected.TikTok.sourceType === 'ads', detected.TikTok);
+check('GA4 -> web/GA4', detected.GA4.platform === 'GA4' && detected.GA4.sourceType === 'web', detected.GA4);
+check('Appsflyer -> mmp/Appsflyer', detected.Appsflyer.platform === 'Appsflyer' && detected.Appsflyer.sourceType === 'mmp', detected.Appsflyer);
+check('Grouping detected as grouping sheet', detected.Grouping.isGrouping === true, detected.Grouping);
+check('Google map: views=Video views', detected.Google.columnMap.views === 'Video views', detected.Google.columnMap);
+check('Meta map: clicks=Link clicks', detected.Meta.columnMap.clicks === 'Link clicks', detected.Meta.columnMap);
+check('Meta map: views=ThruPlay actions', detected.Meta.columnMap.views === 'ThruPlay actions', detected.Meta.columnMap);
+check('TikTok map: views=15-second…', detected.TikTok.columnMap.views === '15-second video views (focused view)', detected.TikTok.columnMap);
+check('TikTok map: clicks=Clicks (not Clicks (All))', detected.TikTok.columnMap.clicks === 'Clicks', detected.TikTok.columnMap);
+check('AF map: purchases=paymentOutcome col', /paymentOutcomeDOB/.test(detected.Appsflyer.columnMap.purchases || ''), detected.Appsflyer.columnMap);
+check('AF map: purchases2=sts col', /sts_fulfillment/.test(detected.Appsflyer.columnMap.purchases2 || ''), detected.Appsflyer.columnMap);
+check('AF map: unique7 mapped', /Unique users 7/.test(detected.Appsflyer.columnMap.unique7 || ''), detected.Appsflyer.columnMap);
+check('GA4 map: campaign=Session campaign name', detected.GA4.columnMap.campaign === 'Session campaign name', detected.GA4.columnMap);
+check('GA4 map: event=Event name', detected.GA4.columnMap.event === 'Event name', detected.GA4.columnMap);
+
+// --- 2. Config round-trip (chunked storage) ----------------------------------
+console.log('\n[2] ConfigService');
+const config = {
+  sources: ['Google', 'Meta', 'TikTok', 'GA4', 'Appsflyer'].map(name => ({
+    name,
+    sourceType: detected[name].sourceType,
+    platform: detected[name].platform,
+    dateFormat: 'auto',
+    columnMap: detected[name].columnMap,
+    extraMetrics: name === 'TikTok'
+      ? [{key: 'paid_likes', label: 'Paid Likes', header: 'Paid likes', format: 'number', agg: 'sum'},
+         {key: 'frequency', label: 'Frequency', header: 'Frequency', format: 'ratio', agg: 'avg'}] : [],
+    eventFilter: null,
+    conversionRouting: true
+  })),
+  groupingSheet: detected.Grouping.grouping,
+  naming: FIXTURE_EXTRA.naming,
+  customMetrics: FIXTURE_EXTRA.customMetrics,
+  display: FIXTURE_EXTRA.display,
+  savedAt: '2026-07-19T00:00:00.000Z'
+};
+// pad to force >1 chunk
+config._padding = 'x'.repeat(9000);
+vm.runInContext('saveConfig(' + JSON.stringify(config) + ')', sandbox);
+const roundTrip = vm.runInContext('getConfig()', sandbox);
+check('config chunked into >1 property', Object.keys(docProps).filter(k => k.startsWith('biutydash_cfg_') && k !== 'biutydash_cfg_meta').length > 1, Object.keys(docProps));
+check('config round-trips intact', JSON.stringify(roundTrip) === JSON.stringify(config));
+delete config._padding;
+vm.runInContext('saveConfig(' + JSON.stringify(config) + ')', sandbox);
+
+// --- 3. getDashboardData -----------------------------------------------------
+console.log('\n[3] getDashboardData');
+const payload = vm.runInContext('getDashboardData()', sandbox);
+const F = FIXTURE_SHEETS;
+check('ads rows = google+meta+tiktok', payload.ads.rows.length === F.Google.rows.length + F.Meta.rows.length + F.TikTok.rows.length, payload.meta);
+check('mmp rows = AF rows', payload.mmp.rows.length === F.Appsflyer.rows.length, payload.meta);
+check('web rows = GA4 rows', payload.web.rows.length === F.GA4.rows.length, payload.meta);
+check('groupings = 5 pairs / 2 groups', payload.groupings.length === 5 && payload.meta.groupCount === 2, payload.groupings);
+
+const adsObjs = payload.ads.rows.map(r => Object.fromEntries(payload.ads.cols.map((c, i) => [c, r[i]])));
+const mmpObjs = payload.mmp.rows.map(r => Object.fromEntries(payload.mmp.cols.map((c, i) => [c, r[i]])));
+
+const metaRow = adsObjs.find(r => r.platform === 'Meta');
+check('Meta Date object -> ISO', metaRow.date === '2026-06-01' || metaRow.date === '2026-06-02', metaRow.date);
+const ttRow = adsObjs.find(r => r.platform === 'TikTok' && r.date === '2026-06-01');
+check('TikTok comma cost "125,000" -> 125000', ttRow.cost === 125000, ttRow.cost);
+check('TikTok comma views "3,500" -> 3500', ttRow.views === 3500, ttRow.views);
+check('TikTok extra metric paid_likes -> 50', ttRow.paid_likes === 50, ttRow);
+const afRow = mmpObjs[0];
+check('AF dd/mm/yyyy "01/06/2026" -> 2026-06-01', afRow.date === '2026-06-01', afRow.date);
+check('AF "1,548" sessions -> 1548', afRow.sessions === 1548, afRow.sessions);
+check('AF "12.31%" dauMau -> 12.31', approx(afRow.dauMau, 12.31), afRow.dauMau);
+check('AF "-" dauMau -> 0', mmpObjs[2].dauMau === 0, mmpObjs[2].dauMau);
+check('AF blank cost -> 0', afRow.cost === undefined || afRow.cost === 0);
+
+const gTotalCost = F.Google.rows.reduce((s, r) => s + r[3], 0);
+const adsGoogleCost = adsObjs.filter(r => r.platform === 'Google').reduce((s, r) => s + r.cost, 0);
+check('Google cost sum matches (' + gTotalCost + ')', approx(adsGoogleCost, gTotalCost), adsGoogleCost);
+
+// --- 4. Zero-config auto-configuration ----------------------------------------
+console.log('\n[4] auto-configure with no saved config');
+for (const k of Object.keys(docProps)) delete docProps[k];
+const autoPayload = vm.runInContext('getDashboardData()', sandbox);
+const autoCfg = autoPayload.config || {};
+check('auto-config created 5 sources', (autoCfg.sources || []).length === 5, autoCfg.sources && autoCfg.sources.map(s => s.name));
+check('auto-config found grouping sheet', !!(autoCfg.groupingSheet && autoCfg.groupingSheet.name === 'Grouping'), autoCfg.groupingSheet);
+check('auto-config flagged', autoCfg.autoConfigured === true);
+check('auto-config loads ads rows', autoPayload.ads.rows.length === payload.ads.rows.length, autoPayload.meta);
+check('auto-config persisted for the sidebar', !!docProps['biutydash_cfg_meta']);
+// restore full fixture config for payload.json
+vm.runInContext('saveConfig(' + JSON.stringify(config) + ')', sandbox);
+
+// --- 5. Shared client library (js_shared.html) ---------------------------------
+console.log('\n[5] js_shared BD helpers');
+const sharedSrc = fs.readFileSync(path.join(__dirname, '..', 'js_shared.html'), 'utf8')
+  .replace(/<\/?script>/g, '');
+const sharedBox = {window: {}, console};
+vm.createContext(sharedBox);
+vm.runInContext('var BD; ' + sharedSrc + '; this.BD = BD;', sharedBox, {filename: 'js_shared'});
+const BD = sharedBox.BD;
+check('detectAgg: Frequency -> avg', BD.detectAgg('Frequency') === 'avg');
+check('detectAgg: DAU/MAU -> avg', BD.detectAgg('DAU/MAU activity days appsflyer') === 'avg');
+check('detectAgg: CTR % -> avg', BD.detectAgg('CTR (%)') === 'avg');
+check('detectAgg: Unique users 7 days -> unique', BD.detectAgg('Unique users 7 days on-period appsflyer') === 'unique');
+check('detectAgg: Clicks -> sum', BD.detectAgg('Clicks') === 'sum');
+check('detectAgg: Cost -> sum', BD.detectAgg('Cost') === 'sum');
+// The CTR trap: ratios recomputed from summed components, never averaged.
+// Campaign A: 1000 impr / 100 clicks. Campaign B: 100 impr / 50 clicks.
+const trap = BD.parseFormula('clicks/impressions*100');
+check('CTR trap: weighted 13.64%, not 30%',
+  Math.abs(trap.eval({clicks: 150, impressions: 1100}) - 13.6363636) < 0.001,
+  trap.eval({clicks: 150, impressions: 1100}));
+check('formula division by zero -> 0', trap.eval({clicks: 5, impressions: 0}) === 0);
+check('verticals: 7 presets incl. ecommerce/app', !!(BD.VERTICALS.ecommerce && BD.VERTICALS.app && Object.keys(BD.VERTICALS).length === 7), Object.keys(BD.VERTICALS));
+check('vertical leadgen relabels purchases', /lead/i.test(BD.VERTICALS.leadgen.labels.web_purchases || ''), BD.VERTICALS.leadgen.labels);
+
+// --- 6. License module (fail-open) ---------------------------------------------
+console.log('\n[6] License.gs');
+sandbox.UrlFetchApp = {fetch: () => { throw new Error('network down'); }};
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'License.gs'), 'utf8'), sandbox, {filename: 'License.gs'});
+check('license skipped when no product id', vm.runInContext('checkLicense()', sandbox).skipped === true);
+vm.runInContext('GUMROAD_PRODUCT_ID = "test_prod"', sandbox);
+check('license without key -> not ok', vm.runInContext('checkLicense()', sandbox).ok === false);
+check('license verify fails open on network error', vm.runInContext('verifyLicenseKey("abc")', sandbox).ok === true);
+
+fs.writeFileSync(path.join(__dirname, 'payload.json'), JSON.stringify(payload, null, 1));
+console.log('\nWrote dev/payload.json (' + payload.ads.rows.length + ' ads / ' + payload.mmp.rows.length + ' mmp / ' + payload.web.rows.length + ' web rows)');
+
+if (failures) { console.error('\n' + failures + ' FAILURE(S)'); process.exit(1); }
+console.log('All checks passed.');

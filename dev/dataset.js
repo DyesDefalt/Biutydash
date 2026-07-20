@@ -203,6 +203,40 @@ function build(opts) {
   });
   tabs['Store Sales'] = store;
 
+  // --- Report-style breakdown tabs (age, gender, geo, device, placement, creative) ---
+  // Each tab is one dimension + metrics, the shape ad platforms export. 30 recent days.
+  var bdDates = dates.slice(-30);
+  function breakdownTab(dimHeader, values, opts) {
+    opts = opts || {};
+    var header = ['Date'];
+    if (opts.campaign) header.push('Campaign name');
+    header = header.concat([dimHeader, 'Cost', 'Impressions', 'Clicks', 'Conversions', 'Revenue']);
+    var out = [header];
+    bdDates.forEach(function (d) {
+      values.forEach(function (v, vi) {
+        var impr = n(9000 - vi * 700, 0.9);
+        var clicks = Math.round(impr * (0.01 + rnd() * 0.03));
+        var conv = Math.round(clicks * (0.03 + rnd() * 0.08));
+        var row = [iso(d)];
+        if (opts.campaign) row.push(opts.campaign[vi % opts.campaign.length]);
+        row.push(v, n(120000 - vi * 8000, 0.7), impr, clicks, conv, n(conv * 90000, 0.6));
+        out.push(row);
+      });
+    });
+    return out;
+  }
+  tabs['Audience Age'] = breakdownTab('Age', ['18-24', '25-34', '35-44', '45-54', '55-64', '65+']);
+  tabs['Audience Gender'] = breakdownTab('Gender', ['Female', 'Male', 'Unknown']);
+  tabs['Device Breakdown'] = breakdownTab('Device', ['Android', 'iOS', 'Desktop', 'Mobile Web']);
+  tabs['Placement Breakdown'] = breakdownTab('Placement', ['Feed', 'Stories', 'Reels', 'Search', 'Explore']);
+  // Geo: Indonesia provinces (match the bundled map) plus two countries that fall
+  // to the table-only path, so the "X of Y on map" note is visible.
+  tabs['Geo Region'] = breakdownTab('Region',
+    ['Jawa Barat', 'DKI Jakarta', 'Jawa Timur', 'Jawa Tengah', 'Bali', 'Sumatera Utara', 'Banten', 'Singapore', 'Malaysia']);
+  tabs['Creative Report'] = breakdownTab('Ad name',
+    ['Serum Hero 15s', 'Sunscreen UGC', 'Bundle Promo Static', 'Lip Cream Demo', 'Live Selling Cut'],
+    {campaign: ['2026_Biuty_Shop_Meta_Feed_Purchase_Retarget_Purchase_CPP_Retargeting', '2026_Biuty_Shop_TikTok_Shop_Purchase_Broad_Purchase_CPP_LiveSelling']});
+
   // Campaign grouping (label -> campaign).
   var grp = [['Campaign', 'Campaign Name']];
   ALL.forEach(function (c) {
@@ -218,7 +252,8 @@ function build(opts) {
 
   var order = ['Daily Google Ads', 'Daily Meta Ads', 'Daily TikTok Ads', 'Daily LinkedIn Ads',
     'Daily Shopee Ads', 'Daily YouTube Organic', 'Daily GA4', 'Daily Appsflyer',
-    'Store Sales', 'Campaign Grouping'];
+    'Store Sales', 'Audience Age', 'Audience Gender', 'Device Breakdown', 'Placement Breakdown',
+    'Geo Region', 'Creative Report', 'Campaign Grouping'];
 
   return {order: order, tabs: tabs};
 }

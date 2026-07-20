@@ -270,14 +270,18 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 /* globals google, BD */
 'use strict';
 
-var SOURCE_TYPES = [['ads', 'Ad Platform / Organic'], ['mmp', 'MMP / Attribution'], ['web', 'Web Analytics'], ['store', 'Store / Commerce']];
+var SOURCE_TYPES = [['ads', 'Ad Platform / Organic'], ['mmp', 'MMP / Attribution'], ['web', 'Web Analytics'], ['store', 'Store / Commerce'], ['breakdown', 'Breakdown Report']];
 var PLATFORMS = ['Google', 'Meta', 'TikTok', 'LinkedIn', 'X', 'Microsoft Ads', 'Apple Search Ads', 'Line Ads', 'Yahoo', 'DV360', 'YouTube Organic', 'UGC', 'GA4', 'Appsflyer', 'Shopify', 'WooCommerce', 'TikTok Shop', 'Shopee', 'Custom'];
 var ROLES = {
   ads: ['date', 'campaign', 'adset', 'cost', 'impressions', 'clicks', 'views', 'engagements', 'installs', 'purchases', 'webPurchases', 'conversions', 'revenue'],
   mmp: ['date', 'campaign', 'sessions', 'installs', 'purchases', 'purchases2', 'revenue', 'arpu', 'dauMau', 'unique0', 'unique7', 'unique14', 'unique21', 'unique28', 'totalAttr', 'uninstalls'],
   web: ['date', 'campaign', 'event', 'sessions', 'newUsers', 'purchases'],
-  store: ['date', 'campaign', 'product', 'category', 'orders', 'units', 'revenue']
+  store: ['date', 'campaign', 'product', 'category', 'orders', 'units', 'revenue'],
+  breakdown: ['date', 'campaign', 'dimension', 'cost', 'impressions', 'clicks', 'conversions', 'revenue']
 };
+// Breakdown kinds -> label + the dashboard section id each one feeds.
+var BREAKDOWN_KINDS = [['geo', 'Geolocation'], ['age', 'Age / Age group'], ['gender', 'Gender'],
+  ['device', 'Device / OS'], ['placement', 'Placement'], ['creative', 'Creative / Ad'], ['other', 'Other']];
 var ROLE_LABELS = {
   date: 'Date', campaign: 'Campaign', adset: 'Adset / Ad Group', cost: 'Cost / Spend',
   impressions: 'Impressions', clicks: 'Clicks', views: 'Views / ThruPlay', engagements: 'Engagements',
@@ -286,7 +290,8 @@ var ROLE_LABELS = {
   arpu: 'ARPU', dauMau: 'DAU/MAU', unique0: 'Unique Users D0', unique7: 'Unique Users D7',
   unique14: 'Unique Users D14', unique21: 'Unique Users D21', unique28: 'Unique Users D28',
   totalAttr: 'Total Attributions', uninstalls: 'Uninstalls', event: 'Event Name', newUsers: 'New Users',
-  product: 'Product', category: 'Category', orders: 'Orders', units: 'Units Sold'
+  product: 'Product', category: 'Category', orders: 'Orders', units: 'Units Sold',
+  dimension: 'Breakdown Dimension'
 };
 var KPI_KEYS = [
   ['cost', 'Total Spend'], ['impressions', 'Impressions'], ['engagements', 'Engagements'],
@@ -302,8 +307,11 @@ var KPI_KEYS = [
 var SECTION_KEYS = [
   ['funnels', 'Conversion Funnels'], ['retention', 'User Retention'], ['insights', 'Campaign Insights'],
   ['objective', 'Breakdown Chart'], ['efficiency', 'Efficiency Metrics'],
-  ['campaignTable', 'Campaign Breakdown'], ['productTable', 'Product Breakdown'],
-  ['adsetTable', 'Adset / Ad Group Breakdown'], ['dailyTable', 'Daily Breakdown'], ['ai', 'Ask AI']
+  ['geo', 'Geolocation Performance'], ['age', 'Age Breakdown'], ['gender', 'Gender Breakdown'],
+  ['device', 'Device / OS Breakdown'], ['placement', 'Placement Breakdown'],
+  ['campaignTable', 'Campaign Breakdown'], ['adsetTable', 'Adset / Ad Group Breakdown'],
+  ['creativeTable', 'Creative / Ad Breakdown'], ['productTable', 'Product Breakdown'],
+  ['dailyTable', 'Daily Breakdown'], ['ai', 'AI Assistant']
 ];
 var FUNNEL_OPTIONS = [
   ['impressions', 'Impressions'], ['views', 'Views'], ['engagements', 'Engagements'], ['clicks', 'Clicks'],
@@ -399,6 +407,7 @@ function addSheet(name) {
     sources.push({
       name: name, sourceType: det.sourceType, platform: det.platform, dateFormat: det.dateFormat || 'auto',
       columnMap: det.columnMap || {}, extraMetrics: [], eventFilter: null,
+      breakdownKind: det.breakdownKind || 'other',
       headers: det.headers, collapsed: true
     });
     renderSourceCards();
@@ -455,6 +464,12 @@ function renderSourceCards() {
     if (s.sourceType === 'ads') {
       html += '<div class="check-row"><input type="checkbox" data-idx="' + idx + '" data-f="conversionRouting"' +
         (s.conversionRouting !== false ? ' checked' : '') + '><span>Route generic "Conversions" to installs/purchases by goal</span></div>';
+    }
+
+    if (s.sourceType === 'breakdown') {
+      html += '<div class="mb"><label>Breakdown Type</label><select data-idx="' + idx + '" data-f="breakdownKind">' +
+        BREAKDOWN_KINDS.map(function(k) { return '<option value="' + k[0] + '"' + (s.breakdownKind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') +
+        '</select><p class="hint">One report tab, one dimension. Map the dimension column below (e.g. Age, Gender, Region, Device, Placement, Ad name) plus its metrics.</p></div>';
     }
 
     // Column mapping
@@ -915,6 +930,7 @@ function collectConfig() {
       return {name: s.name, sourceType: s.sourceType, platform: s.platform, dateFormat: s.dateFormat,
               columnMap: s.columnMap, extraMetrics: (s.extraMetrics || []).filter(function(e) { return e.key && e.header; }),
               eventFilter: s.eventFilter || null,
+              breakdownKind: s.breakdownKind || null,
               conversionRouting: s.conversionRouting !== false};
     }),
     groupingSheet: grouping ? {name: grouping.name, groupCol: grouping.groupCol, campaignCol: grouping.campaignCol} : null,
@@ -976,6 +992,7 @@ function loadConfig() {
         name: sc.name, sourceType: sc.sourceType || 'ads', platform: sc.platform || 'Custom',
         dateFormat: sc.dateFormat || 'auto', columnMap: sc.columnMap || {},
         extraMetrics: sc.extraMetrics || [], eventFilter: sc.eventFilter || null,
+        breakdownKind: sc.breakdownKind || 'other',
         conversionRouting: sc.conversionRouting !== false, headers: [], collapsed: true
       };
       sources.push(entry);

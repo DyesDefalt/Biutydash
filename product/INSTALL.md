@@ -4,7 +4,7 @@ Versi Bahasa Indonesia ada di bagian bawah.
 
 ## What you received
 
-- `apps-script/` folder: 10 files that become the dashboard
+- `apps-script/` folder: 11 files that become the dashboard
 - `BiutyDash-Sample-Data.xlsx`: a ready workbook with example data on every
   supported source, so you can see the dashboard working before using your own
 - `BUYER-GUIDE.md`: how to use the dashboard day to day
@@ -39,6 +39,7 @@ below, then paste in the content of the matching file from `apps-script/`:
 | `License` | Script | License.gs |
 | `Demo` | Script | Demo.gs |
 | `js_shared` | HTML | js_shared.html |
+| `geo_data` | HTML | geo_data.html |
 | `sidebar` | HTML | sidebar.html |
 | `dashboard` | HTML | dashboard.html |
 | `setApiKey` | HTML | setApiKey.html |
@@ -83,7 +84,7 @@ your tabs. `BUYER-GUIDE.md` covers everything from there.
 
 ## Isi paket
 
-- Folder `apps-script/`: 10 file yang menjadi dashboard
+- Folder `apps-script/`: 11 file yang menjadi dashboard
 - `BUYER-GUIDE.md`: cara pakai sehari-hari (bahasa Inggris)
 - `NOTICE.txt` dan `LICENSE.txt`: ketentuan penggunaan
 

@@ -109,29 +109,45 @@ function hasAISettings() {
   return !!(s && s.endpoint && s.apiKey);
 }
 
-function askAI(question, contextData) {
+function askAI(question, contextData, mode) {
   var settings = getAISettings();
   if (!settings || !settings.endpoint || !settings.apiKey) {
     return 'Error: AI settings not configured. Set endpoint and API key first.';
   }
 
+  // Strict grounding: answer only from the supplied numbers, never invent, stay
+  // brief. This is what keeps the analysis specific and free of hallucination.
+  var system = 'You are a performance-marketing analyst embedded in a dashboard. ' +
+    'Answer ONLY from the numbers in the provided data context. Do not use outside knowledge, ' +
+    'do not invent figures, campaigns, or segments that are not present. If the data does not ' +
+    'support an answer, say so plainly. Be concise and specific, cite the actual numbers, and ' +
+    'reference campaigns, platforms or segments by their names. Currency and metrics are already ' +
+    'computed for you; treat ratios (CTR, ROAS, CPC) as given and never re-derive them wrongly.';
+  if (mode === 'json') {
+    system += ' Return STRICT JSON only, with no prose and no code fences.';
+  }
+
   try {
+    var body = {
+      model: settings.model,
+      temperature: 0.2,
+      max_tokens: mode === 'json' ? 900 : 600,
+      messages: [
+        {role: 'system', content: system},
+        {role: 'user', content: question + '\n\nData context (JSON):\n' + JSON.stringify(contextData)}
+      ]
+    };
     var response = UrlFetchApp.fetch(settings.endpoint, {
       method: 'post',
       contentType: 'application/json',
-      headers: {
-        'Authorization': 'Bearer ' + settings.apiKey
-      },
-      payload: JSON.stringify({
-        model: settings.model,
-        messages: [
-          {role: 'system', content: 'You are a marketing data analyst. Analyze the data and answer concisely.'},
-          {role: 'user', content: question + '\n\nData context:\n' + JSON.stringify(contextData)}
-        ]
-      }),
+      headers: {'Authorization': 'Bearer ' + settings.apiKey},
+      payload: JSON.stringify(body),
       muteHttpExceptions: true
     });
-
+    var code = response.getResponseCode();
+    if (code < 200 || code >= 300) {
+      return 'Error: AI endpoint returned HTTP ' + code + ' - ' + response.getContentText().substring(0, 200);
+    }
     var json = JSON.parse(response.getContentText());
     if (json.choices && json.choices[0] && json.choices[0].message) {
       return json.choices[0].message.content;

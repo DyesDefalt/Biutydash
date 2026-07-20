@@ -16,10 +16,14 @@ var SOURCE_ROLES = {
   // Commerce platforms (Shopify, WooCommerce, TikTok Shop, Shopee, ...).
   // campaign (UTM) is optional: rows without one stay in store totals as
   // unattributed and simply do not join to ads.
-  store: ['date', 'campaign', 'product', 'category', 'orders', 'units', 'revenue']
+  store: ['date', 'campaign', 'product', 'category', 'orders', 'units', 'revenue'],
+  // Report-style breakdowns (age, gender, geo, device, placement, creative):
+  // one dimension column + metrics. One tab = one dimension; the dashboard
+  // renders a section per breakdown kind. kind + platform are added at emit time.
+  breakdown: ['date', 'campaign', 'dimension', 'cost', 'impressions', 'clicks', 'conversions', 'revenue']
 };
 
-var STRING_ROLES = {date: 1, campaign: 1, adset: 1, event: 1, product: 1, category: 1};
+var STRING_ROLES = {date: 1, campaign: 1, adset: 1, event: 1, product: 1, category: 1, dimension: 1};
 
 // --- Sheet reading ---
 
@@ -113,15 +117,16 @@ function getDashboardData() {
     mmp: {cols: [], rows: []},
     web: {cols: [], rows: []},
     store: {cols: [], rows: []},
+    breakdown: {cols: [], rows: []},
     groupings: [],
     config: config,
-    meta: {adRows: 0, mmpRows: 0, webRows: 0, storeRows: 0, groupCount: 0, sheetsUsed: 0,
+    meta: {adRows: 0, mmpRows: 0, webRows: 0, storeRows: 0, breakdownRows: 0, groupCount: 0, sheetsUsed: 0,
            errors: [], generatedAt: new Date().toISOString()}
   };
   if (!config || !config.sources || config.sources.length === 0) return out;
 
   // Column layout per source type: fixed roles + union of extra metric keys.
-  var extrasByType = {ads: [], mmp: [], web: [], store: []};
+  var extrasByType = {ads: [], mmp: [], web: [], store: [], breakdown: []};
   config.sources.forEach(function(src) {
     var type = src.sourceType || 'ads';
     (src.extraMetrics || []).forEach(function(em) {
@@ -130,9 +135,11 @@ function getDashboardData() {
       }
     });
   });
-  ['ads', 'mmp', 'web', 'store'].forEach(function(type) {
+  ['ads', 'mmp', 'web', 'store', 'breakdown'].forEach(function(type) {
     var cols = SOURCE_ROLES[type].concat(extrasByType[type]);
     if (type === 'ads') cols = ['platform'].concat(cols);
+    // Breakdown rows lead with kind + platform so multiple kinds/platforms coexist.
+    if (type === 'breakdown') cols = ['kind', 'platform'].concat(cols);
     out[type].cols = cols;
   });
 
@@ -182,10 +189,20 @@ function getDashboardData() {
       src.eventFilter.values.forEach(function(v) { eventFilter[String(v).toLowerCase()] = 1; });
     }
 
+    // Breakdown kind: explicit config, else inferred from the dimension header.
+    var bkind = type === 'breakdown'
+      ? (src.breakdownKind || detectBreakdownKind_(colMap.dimension || '') || 'other')
+      : '';
+
     data.rows.forEach(function(row) {
       var date = roleIdx.date !== undefined ? normalizeDate_(row[roleIdx.date], tz, dayFirst) : '';
       var campaign = roleIdx.campaign !== undefined ? String(row[roleIdx.campaign]).trim() : '';
-      if (!date && !campaign) return;
+      if (type === 'breakdown') {
+        var dimVal = roleIdx.dimension !== undefined ? String(row[roleIdx.dimension]).trim() : '';
+        if (!dimVal) return; // a breakdown row is only useful with a dimension value
+      } else if (!date && !campaign) {
+        return;
+      }
       if (eventFilter) {
         var ev = String(row[roleIdx.event]).trim().toLowerCase();
         if (!eventFilter[ev]) return;
@@ -193,6 +210,7 @@ function getDashboardData() {
 
       var rec = [];
       if (type === 'ads') rec.push(src.platform || 'Custom');
+      else if (type === 'breakdown') { rec.push(bkind); rec.push(src.platform || 'Custom'); }
       SOURCE_ROLES[type].forEach(function(role) {
         if (role === 'date') { rec.push(date); return; }
         if (role === 'campaign') { rec.push(campaign); return; }
@@ -235,7 +253,20 @@ function getDashboardData() {
   out.meta.mmpRows = out.mmp.rows.length;
   out.meta.webRows = out.web.rows.length;
   out.meta.storeRows = out.store.rows.length;
+  out.meta.breakdownRows = out.breakdown.rows.length;
   return out;
+}
+
+// Infer a breakdown kind from the dimension column header.
+function detectBreakdownKind_(header) {
+  var h = String(header || '').toLowerCase();
+  if (/gender|sex/.test(h)) return 'gender';
+  if (/\bage\b|age ?group|age ?range/.test(h)) return 'age';
+  if (/device|^os$|operating system|platform \(device\)/.test(h)) return 'device';
+  if (/placement|position|network|publisher platform/.test(h)) return 'placement';
+  if (/ad name|creative|asset/.test(h)) return 'creative';
+  if (/country|region|province|state|city|geo|location|dma|metro/.test(h)) return 'geo';
+  return 'other';
 }
 
 // Unique campaign names from configured ads sources (sidebar previews:
@@ -283,10 +314,11 @@ function autoConfigureFromTabs_() {
     if (det.sourceType === 'mmp' && (!cm.campaign || (!cm.sessions && !cm.installs))) return;
     if (det.sourceType === 'web' && (!cm.campaign || !cm.sessions)) return;
     if (det.sourceType === 'store' && !cm.revenue && !cm.orders) return;
+    if (det.sourceType === 'breakdown' && (!cm.dimension || (!cm.cost && !cm.impressions && !cm.clicks))) return;
     sources.push({
       name: name, sourceType: det.sourceType, platform: det.platform,
       dateFormat: 'auto', columnMap: cm, extraMetrics: [], eventFilter: null,
-      conversionRouting: true
+      conversionRouting: true, breakdownKind: det.breakdownKind || null
     });
   });
   if (!sources.length) return null;
@@ -361,6 +393,21 @@ var DETECT_PATTERNS = {
     orders:   [/^(total )?orders?$/i, /^transactions$/i, /jumlah pesanan/i],
     units:    [/^(net )?(items|units)( sold)?$/i, /^quantity$/i, /^qty$/i],
     revenue:  [/^(total |gross |net )?(sales|revenue)$/i, /^gmv$/i, /total penjualan/i]
+  },
+  breakdown: {
+    date:        [/^date$/i, /^day$/i],
+    campaign:    [/^campaign name$/i, /^campaign$/i],
+    // The single dimension column: geo, age, gender, device, placement or creative.
+    dimension:   [/^age$|age ?group|age ?range/i, /gender|^sex$/i,
+                  /^device$|device type|^os$|operating system/i,
+                  /placement|^position$|publisher platform|network/i,
+                  /^ad name$|^creative( name)?$|asset name/i,
+                  /country|region|province|state|^city$|geo|location|dma|metro/i],
+    cost:        [/^cost$/i, /^spend$/i, /^amount spent$/i, /^total spent$/i, /media cost/i],
+    impressions: [/^impressions?$/i],
+    clicks:      [/^link clicks$/i, /^clicks$/i, /^taps$/i],
+    conversions: [/^conversions$/i, /^results$/i, /^purchases$/i, /^leads$/i],
+    revenue:     [/^revenue$/i, /conversion value|purchase value/i]
   }
 };
 
@@ -383,6 +430,23 @@ function detectPlatform_(headers) {
     if (has(/tiktok/i)) return {platform: 'TikTok Shop', sourceType: 'store'};
     if (has(/shopee|jumlah pesanan/i)) return {platform: 'Shopee', sourceType: 'store'};
     return {platform: 'Custom', sourceType: 'store'};
+  }
+
+  // Report-style breakdowns: a distinctive dimension column (age/gender/device/
+  // placement/creative/geo) alongside metrics, but not a store/analytics tab.
+  var hasBreakdownMetric = has(/^cost$|^spend$|^amount spent$|^total spent$|^impressions?$|^clicks$|^link clicks$/i);
+  function firstDimHeader() {
+    for (var i = 0; i < headers.length; i++) {
+      var k = detectBreakdownKind_(headers[i]);
+      if (k !== 'other') return {header: headers[i], kind: k};
+    }
+    return null;
+  }
+  var dim = hasBreakdownMetric ? firstDimHeader() : null;
+  if (dim) {
+    var bp = has(/thruplay|reach/i) ? 'Meta' : has(/tiktok|15.second/i) ? 'TikTok' :
+             has(/^ad group name$|^network$/i) ? 'Google' : 'Custom';
+    return {platform: bp, sourceType: 'breakdown', breakdownKind: dim.kind};
   }
 
   // Ad platforms by their signature columns.
@@ -444,6 +508,7 @@ function autoDetectSource(sheetName) {
     headers: headers,
     platform: det.platform,
     sourceType: det.sourceType,
+    breakdownKind: det.breakdownKind || null,
     columnMap: detectColumnMap_(headers, det.sourceType),
     dateFormat: 'auto'
   };

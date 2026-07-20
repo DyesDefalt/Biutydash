@@ -91,6 +91,13 @@ check('store has multiple categories', (() => {
   return new Set(payload.store.rows.map(r => r[ci])).size >= 4;
 })(), payload.store.cols);
 check('grouping present', (payload.groupings || []).length > 0, payload.meta && payload.meta.groupCount);
+check('breakdown rows present', payload.breakdown.rows.length > 0, payload.meta && payload.meta.breakdownRows);
+var _bki = payload.breakdown.cols.indexOf('kind');
+var _kinds = {};
+payload.breakdown.rows.forEach(function (r) { _kinds[r[_bki]] = 1; });
+['age', 'gender', 'device', 'placement', 'geo', 'creative'].forEach(function (k) {
+  check('breakdown kind present: ' + k, !!_kinds[k], Object.keys(_kinds));
+});
 
 // ---------------------------------------------------------------------------
 // Locate a Chromium binary for Parts B/C.
@@ -116,6 +123,7 @@ const CHROME = findChrome();
 const dashHtml = fs.readFileSync(path.join(ROOT, 'dashboard.html'), 'utf8');
 const sideHtml = fs.readFileSync(path.join(ROOT, 'sidebar.html'), 'utf8');
 const sharedHtml = fs.readFileSync(path.join(ROOT, 'js_shared.html'), 'utf8');
+const geoHtml = fs.readFileSync(path.join(ROOT, 'geo_data.html'), 'utf8');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'biuty-ui-'));
 
 function dumpDom(html) {
@@ -135,7 +143,7 @@ const STUB_LIBS = `<script>
 // ---------------------------------------------------------------------------
 // Part B: dashboard per vertical, against the rich payload
 // ---------------------------------------------------------------------------
-function dashFor(vertical, sections) {
+function dashFor(vertical, sections, aiOn) {
   const p = JSON.parse(JSON.stringify(payload));
   p.config = p.config || {}; p.config.display = p.config.display || {};
   p.config.display.vertical = vertical;
@@ -145,16 +153,17 @@ function dashFor(vertical, sections) {
     (function(){var P=${JSON.stringify(p)};
       function runner(){var ok=function(){},er=function(){};var api={
         withSuccessHandler:function(f){ok=f;return api;},withFailureHandler:function(f){er=f;return api;},
-        getDashboardData:function(){ok(P);},getConfig:function(){ok(P.config);},saveConfig:function(){ok();},
+        getDashboardData:function(){setTimeout(function(){ok(P);},0);},getConfig:function(){ok(P.config);},saveConfig:function(){ok();},
         askAI:function(){},showDashboard:function(){},showAISettings:function(){},getSheetNames:function(){ok([]);},
         getSheetHeaders:function(){ok([]);},getCampaignSamples:function(){ok([]);},autoDetectSource:function(){ok(null);},
         checkLicense:function(){ok({skipped:true});},getUpdateInfo:function(){ok({updateAvailable:false});},
-        hasAISettings:function(){ok(false);},aiClassifyGoals:function(){ok({});}};return api;}
+        hasAISettings:function(){ok(${aiOn ? 'true' : 'false'});},aiClassifyGoals:function(){ok({});}};return api;}
       Object.defineProperty(window.google.script,'run',{get:runner});
-      window.addEventListener('error',function(e){var d=document.createElement('div');d.id='__err';d.textContent=e.message;document.body.appendChild(d);});
+      window.addEventListener('error',function(e){var d=document.createElement('div');d.id='__err';d.textContent=e.message+' @line '+e.lineno+':'+e.colno+(e.error&&e.error.stack?(' || '+String(e.error.stack).split('\\n').slice(0,3).join(' <> ')):'');document.body.appendChild(d);});
     })();
   </script>`;
-  let html = dashHtml.replace(/<\?!=\s*include\('js_shared'\)\s*\?>/, sharedHtml);
+  let html = dashHtml.replace(/<\?!=\s*include\('js_shared'\)\s*\?>/, sharedHtml)
+    .replace(/<\?!=\s*include\('geo_data'\)\s*\?>/, geoHtml);
   return html.replace(/<head>/i, '<head>' + stub);
 }
 function hasSection(dom, id) { return new RegExp('<div class="section-body[^"]*" id="' + id + '"').test(dom); }
@@ -174,6 +183,34 @@ if (!CHROME) {
   check('app: no unexpected JS error', envErr(errOf(dom)), errOf(dom));
   check('app: retention shown + filled', hasSection(dom, 'retention') && /retention-card/.test(sectionInner(dom, 'retention')));
   check('app: breakdown legend filled', /legend-item/.test(sectionInner(dom, 'objective')));
+
+  // Breakdown sections (data present in the rich dataset for every kind).
+  check('geo: section shown', hasSection(dom, 'geo'));
+  check('geo: table filled', /<td/.test(sectionInner(dom, 'geo')));
+  check('geo: choropleth svg rendered', /geo-svg/.test(sectionInner(dom, 'geo')) && /<path /.test(sectionInner(dom, 'geo')));
+  check('geo: map match note present', /shown on map/.test(sectionInner(dom, 'geo')));
+  check('gender: doughnut legend filled', hasSection(dom, 'gender') && /legend-item/.test(sectionInner(dom, 'gender')));
+  check('age: table filled', hasSection(dom, 'age') && /<td/.test(sectionInner(dom, 'age')));
+  check('device: table filled', hasSection(dom, 'device') && /<td/.test(sectionInner(dom, 'device')));
+  check('placement: table filled', hasSection(dom, 'placement') && /<td/.test(sectionInner(dom, 'placement')));
+  check('creativeTable: shown + rows', hasSection(dom, 'creativeTable') && /<td/.test(sectionInner(dom, 'creativeTable')));
+
+  // Auto-hide: with no breakdown rows, none of the breakdown sections appear.
+  const savedBd = payload.breakdown.rows;
+  payload.breakdown.rows = [];
+  const domNoBd = dumpDom(dashFor('app'));
+  payload.breakdown.rows = savedBd;
+  check('auto-hide: geo hidden when no data', !hasSection(domNoBd, 'geo'));
+  check('auto-hide: gender hidden when no data', !hasSection(domNoBd, 'gender'));
+  check('auto-hide: creativeTable hidden when no data', !hasSection(domNoBd, 'creativeTable'));
+  check('auto-hide: campaign table still shown', hasSection(domNoBd, 'campaignTable'));
+
+  // AI: no key -> rule-based insights, no floating widget. With a key -> widget appears.
+  check('AI off: rule-based insights render', /insight-group-title/.test(sectionInner(dom, 'insights')));
+  check('AI off: no floating widget', !/id="aiFab"/.test(dom));
+  const domAI = dumpDom(dashFor('app', null, true));
+  check('AI on: floating widget present', /id="aiFab"/.test(domAI) && /id="aiDock"/.test(domAI));
+  check('AI on: insights offer AI analysis', /Generate AI analysis/.test(domAI));
 
   dom = dumpDom(dashFor('marketplace'));
   check('marketplace: funnels hidden', !hasSection(dom, 'funnels'));

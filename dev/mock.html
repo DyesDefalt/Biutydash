@@ -10,9 +10,10 @@
 <iframe id="frame"></iframe>
 <script>
 (async function() {
-  const [dashHtml, sharedHtml, payload] = await Promise.all([
+  const [dashHtml, sharedHtml, geoHtml, payload] = await Promise.all([
     fetch('../dashboard.html').then(r => r.text()),
     fetch('../js_shared.html').then(r => r.text()),
+    fetch('../geo_data.html').then(r => r.text()),
     fetch('payload.json').then(r => r.json())
   ]);
 
@@ -48,7 +49,8 @@
     })();
   <\/script>`;
 
-  let html = dashHtml.replace(/<\?!=\s*include\('js_shared'\)\s*\?>/, sharedHtml);
+  let html = dashHtml.replace(/<\?!=\s*include\('js_shared'\)\s*\?>/, sharedHtml)
+    .replace(/<\?!=\s*include\('geo_data'\)\s*\?>/, geoHtml);
   html = html.replace(/<head>/i, '<head>' + stub);
   document.getElementById('frame').srcdoc = html;
 })();

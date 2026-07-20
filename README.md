@@ -26,7 +26,7 @@ Buyers: read `product/BUYER-GUIDE.md`. This file covers the codebase.
 | `dashboard.html` | yes | The dashboard (Chart.js, Tom Select, dark and light themes) |
 | `setApiKey.html` | yes | AI endpoint and key settings |
 | `appsscript.json` | yes | Manifest. Scopes stay sensitive-only: currentonly, container.ui, external_request |
-| `dev/` | no | Local test harness, fixtures, QA gate, Maton deployer |
+| `dev/` | no | Local test harness, fixtures, QA gate, sample-workbook and package builders |
 | `product/` | no | Listing copy, landing copy, buyer guide, license text |
 
 ## Architecture
@@ -56,7 +56,6 @@ benchmarks. Everything a preset sets remains editable.
 node dev/test_dataservice.js   # runs the real .gs code against fixture tabs, writes dev/payload.json
 node dev/server.js             # serve repo, then open http://localhost:8787/dev/mock.html
 node dev/qa_scan.js            # ship gate: AI-writing tells, dashes, emoji in shipped files
-node dev/deploy_maton.js --parent <sheetId>   # push all files into a bound script via the Maton gateway
 node dev/make_sample_xlsx.js   # build product/BiutyDash-Sample-Data.xlsx (needs: npm install)
 node dev/package.js            # build dist/BiutyDash-v<version>.zip (regenerates the sample workbook)
 ```
@@ -67,9 +66,14 @@ Apps Script.
 
 ## Selling notes
 
-Sold as a copy-the-Sheet bundle: buyers get the code and a frozen copy, and
-fetch updates by re-downloading (the dashboard shows a notice when
-`UPDATE_INFO_URL` in `Code.gs` points at a version JSON). The Gumroad license
+Sold as a file bundle (the ZIP from `dev/package.js`). Buyers install it
+themselves the standard Apps Script way: open their Google Sheet, Extensions,
+Apps Script, create the files, paste each one in, save, reload, then run once
+and grant consent. `product/INSTALL.md` walks them through it in English and
+Bahasa Indonesia. There is no automated deployment and no third-party service
+in the buyer's path; the dev-only helpers here never ship. Buyers fetch updates
+by re-downloading (the dashboard shows a notice when `UPDATE_INFO_URL` in
+`Code.gs` points at a version JSON). The Gumroad license
 check in `License.gs` activates when `GUMROAD_PRODUCT_ID` is set; it is a
 deterrent against casual resharing, not copy protection, and it fails open so
 a network problem never locks out a buyer. Keep scopes sensitive-only: do not

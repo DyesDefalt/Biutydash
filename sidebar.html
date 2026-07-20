@@ -83,14 +83,70 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <body>
 
 <div class="tab-bar">
-  <button class="tab-btn active" data-tab="sources">Sources</button>
+  <button class="tab-btn active" data-tab="start">Start</button>
+  <button class="tab-btn" data-tab="sources">Sources</button>
   <button class="tab-btn" data-tab="fields">Fields</button>
   <button class="tab-btn" data-tab="display">Display</button>
   <button class="tab-btn" data-tab="actions">Actions</button>
 </div>
 
+<!-- START (guided setup wizard) -->
+<div id="tab-start" class="tab-panel active">
+  <div class="card">
+    <div class="card-header"><h3>Pick your dashboard template</h3><span class="badge">Wizard</span></div>
+    <p class="hint" style="margin-bottom:10px">Answer a few questions and BiutyDash suggests the industry template that shows the right sections and metrics for your business. You can fine-tune everything afterward in the Display tab.</p>
+
+    <div class="section">
+      <label>What do you mainly sell or track?</label>
+      <select id="wizSell">
+        <option value="">Select one</option>
+        <option value="products">Physical products</option>
+        <option value="services">Services or appointments</option>
+        <option value="app">A mobile app or game</option>
+        <option value="saas">Software / SaaS subscription</option>
+        <option value="leads">Leads for a sales team (B2B)</option>
+        <option value="content">Content, affiliate or live-selling (GMV)</option>
+        <option value="awareness">Brand awareness or reach</option>
+      </select>
+    </div>
+
+    <div class="section">
+      <label>Where do most sales or conversions happen?</label>
+      <select id="wizWhere">
+        <option value="">Select one</option>
+        <option value="marketplace">A marketplace (Shopee, Tokopedia, Lazada, TikTok Shop)</option>
+        <option value="website">My own website or online store</option>
+        <option value="app">Inside a mobile app</option>
+        <option value="chat">Chat, WhatsApp or DM</option>
+        <option value="phone">Phone calls or in person</option>
+        <option value="none">Not selling directly yet</option>
+      </select>
+    </div>
+
+    <div class="section">
+      <label>Do you track app installs with an MMP (AppsFlyer, Adjust)?</label>
+      <select id="wizApp">
+        <option value="no">No</option>
+        <option value="yes">Yes</option>
+      </select>
+    </div>
+
+    <button class="btn-accent btn-sm" style="width:100%;margin-top:4px" onclick="runWizard()">Suggest my template</button>
+    <div class="preview-box" id="wizResult" style="margin-top:10px;display:none"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3>Prefer to choose yourself?</h3></div>
+    <p class="hint" style="margin-bottom:8px">Skip the questions and pick an industry template directly. This is the same list as the Display tab.</p>
+    <select id="wizVerticalSel" style="margin-bottom:6px"></select>
+    <button class="btn-outline btn-sm" style="width:100%" onclick="applyWizardVertical()">Apply this template</button>
+  </div>
+
+  <div class="section"><p class="hint">Next: open the <b>Sources</b> tab to add your data, then <b>Display</b> to adjust sections, labels and colors.</p></div>
+</div>
+
 <!-- SOURCES -->
-<div id="tab-sources" class="tab-panel active">
+<div id="tab-sources" class="tab-panel">
   <div class="section">
     <div class="sheet-picker">
       <button class="btn-accent btn-sm" id="addSheetBtn" style="width:100%">+ Add Sheet as Data Source</button>
@@ -174,6 +230,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <div id="kpiToggles"></div>
   </div>
   <div class="section">
+    <label>Dashboard Sections</label>
+    <p class="hint" style="margin-bottom:6px">Turn dashboard sections on or off. The template preset sets these for you; adjust here to taste. A section still needs its data present to appear.</p>
+    <div id="sectionToggles"></div>
+  </div>
+  <div class="section">
     <label>Metric Labels</label>
     <p class="hint" style="margin-bottom:6px">Rename metrics for your industry, e.g. Purchases becomes Leads or Bookings. Blank keeps the default.</p>
     <div id="labelRows"></div>
@@ -236,6 +297,13 @@ var KPI_KEYS = [
   ['web_sessions', 'Web Sessions'], ['web_purchases', 'Web Purchases'],
   ['store_orders', 'Store Orders'], ['store_revenue', 'Store Revenue'], ['store_aov', 'Average Order Value'], ['store_roas', 'Store ROAS'],
   ['installs', 'Installs (Ads)'], ['purchases', 'Purchases (Ads)'], ['revenue', 'Revenue (Ads)']
+];
+// Dashboard section ids mirror the registry in dashboard.html buildLayout().
+var SECTION_KEYS = [
+  ['funnels', 'Conversion Funnels'], ['retention', 'User Retention'], ['insights', 'Campaign Insights'],
+  ['objective', 'Breakdown Chart'], ['efficiency', 'Efficiency Metrics'],
+  ['campaignTable', 'Campaign Breakdown'], ['productTable', 'Product Breakdown'],
+  ['adsetTable', 'Adset / Ad Group Breakdown'], ['dailyTable', 'Daily Breakdown'], ['ai', 'Ask AI']
 ];
 var FUNNEL_OPTIONS = [
   ['impressions', 'Impressions'], ['views', 'Views'], ['engagements', 'Engagements'], ['clicks', 'Clicks'],
@@ -704,13 +772,23 @@ document.getElementById('accentHex').addEventListener('input', function() {
 /* ---------- Vertical preset + metric labels ---------- */
 var labelOverrides = {}; // metricKey -> custom label
 
-(function initVertical() {
-  var sel = document.getElementById('verticalSel');
-  sel.innerHTML = Object.keys(BD.VERTICALS).map(function(k) {
+(function initVerticalSelectors() {
+  var opts = Object.keys(BD.VERTICALS).map(function(k) {
     return '<option value="' + k + '">' + esc(BD.VERTICALS[k].name) + '</option>';
+  }).join('');
+  document.getElementById('verticalSel').innerHTML = opts;
+  var wiz = document.getElementById('wizVerticalSel');
+  if (wiz) wiz.innerHTML = opts;
+})();
+
+(function initSectionToggles() {
+  document.getElementById('sectionToggles').innerHTML = SECTION_KEYS.map(function(s) {
+    return '<div class="check-row"><input type="checkbox" checked data-section="' + s[0] + '"><span>' + s[1] + '</span></div>';
   }).join('');
 })();
 
+// Apply a preset: seed KPI checkboxes, section toggles and metric labels. The
+// vertical select drives which preset; callers set it first.
 function applyVertical() {
   var key = document.getElementById('verticalSel').value;
   var preset = BD.VERTICALS[key];
@@ -721,10 +799,58 @@ function applyVertical() {
       cb.checked = preset.kpis.indexOf(cb.dataset.kpi) !== -1;
     });
   }
+  // Seed section visibility: shown unless the preset sets it false.
+  var ps = preset.sections || {};
+  document.querySelectorAll('[data-section]').forEach(function(cb) {
+    cb.checked = ps[cb.dataset.section] !== false;
+  });
   labelOverrides = {};
   Object.keys(preset.labels || {}).forEach(function(k) { labelOverrides[k] = preset.labels[k]; });
   renderLabelRows();
-  toast('Preset "' + preset.name + '" applied. Save to keep it.');
+  toast('Template "' + preset.name + '" applied. Save to keep it.');
+}
+
+/* ---------- Start wizard ---------- */
+function runWizard() {
+  var answers = {
+    sell: document.getElementById('wizSell').value,
+    where: document.getElementById('wizWhere').value,
+    hasApp: document.getElementById('wizApp').value === 'yes'
+  };
+  var key = BD.recommendVertical(answers);
+  var preset = BD.VERTICALS[key];
+  document.getElementById('verticalSel').value = key;
+  var wiz = document.getElementById('wizVerticalSel');
+  if (wiz) wiz.value = key;
+  var box = document.getElementById('wizResult');
+  box.style.display = 'block';
+  box.innerHTML = '<div style="margin-bottom:8px">Recommended template: <b>' + esc(preset.name) + '</b></div>' +
+    '<p class="hint" style="margin-bottom:8px">' + esc(wizardWhy(key)) + '</p>' +
+    '<button class="btn-accent btn-sm" style="width:100%" onclick="applyVertical()">Apply ' + esc(preset.name) + '</button>';
+}
+
+function applyWizardVertical() {
+  var wiz = document.getElementById('wizVerticalSel');
+  if (wiz) document.getElementById('verticalSel').value = wiz.value;
+  applyVertical();
+}
+
+// One-line reason shown with the recommendation, per template.
+function wizardWhy(key) {
+  var why = {
+    marketplace: 'Foregrounds orders, units, revenue and product breakdown for marketplace sellers. Hides app-install and web-funnel sections you do not need.',
+    ecommerce: 'Foregrounds store revenue, orders and ROAS for a direct-to-consumer store, with a revenue-by-category breakdown.',
+    socialcommerce: 'Built for chat and DM selling: orders and revenue up front, no website funnel, spend split by platform.',
+    creator: 'Built for affiliate and live-selling: GMV and orders by product, video views and engagement, no install funnel.',
+    b2b: 'A lean leads journey: cost, clicks, landing sessions and leads. No app-install or product sections.',
+    leadgen: 'Focuses on cost per lead across landing sessions and leads, without app or product noise.',
+    app: 'Shows install cohorts, in-app sessions, purchases, ROAS and retention for a mobile app.',
+    saas: 'Trial signups, paid conversions and retention for a subscription product.',
+    local: 'Bookings, calls and site visits for a local or services business.',
+    awareness: 'Reach, impressions, views and engagement for brand campaigns, with the sales sections turned off.',
+    custom: 'A general template that keeps every section on. Fine-tune it in the Display tab.'
+  };
+  return why[key] || why.custom;
 }
 
 var LABEL_KEYS = ['clicks', 'views', 'engagements', 'installs', 'purchases', 'webPurchases', 'revenue',
@@ -776,6 +902,8 @@ initLicense();
 function collectConfig() {
   var visibleKpis = {};
   document.querySelectorAll('[data-kpi]').forEach(function(cb) { visibleKpis[cb.dataset.kpi] = cb.checked; });
+  var sections = {};
+  document.querySelectorAll('[data-section]').forEach(function(cb) { sections[cb.dataset.section] = cb.checked; });
   function selVals(id) {
     var out = [];
     var sel = document.getElementById(id);
@@ -807,6 +935,7 @@ function collectConfig() {
       vertical: document.getElementById('verticalSel').value || 'custom',
       labels: labelOverrides,
       visibleKpis: visibleKpis,
+      sections: sections,
       appFunnel: selVals('appFunnelSel'),
       webFunnel: selVals('webFunnelSel')
     },
@@ -892,6 +1021,11 @@ function loadConfig() {
     if (d.visibleKpis) {
       document.querySelectorAll('[data-kpi]').forEach(function(cb) {
         if (d.visibleKpis.hasOwnProperty(cb.dataset.kpi)) cb.checked = d.visibleKpis[cb.dataset.kpi];
+      });
+    }
+    if (d.sections) {
+      document.querySelectorAll('[data-section]').forEach(function(cb) {
+        if (d.sections.hasOwnProperty(cb.dataset.section)) cb.checked = d.sections[cb.dataset.section];
       });
     }
     ['appFunnel', 'webFunnel'].forEach(function(fk) {

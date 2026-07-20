@@ -115,6 +115,7 @@ function migrateLegacyConfig(old) {
       locale: 'id-ID',
       darkDefault: true,
       visibleKpis: {},
+      sections: {},
       defaultDatePreset: 'all'
     },
     savedAt: old.savedAt || null

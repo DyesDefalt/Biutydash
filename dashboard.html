@@ -286,6 +286,11 @@ function initDashboard(data) {
   });
   G.benchmarks = G.vertical.benchmarks || BD.VERTICALS.custom.benchmarks;
 
+  // Section visibility: user overrides (display.sections) win over the vertical
+  // defaults (vertical.sections); a section still needs its data to render.
+  G.sectionOverrides = G.display.sections || {};
+  G.breakdown = G.vertical.breakdown || {dim: 'objective', metric: 'cost', title: 'Spend by Campaign Objective'};
+
   // Source tags for labels (e.g. Appsflyer -> AF)
   var sources = G.config.sources || [];
   var mmpSrc = sources.filter(function(s) { return s.sourceType === 'mmp'; })[0];
@@ -692,6 +697,15 @@ function toggleSection(id) {
   document.getElementById(id).classList.toggle('open');
 }
 
+// A section shows when the buyer has not hidden it (display.sections), the
+// active vertical does not hide it (vertical.sections), and its data is present.
+// The per-section dataGate() in the registry covers the data-presence half.
+function sectionEnabled(id) {
+  if (G.sectionOverrides[id] === false) return false;
+  if (G.vertical.sections && G.vertical.sections[id] === false) return false;
+  return true;
+}
+
 function buildLayout() {
   var html = '';
 
@@ -734,59 +748,54 @@ function buildLayout() {
     '<select class="chart-select" id="trendMetric2"></select>' +
     '</div><div class="chart-box"><canvas id="trendChart"></canvas></div></div>';
 
-  // Funnels
-  html += collapsible('funnels', 'Conversion Funnels', 'from ad platforms to app and web outcomes',
-    '<div class="funnel-wrap">' +
-    '<div class="card"><div class="lbl" style="margin-bottom:10px">App Funnel</div><div id="appFunnel"></div></div>' +
-    '<div class="card"><div class="lbl" style="margin-bottom:10px">Web Funnel</div><div id="webFunnel"></div></div>' +
-    '</div>', true);
-
-  // Retention (hidden for verticals where install cohorts make no sense)
-  if (G.vertical.sections.retention !== false && G.mmpRows.length) {
-    html += collapsible('retention', 'User Retention (' + G.mmpTag + ')',
-      'share of install-cohort users still active after N days. Cohort sums, on-period data',
-      '<div class="retention-grid" id="retentionGrid"></div>', true);
-  }
-
-  // Insights
-  html += collapsible('insights', 'Campaign Insights', 'computed from the data behind your current filters',
-    '<div class="card" id="insightsBody"></div>', true);
-
-  // Doughnut
-  html += collapsible('objective', 'Spend by Campaign Objective', 'based on goal grouping',
-    '<div class="card"><div class="doughnut-wrap">' +
-    '<div class="doughnut-box"><canvas id="doughnutChart"></canvas></div>' +
-    '<div class="doughnut-legend" id="doughnutLegend"></div></div></div>', true);
-
-  // Efficiency
-  html += collapsible('efficiency', 'Calculated Efficiency Metrics', 'zero-value metrics hidden',
-    '<div class="calc-grid" id="calcGrid"></div>', true);
-
-  // Tables
-  html += collapsible('campaignTable', 'Campaign Breakdown', 'ads + ' + G.mmpTag + ' + ' + G.webTag + ' joined by campaign',
-    '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'campaign\')">Export CSV</button>' +
-    '<button class="btn btn-ghost btn-sm" id="campaignShowAll" onclick="toggleShowAll(\'campaign\')"></button></div>' +
-    '<div class="table-wrap" id="campaignTableWrap"></div>', true);
-  if (G.storeRows.length) {
-    html += collapsible('productTable', 'Product Breakdown', 'store data grouped by product',
-      '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'product\')">Export CSV</button>' +
-      '<button class="btn btn-ghost btn-sm" id="productShowAll" onclick="toggleShowAll(\'product\')"></button></div>' +
-      '<div class="table-wrap" id="productTableWrap"></div>', true);
-  }
-  html += collapsible('adsetTable', 'Adset / Ad Group Breakdown', 'ad-platform metrics only',
-    '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'adset\')">Export CSV</button>' +
-    '<button class="btn btn-ghost btn-sm" id="adsetShowAll" onclick="toggleShowAll(\'adset\')"></button></div>' +
-    '<div class="table-wrap" id="adsetTableWrap"></div>', false);
-  html += collapsible('dailyTable', 'Daily Breakdown', 'all sources by date',
-    '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'daily\')">Export CSV</button></div>' +
-    '<div class="table-wrap" id="dailyTableWrap"></div>', false);
-
-  // AI
-  html += collapsible('ai', 'Ask AI', 'answers come from your own API key, set in AI Settings',
-    '<div class="card"><div class="ai-input-row">' +
-    '<input class="ai-input" id="aiInput" placeholder="Example: which platform has the best cost per install this month?">' +
-    '<button class="btn" id="aiAskBtn" onclick="askAI()">Ask</button></div>' +
-    '<div class="ai-response" id="aiResponse" style="display:none"></div></div>', false);
+  // Ordered section registry. Each section renders only when the buyer has not
+  // hidden it (sectionEnabled) and its data is present (gate). The KPI grid and
+  // Performance Trend above are always shown and stay outside the registry.
+  var storeGate = function() { return G.storeRows.length > 0; };
+  var SECTIONS = [
+    {id: 'funnels', title: 'Conversion Funnels', sub: 'from ad platforms to app and web outcomes', open: true,
+      inner: '<div class="funnel-wrap">' +
+        '<div class="card"><div class="lbl" style="margin-bottom:10px">App Funnel</div><div id="appFunnel"></div></div>' +
+        '<div class="card"><div class="lbl" style="margin-bottom:10px">Web Funnel</div><div id="webFunnel"></div></div>' +
+        '</div>'},
+    {id: 'retention', title: 'User Retention (' + G.mmpTag + ')',
+      sub: 'share of install-cohort users still active after N days. Cohort sums, on-period data', open: true,
+      gate: function() { return G.mmpRows.length > 0; },
+      inner: '<div class="retention-grid" id="retentionGrid"></div>'},
+    {id: 'insights', title: 'Campaign Insights', sub: 'computed from the data behind your current filters', open: true,
+      inner: '<div class="card" id="insightsBody"></div>'},
+    {id: 'objective', title: G.breakdown.title || 'Spend by Campaign Objective', sub: 'based on the current filters', open: true,
+      inner: '<div class="card"><div class="doughnut-wrap">' +
+        '<div class="doughnut-box"><canvas id="doughnutChart"></canvas></div>' +
+        '<div class="doughnut-legend" id="doughnutLegend"></div></div></div>'},
+    {id: 'efficiency', title: 'Calculated Efficiency Metrics', sub: 'zero-value metrics hidden', open: true,
+      inner: '<div class="calc-grid" id="calcGrid"></div>'},
+    {id: 'campaignTable', title: 'Campaign Breakdown', sub: 'ads + ' + G.mmpTag + ' + ' + G.webTag + ' joined by campaign', open: true,
+      inner: '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'campaign\')">Export CSV</button>' +
+        '<button class="btn btn-ghost btn-sm" id="campaignShowAll" onclick="toggleShowAll(\'campaign\')"></button></div>' +
+        '<div class="table-wrap" id="campaignTableWrap"></div>'},
+    {id: 'productTable', title: 'Product Breakdown', sub: 'store data grouped by product', open: true, gate: storeGate,
+      inner: '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'product\')">Export CSV</button>' +
+        '<button class="btn btn-ghost btn-sm" id="productShowAll" onclick="toggleShowAll(\'product\')"></button></div>' +
+        '<div class="table-wrap" id="productTableWrap"></div>'},
+    {id: 'adsetTable', title: 'Adset / Ad Group Breakdown', sub: 'ad-platform metrics only', open: false,
+      inner: '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'adset\')">Export CSV</button>' +
+        '<button class="btn btn-ghost btn-sm" id="adsetShowAll" onclick="toggleShowAll(\'adset\')"></button></div>' +
+        '<div class="table-wrap" id="adsetTableWrap"></div>'},
+    {id: 'dailyTable', title: 'Daily Breakdown', sub: 'all sources by date', open: false,
+      inner: '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'daily\')">Export CSV</button></div>' +
+        '<div class="table-wrap" id="dailyTableWrap"></div>'},
+    {id: 'ai', title: 'Ask AI', sub: 'answers come from your own API key, set in AI Settings', open: false,
+      inner: '<div class="card"><div class="ai-input-row">' +
+        '<input class="ai-input" id="aiInput" placeholder="Example: which platform has the best cost per install this month?">' +
+        '<button class="btn" id="aiAskBtn" onclick="askAI()">Ask</button></div>' +
+        '<div class="ai-response" id="aiResponse" style="display:none"></div></div>'}
+  ];
+  SECTIONS.forEach(function(s) {
+    if (!sectionEnabled(s.id)) return;
+    if (s.gate && !s.gate()) return;
+    html += collapsible(s.id, s.title, s.sub, s.inner, s.open);
+  });
 
   html += '<div class="footer-note" id="footerNote">BiutyDash · Licensed for a single user. Please do not redistribute or resell.</div>';
 
@@ -1090,6 +1099,7 @@ var FUNNEL_META = {
 
 function renderFunnelInto(elId, stageKeys, agg) {
   var el = document.getElementById(elId);
+  if (!el) return; // section hidden
   var stages = stageKeys
     .map(function(k) {
       var meta = FUNNEL_META[k] || {label: metricByKey(k).label, icon: '•', color: '#64748b'};
@@ -1155,6 +1165,7 @@ function renderRetention(agg) {
 
 /* ---------- Insights (rule-based, English) ---------- */
 function renderInsights(sets, agg) {
+  if (!document.getElementById('insightsBody')) return; // section hidden
   // Static layer: rule-based and intentionally limited. Anomaly alerts,
   // best highlights, and a short list of next steps. The AI layer below it
   // (when the user configured an API key) goes deeper and is dynamic.
@@ -1311,33 +1322,67 @@ function generateAIInsights() {
 
 /* ---------- Doughnut ---------- */
 var GOAL_COLORS = {Purchase: '#ef4444', Login: '#06b6d4', Install: '#10b981', Clicks: '#3b82f6', Views: '#f59e0b', Reach: '#0d9488', Other: '#64748b'};
+// Fallback palette for breakdown dimensions that are not goal-based (goals have
+// their own fixed GOAL_COLORS so the objective chart stays consistent).
+var BREAKDOWN_PALETTE = ['#0d9488', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6',
+  '#10b981', '#ec4899', '#f97316', '#14b8a6', '#6366f1'];
+
+// Aggregate the active breakdown (G.breakdown: {dim, metric}) into {group: value}.
+// dim 'category'/'product' reads store rows; 'objective'/'platform' read ads rows.
+// The metric is mapped to the matching raw row field so summing is always valid.
+function breakdownAgg(sets) {
+  var b = G.breakdown || {dim: 'objective', metric: 'cost'};
+  var dim = b.dim || 'objective', metric = b.metric || 'cost';
+  var agg = {}, fmtType = 'number', rows, valOf, groupOf;
+  if (dim === 'category' || dim === 'product') {
+    rows = sets.store || [];
+    var storeField = metric.replace(/^store_/, ''); // revenue | orders | units
+    valOf = function(r) { return r[storeField] || 0; };
+    groupOf = function(r) { return (dim === 'category' ? r.category : r.product) || '(none)'; };
+    fmtType = storeField === 'revenue' ? 'currency' : 'number';
+  } else {
+    rows = sets.ads || [];
+    var adsField = {cost: 'cost', impressions: 'impressions', clicks: 'clicks', views: 'views',
+      engagements: 'engagements', web_purchases: 'webPurchases', purchases: 'purchases',
+      installs: 'installs', revenue: 'revenue'}[metric] || 'cost';
+    valOf = function(r) { return r[adsField] || 0; };
+    groupOf = function(r) { return dim === 'platform' ? (r.platform || '(none)') : (r.goal || 'Other'); };
+    fmtType = (adsField === 'cost' || adsField === 'revenue') ? 'currency' : 'number';
+  }
+  rows.forEach(function(r) { var g = groupOf(r); agg[g] = (agg[g] || 0) + valOf(r); });
+  return {agg: agg, fmtType: fmtType};
+}
+
 function renderDoughnut(sets) {
-  var spend = {};
-  sets.ads.forEach(function(r) { spend[r.goal] = (spend[r.goal] || 0) + (r.cost || 0); });
-  var keys = Object.keys(spend).filter(function(k) { return spend[k] > 0; })
-    .sort(function(a, b) { return spend[b] - spend[a]; });
   var legend = document.getElementById('doughnutLegend');
+  if (!legend) return; // section hidden
+  var bd = breakdownAgg(sets);
+  var vals = bd.agg;
+  var keys = Object.keys(vals).filter(function(k) { return vals[k] > 0; })
+    .sort(function(a, b) { return vals[b] - vals[a]; });
   if (!keys.length) {
     if (G.charts.doughnut) { G.charts.doughnut.destroy(); G.charts.doughnut = null; }
-    legend.innerHTML = '<div class="empty-note">No spend data.</div>';
+    legend.innerHTML = '<div class="empty-note">No data for this breakdown.</div>';
     return;
   }
-  var colors = keys.map(function(k) { return GOAL_COLORS[k] || '#64748b'; });
+  var colors = keys.map(function(k, i) { return GOAL_COLORS[k] || BREAKDOWN_PALETTE[i % BREAKDOWN_PALETTE.length]; });
   if (G.charts.doughnut) G.charts.doughnut.destroy();
   G.charts.doughnut = new Chart(document.getElementById('doughnutChart'), {
     type: 'doughnut',
-    data: {labels: keys, datasets: [{data: keys.map(function(k) { return spend[k]; }), backgroundColor: colors, borderWidth: 0}]},
+    data: {labels: keys, datasets: [{data: keys.map(function(k) { return vals[k]; }), backgroundColor: colors, borderWidth: 0}]},
     options: {responsive: true, maintainAspectRatio: false, animation: false, cutout: '58%', plugins: {legend: {display: false}}}
   });
-  var total = keys.reduce(function(s, k) { return s + spend[k]; }, 0);
+  var total = keys.reduce(function(s, k) { return s + vals[k]; }, 0);
+  var fmt = bd.fmtType === 'currency' ? G.fmts.cur : G.fmts.int;
   legend.innerHTML = keys.map(function(k, i) {
     return '<div class="legend-item"><div class="legend-dot" style="background:' + colors[i] + '"></div>' +
-      '<span><b>' + k + '</b>: ' + G.fmts.cur(spend[k]) + ' (' + (spend[k] / total * 100).toFixed(1) + '%)</span></div>';
+      '<span><b>' + BD.esc(k) + '</b>: ' + fmt(vals[k]) + ' (' + (vals[k] / total * 100).toFixed(1) + '%)</span></div>';
   }).join('');
 }
 
 /* ---------- Efficiency metrics ---------- */
 function renderCalc(agg) {
+  if (!document.getElementById('calcGrid')) return; // section hidden
   var f = G.fmts, mt = G.mmpTag, wt = G.webTag;
   var items = [
     {label: 'CPM', v: BD.safeDiv(agg.cost, agg.impressions) * 1000, fmt: 'currency'},
@@ -1512,6 +1557,7 @@ var DAILY_COLS = [
 ];
 
 function renderGenericTable(name, wrapId, cols, rows, topN) {
+  if (!document.getElementById(wrapId)) return; // section hidden
   _tableData[name] = {cols: cols, rows: rows};
   var sort = G.state.sort[name];
   rows = rows.slice().sort(function(a, b) {

@@ -192,14 +192,25 @@ var BD = (function() {
   };
 
   // --- Vertical presets -------------------------------------------------------
-  // Each preset seeds labels, KPI selection/order, funnel stages and insight
-  // benchmarks so the dashboard reads natively for that industry.
+  // Each preset seeds labels, KPI selection/order, which dashboard sections show,
+  // the breakdown chart dimension, funnel stages and insight benchmarks so the
+  // dashboard reads natively for that industry.
+  //
+  // sections: map of sectionId -> boolean. Recognized ids match dashboard.html:
+  //   funnels, retention, insights, objective (breakdown chart), efficiency,
+  //   productTable, adsetTable, dailyTable, ai. A missing key defaults to shown;
+  //   only keys set to false are hidden. A section still needs its data present
+  //   (e.g. productTable needs store rows) before it renders.
+  // breakdown: {dim, metric, title} drives the breakdown chart (the doughnut).
+  //   dim is one of 'objective' | 'platform' | 'category' | 'product'. metric is
+  //   any base metric key ('cost', 'store_revenue', 'store_orders', 'web_purchases').
   var VERTICALS = {
     custom: {
       name: 'Custom / General',
       labels: {},
       kpis: null, // keep whatever is visible
       sections: {retention: true},
+      breakdown: {dim: 'objective', metric: 'cost', title: 'Spend by Campaign Objective'},
       benchmarks: {ctrGood: 2, ctrGreat: 5, roasBreakEven: 100, c2iGood: 5, s2pGood: 2, uninstallHigh: 20}
     },
     ecommerce: {
@@ -208,13 +219,15 @@ var BD = (function() {
       kpis: ['cost', 'impressions', 'clicks', 'store_revenue', 'store_orders', 'store_aov', 'store_roas',
              'web_sessions', 'web_purchases', 'mmp_revenue', 'roas'],
       sections: {retention: false},
+      breakdown: {dim: 'category', metric: 'store_revenue', title: 'Revenue by Product Category'},
       benchmarks: {ctrGood: 1.5, ctrGreat: 3, roasBreakEven: 100, c2iGood: 3, s2pGood: 2, uninstallHigh: 25}
     },
     leadgen: {
       name: 'Lead Generation',
       labels: {purchases: 'Leads (ads)', webPurchases: 'Leads (web)', mmp_purchases: 'Qualified leads', web_purchases: 'Leads', web_sessions: 'Landing sessions'},
       kpis: ['cost', 'impressions', 'clicks', 'web_sessions', 'web_purchases', 'mmp_purchases'],
-      sections: {retention: false},
+      sections: {retention: false, productTable: false},
+      breakdown: {dim: 'platform', metric: 'cost', title: 'Spend by Platform'},
       benchmarks: {ctrGood: 2, ctrGreat: 5, roasBreakEven: 100, c2iGood: 5, s2pGood: 3, uninstallHigh: 25}
     },
     app: {
@@ -222,30 +235,93 @@ var BD = (function() {
       labels: {},
       kpis: ['cost', 'impressions', 'clicks', 'mmp_installs', 'mmp_sessions', 'mmp_purchases', 'mmp_revenue', 'roas', 'mmp_uninstalls'],
       sections: {retention: true},
+      breakdown: {dim: 'objective', metric: 'cost', title: 'Spend by Campaign Objective'},
       benchmarks: {ctrGood: 1, ctrGreat: 3, roasBreakEven: 100, c2iGood: 5, s2pGood: 2, uninstallHigh: 20}
     },
     saas: {
       name: 'SaaS / Subscription',
       labels: {web_purchases: 'Trial signups', mmp_purchases: 'Paid conversions', mmp_sessions: 'Product sessions'},
       kpis: ['cost', 'impressions', 'clicks', 'web_sessions', 'web_purchases', 'mmp_purchases', 'roas'],
-      sections: {retention: true},
+      sections: {retention: true, productTable: false},
+      breakdown: {dim: 'platform', metric: 'cost', title: 'Spend by Platform'},
       benchmarks: {ctrGood: 1.5, ctrGreat: 4, roasBreakEven: 100, c2iGood: 4, s2pGood: 2, uninstallHigh: 30}
     },
     local: {
       name: 'Local / Services',
       labels: {web_purchases: 'Bookings and calls', web_sessions: 'Site visits', mmp_purchases: 'Bookings (app)'},
       kpis: ['cost', 'impressions', 'clicks', 'web_sessions', 'web_purchases'],
-      sections: {retention: false},
+      sections: {retention: false, productTable: false},
+      breakdown: {dim: 'platform', metric: 'cost', title: 'Spend by Platform'},
       benchmarks: {ctrGood: 3, ctrGreat: 6, roasBreakEven: 100, c2iGood: 5, s2pGood: 4, uninstallHigh: 25}
     },
     awareness: {
       name: 'Awareness / Branding',
       labels: {views: 'Video views', engagements: 'Engagements'},
       kpis: ['impressions', 'cost', 'views', 'engagements', 'clicks'],
-      sections: {retention: false},
+      sections: {retention: false, funnels: false, productTable: false, efficiency: false},
+      breakdown: {dim: 'platform', metric: 'impressions', title: 'Impressions by Platform'},
       benchmarks: {ctrGood: 0.5, ctrGreat: 1.5, roasBreakEven: 100, c2iGood: 5, s2pGood: 2, uninstallHigh: 25}
+    },
+    b2b: {
+      name: 'B2B / Leads Journey',
+      labels: {web_purchases: 'Leads', web_sessions: 'Landing sessions', purchases: 'Leads', mmp_purchases: 'Qualified leads', webPurchases: 'Leads'},
+      kpis: ['cost', 'impressions', 'clicks', 'web_sessions', 'web_purchases'],
+      sections: {retention: false, productTable: false, funnels: true},
+      breakdown: {dim: 'platform', metric: 'cost', title: 'Spend by Platform'},
+      benchmarks: {ctrGood: 1, ctrGreat: 3, roasBreakEven: 100, c2iGood: 5, s2pGood: 3, uninstallHigh: 25}
+    },
+    marketplace: {
+      name: 'Marketplace Seller',
+      labels: {store_orders: 'Orders', store_revenue: 'GMV / Revenue', store_units: 'Units sold', store_aov: 'Average order value'},
+      kpis: ['cost', 'impressions', 'clicks', 'store_orders', 'store_units', 'store_revenue', 'store_aov', 'store_roas'],
+      sections: {retention: false, funnels: false, productTable: true},
+      breakdown: {dim: 'category', metric: 'store_revenue', title: 'Revenue by Product Category'},
+      benchmarks: {ctrGood: 1.5, ctrGreat: 3, roasBreakEven: 100, c2iGood: 3, s2pGood: 2, uninstallHigh: 25}
+    },
+    socialcommerce: {
+      name: 'Social / Chat Commerce',
+      labels: {web_purchases: 'Orders / Chats', purchases: 'Orders', clicks: 'Link clicks', store_orders: 'Orders', store_revenue: 'Revenue'},
+      kpis: ['cost', 'impressions', 'clicks', 'web_purchases', 'store_orders', 'store_revenue', 'store_roas'],
+      sections: {retention: false, productTable: true},
+      breakdown: {dim: 'platform', metric: 'cost', title: 'Spend by Platform'},
+      benchmarks: {ctrGood: 2, ctrGreat: 4, roasBreakEven: 100, c2iGood: 4, s2pGood: 3, uninstallHigh: 25}
+    },
+    creator: {
+      name: 'Creator / Affiliate',
+      labels: {store_revenue: 'GMV', store_orders: 'Orders', views: 'Video views', engagements: 'Engagements', store_roas: 'Return on ad spend'},
+      kpis: ['views', 'impressions', 'engagements', 'clicks', 'store_orders', 'store_revenue', 'store_roas'],
+      sections: {retention: false, funnels: false, productTable: true},
+      breakdown: {dim: 'product', metric: 'store_revenue', title: 'GMV by Product'},
+      benchmarks: {ctrGood: 1, ctrGreat: 3, roasBreakEven: 100, c2iGood: 5, s2pGood: 2, uninstallHigh: 25}
     }
   };
+
+  // Map wizard answers to a recommended vertical key. Answers (all optional):
+  //   sell:  'products'|'services'|'app'|'saas'|'leads'|'awareness'|'content'
+  //   where: 'marketplace'|'website'|'app'|'chat'|'phone'|'none'
+  //   hasApp: boolean (tracks installs via an MMP like AppsFlyer)
+  // Returns a key that exists in VERTICALS, defaulting to 'custom'.
+  function recommendVertical(a) {
+    a = a || {};
+    if (a.sell === 'saas') return 'saas';
+    if (a.sell === 'app' || (a.hasApp && a.sell !== 'leads' && a.sell !== 'awareness')) return 'app';
+    if (a.sell === 'leads') return 'b2b';
+    if (a.sell === 'awareness') return 'awareness';
+    if (a.sell === 'content') return 'creator';
+    if (a.sell === 'services') return 'local';
+    if (a.sell === 'products') {
+      if (a.where === 'marketplace') return 'marketplace';
+      if (a.where === 'chat') return 'socialcommerce';
+      return 'ecommerce';
+    }
+    // Fall back on where conversions happen when the product type is unclear.
+    if (a.where === 'marketplace') return 'marketplace';
+    if (a.where === 'chat') return 'socialcommerce';
+    if (a.where === 'website') return 'ecommerce';
+    if (a.where === 'app') return 'app';
+    if (a.where === 'phone') return 'local';
+    return 'custom';
+  }
 
   return {
     num: num,
@@ -259,7 +335,8 @@ var BD = (function() {
     safeDiv: safeDiv,
     detectAgg: detectAgg,
     AGG_NOTES: AGG_NOTES,
-    VERTICALS: VERTICALS
+    VERTICALS: VERTICALS,
+    recommendVertical: recommendVertical
   };
 })();
 </script>

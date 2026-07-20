@@ -188,8 +188,19 @@ check('CTR trap: weighted 13.64%, not 30%',
   Math.abs(trap.eval({clicks: 150, impressions: 1100}) - 13.6363636) < 0.001,
   trap.eval({clicks: 150, impressions: 1100}));
 check('formula division by zero -> 0', trap.eval({clicks: 5, impressions: 0}) === 0);
-check('verticals: 7 presets incl. ecommerce/app', !!(BD.VERTICALS.ecommerce && BD.VERTICALS.app && Object.keys(BD.VERTICALS).length === 7), Object.keys(BD.VERTICALS));
+check('verticals: 11 presets incl. ecommerce/app/marketplace/b2b',
+  !!(BD.VERTICALS.ecommerce && BD.VERTICALS.app && BD.VERTICALS.marketplace && BD.VERTICALS.b2b &&
+     BD.VERTICALS.socialcommerce && BD.VERTICALS.creator && Object.keys(BD.VERTICALS).length === 11),
+  Object.keys(BD.VERTICALS));
 check('vertical leadgen relabels purchases', /lead/i.test(BD.VERTICALS.leadgen.labels.web_purchases || ''), BD.VERTICALS.leadgen.labels);
+check('every vertical has a breakdown spec',
+  Object.keys(BD.VERTICALS).every(function(k) { var b = BD.VERTICALS[k].breakdown; return b && b.dim && b.metric; }),
+  Object.keys(BD.VERTICALS).filter(function(k) { return !BD.VERTICALS[k].breakdown; }));
+check('recommendVertical: products + marketplace -> marketplace', BD.recommendVertical({sell: 'products', where: 'marketplace'}) === 'marketplace');
+check('recommendVertical: leads -> b2b', BD.recommendVertical({sell: 'leads'}) === 'b2b');
+check('recommendVertical: chat -> socialcommerce', BD.recommendVertical({sell: 'products', where: 'chat'}) === 'socialcommerce');
+check('recommendVertical: hasApp -> app', BD.recommendVertical({hasApp: true}) === 'app');
+check('recommendVertical: empty -> custom', BD.recommendVertical({}) === 'custom');
 
 // --- 6. License module (fail-open) ---------------------------------------------
 console.log('\n[6] License.gs');

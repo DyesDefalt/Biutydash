@@ -211,6 +211,13 @@ const sse = 'data: {"choices":[{"delta":{"content":"Hel"}}]}\n\n' +
   'data: {"choices":[{"delta":{"content":"lo"}}]}\n\n' +
   'data: {"choices":[{"delta":{"content":" AI"}}]}\n\n' + 'data: [DONE]\n\n';
 check('parse SSE stream body -> concatenated', vm.runInContext('parseModelResponse_(' + JSON.stringify(sse) + ')', sandbox) === 'Hello AI');
+// Concatenated NDJSON with no "data:" prefix (auto-router providers do this).
+const ndjson = '{"choices":[{"delta":{"content":"Hel"}}]}\n{"choices":[{"delta":{"content":"lo"}}]}\n{"choices":[{"delta":{"content":"!"}}]}';
+check('parse NDJSON stream (no data: prefix)', vm.runInContext('parseModelResponse_(' + JSON.stringify(ndjson) + ')', sandbox) === 'Hello!');
+// Single JSON object followed by trailing text: the "Unexpected non-whitespace
+// character after JSON" case. Must still return the content, never throw.
+const trailing = '{"choices":[{"message":{"content":"final answer"}}]}\n[DONE]';
+check('parse JSON + trailing junk (no throw)', vm.runInContext('parseModelResponse_(' + JSON.stringify(trailing) + ')', sandbox) === 'final answer');
 check('parse garbage -> null', vm.runInContext('parseModelResponse_("not json and not sse")', sandbox) === null);
 
 // --- 6. License module (fail-open) ---------------------------------------------

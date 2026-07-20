@@ -831,7 +831,10 @@ function buildLayout() {
       '<div class="date-row">' +
       '<input type="date" class="date-input" id="dateFrom"> <span class="lbl">to</span> ' +
       '<input type="date" class="date-input" id="dateTo">' +
-      '</div><div class="pills" style="margin-top:8px">' + presetBtns + '</div></div>' +
+      '</div><div class="pills" style="margin-top:8px">' + presetBtns + '</div>' +
+      '<label class="lbl" style="display:flex;align-items:center;gap:6px;margin-top:10px;cursor:pointer;text-transform:none;letter-spacing:0">' +
+        '<input type="checkbox" id="comparePrevToggle"' + (G.state.comparePrev ? ' checked' : '') + '> Compare vs previous period</label>' +
+      '</div>' +
     '<div class="card filter-card"><span class="lbl">Platform Grouping</span><div class="pills" id="platformPills"></div></div>' +
     '<div class="card filter-card"><span class="lbl">Objective / Goal Grouping</span><div class="pills" id="goalPills"></div></div>' +
     (G.allGroups.length ? '<div class="card filter-card"><span class="lbl">Campaign Grouping</span><div class="pills" id="groupPills"></div></div>' : '') +
@@ -849,8 +852,6 @@ function buildLayout() {
       '</select>' +
       '<input type="text" class="date-input" id="campText" placeholder="text in campaign name" style="flex:1;min-width:140px">' +
     '</div>' +
-    '<label class="lbl" style="display:flex;align-items:center;gap:6px;margin-top:10px;cursor:pointer">' +
-      '<input type="checkbox" id="comparePrevToggle"' + (G.state.comparePrev ? ' checked' : '') + '> Compare vs previous period</label>' +
     '</div>';
 
   html += '<div class="kpi-grid" id="kpiGrid"></div>';

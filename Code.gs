@@ -158,47 +158,83 @@ function askAI(question, contextData, mode) {
   }
 }
 
-// Extract the assistant text from an OpenAI-compatible response, whether it is a
-// single JSON body or a streamed Server-Sent-Events body ("data: {...}" lines).
-// The SSE case is what produced "Unexpected token 'd', 'data: {...'": endpoints
-// that stream by default cannot be parsed with a single JSON.parse.
+// Extract the assistant text from an OpenAI-compatible response in ANY framing:
+// a single JSON body, a Server-Sent-Events stream ("data: {...}" lines), or
+// concatenated / newline-delimited JSON objects. Some gateways (e.g. auto-router
+// models) stream by default and vary the framing per call, which is what caused
+// "Unexpected token 'd'..." and "Unexpected non-whitespace character after JSON".
+// Every JSON.parse here is guarded, so this never throws.
 function parseModelResponse_(text) {
   if (!text) return null;
-  // Non-streamed JSON body.
-  try {
-    var j = JSON.parse(text);
-    if (j.choices && j.choices[0]) {
-      var m = j.choices[0].message;
-      if (m && m.content != null) return m.content;
-      if (j.choices[0].text != null) return j.choices[0].text;
-    }
-    if (j.content && j.content[0] && j.content[0].text != null) return j.content[0].text; // Anthropic-style
-  } catch (e) { /* fall through to SSE parsing */ }
 
-  // Streamed SSE body: concatenate delta.content across "data:" events.
-  if (text.indexOf('data:') !== -1) {
-    var out = '';
-    var lines = text.split(/\r?\n/);
-    for (var i = 0; i < lines.length; i++) {
-      var ln = lines[i].trim();
-      if (ln.indexOf('data:') !== 0) continue;
-      var payload = ln.substring(5).trim();
-      if (!payload || payload === '[DONE]') continue;
-      try {
-        var o = JSON.parse(payload);
-        if (o.choices && o.choices[0]) {
-          var d = o.choices[0].delta;
-          if (d && d.content != null) out += d.content;
-          else if (o.choices[0].message && o.choices[0].message.content != null) out += o.choices[0].message.content;
-          else if (o.choices[0].text != null) out += o.choices[0].text;
-        } else if (o.delta && o.delta.text != null) {
-          out += o.delta.text; // Anthropic-style stream event
-        }
-      } catch (e2) { /* skip non-JSON keepalive lines */ }
+  // 1. Whole body is one JSON object.
+  var whole = contentFromObj_(safeJsonParse_(text));
+  if (whole != null && whole !== '') return whole;
+
+  // 2/3. Stream or concatenated objects: pull every balanced {...}, aggregate
+  // streamed delta pieces, and remember the last complete message/content.
+  var objs = scanJsonObjects_(text);
+  var streamed = '';
+  var lastComplete = null;
+  for (var i = 0; i < objs.length; i++) {
+    var o = objs[i];
+    if (o.choices && o.choices[0] && o.choices[0].delta && o.choices[0].delta.content != null) {
+      streamed += o.choices[0].delta.content;
+    } else if (o.delta && o.delta.text != null) {
+      streamed += o.delta.text; // Anthropic-style stream event
+    } else {
+      var c = contentFromObj_(o);
+      if (c != null && c !== '') lastComplete = c;
     }
-    if (out) return out;
   }
+  if (streamed) return streamed;
+  if (lastComplete != null) return lastComplete;
   return null;
+}
+
+function safeJsonParse_(s) {
+  try { return JSON.parse(s); } catch (e) { return null; }
+}
+
+// Pull assistant text out of a single (non-streamed) response object.
+function contentFromObj_(o) {
+  if (!o) return null;
+  if (o.choices && o.choices[0]) {
+    var m = o.choices[0].message;
+    if (m && m.content != null) return m.content;
+    if (o.choices[0].text != null) return o.choices[0].text;
+  }
+  if (o.content && o.content[0] && o.content[0].text != null) return o.content[0].text; // Anthropic
+  return null;
+}
+
+// Scan a string for top-level balanced {...} JSON objects (ignoring braces inside
+// strings), parse each safely, and return the ones that parsed. Handles SSE
+// "data:" prefixes, NDJSON, and directly concatenated objects uniformly.
+function scanJsonObjects_(text) {
+  var out = [];
+  var depth = 0, start = -1, inStr = false, esc = false;
+  for (var i = 0; i < text.length; i++) {
+    var ch = text.charAt(i);
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') { inStr = true; continue; }
+    if (ch === '{') { if (depth === 0) start = i; depth++; }
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0 && start !== -1) {
+        var obj = safeJsonParse_(text.substring(start, i + 1));
+        if (obj) out.push(obj);
+        start = -1;
+      }
+      if (depth < 0) depth = 0;
+    }
+  }
+  return out;
 }
 
 // Classify campaign names that no goal rule matched, using the configured AI.

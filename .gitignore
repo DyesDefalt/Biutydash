@@ -3,3 +3,5 @@ dev/payload.json
 dev/real_headers.json
 *.log
 dist/
+product/BiutyDash-Sample-Data.xlsx
+package-lock.json

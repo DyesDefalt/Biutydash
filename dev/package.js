@@ -16,8 +16,12 @@ const DOC_FILES = [
   ['product/INSTALL.md', 'INSTALL.md'],
   ['product/BUYER-GUIDE.md', 'BUYER-GUIDE.md'],
   ['product/NOTICE.txt', 'NOTICE.txt'],
-  ['product/LICENSE.txt', 'LICENSE.txt']
+  ['product/LICENSE.txt', 'LICENSE.txt'],
+  ['product/BiutyDash-Sample-Data.xlsx', 'BiutyDash-Sample-Data.xlsx']
 ];
+
+// Regenerate the sample workbook so the package never ships a stale binary.
+execSync('node ' + JSON.stringify(path.join(__dirname, 'make_sample_xlsx.js')), {stdio: 'inherit'});
 
 const distName = 'BiutyDash-v' + version;
 const distDir = path.join(ROOT, 'dist', distName);

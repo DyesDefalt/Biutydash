@@ -12,10 +12,14 @@ var SOURCE_ROLES = {
   mmp: ['date', 'campaign', 'sessions', 'installs', 'purchases', 'purchases2',
         'revenue', 'arpu', 'dauMau', 'unique0', 'unique7', 'unique14', 'unique21',
         'unique28', 'totalAttr', 'uninstalls'],
-  web: ['date', 'campaign', 'event', 'sessions', 'newUsers', 'purchases']
+  web: ['date', 'campaign', 'event', 'sessions', 'newUsers', 'purchases'],
+  // Commerce platforms (Shopify, WooCommerce, TikTok Shop, Shopee, ...).
+  // campaign (UTM) is optional: rows without one stay in store totals as
+  // unattributed and simply do not join to ads.
+  store: ['date', 'campaign', 'product', 'category', 'orders', 'units', 'revenue']
 };
 
-var STRING_ROLES = {date: 1, campaign: 1, adset: 1, event: 1};
+var STRING_ROLES = {date: 1, campaign: 1, adset: 1, event: 1, product: 1, category: 1};
 
 // --- Sheet reading ---
 
@@ -108,15 +112,16 @@ function getDashboardData() {
     ads: {cols: [], rows: []},
     mmp: {cols: [], rows: []},
     web: {cols: [], rows: []},
+    store: {cols: [], rows: []},
     groupings: [],
     config: config,
-    meta: {adRows: 0, mmpRows: 0, webRows: 0, groupCount: 0, sheetsUsed: 0,
+    meta: {adRows: 0, mmpRows: 0, webRows: 0, storeRows: 0, groupCount: 0, sheetsUsed: 0,
            errors: [], generatedAt: new Date().toISOString()}
   };
   if (!config || !config.sources || config.sources.length === 0) return out;
 
   // Column layout per source type: fixed roles + union of extra metric keys.
-  var extrasByType = {ads: [], mmp: [], web: []};
+  var extrasByType = {ads: [], mmp: [], web: [], store: []};
   config.sources.forEach(function(src) {
     var type = src.sourceType || 'ads';
     (src.extraMetrics || []).forEach(function(em) {
@@ -125,7 +130,7 @@ function getDashboardData() {
       }
     });
   });
-  ['ads', 'mmp', 'web'].forEach(function(type) {
+  ['ads', 'mmp', 'web', 'store'].forEach(function(type) {
     var cols = SOURCE_ROLES[type].concat(extrasByType[type]);
     if (type === 'ads') cols = ['platform'].concat(cols);
     out[type].cols = cols;
@@ -229,6 +234,7 @@ function getDashboardData() {
   out.meta.adRows = out.ads.rows.length;
   out.meta.mmpRows = out.mmp.rows.length;
   out.meta.webRows = out.web.rows.length;
+  out.meta.storeRows = out.store.rows.length;
   return out;
 }
 
@@ -270,10 +276,13 @@ function autoConfigureFromTabs_() {
       return;
     }
     var cm = det.columnMap || {};
-    if (!cm.date || !cm.campaign) return;
-    if (det.sourceType === 'ads' && !cm.cost) return;
-    if (det.sourceType === 'mmp' && !cm.sessions && !cm.installs) return;
-    if (det.sourceType === 'web' && !cm.sessions) return;
+    if (!cm.date) return;
+    // Organic sources (YouTube Analytics, UGC trackers) have no cost column;
+    // any volume metric qualifies. Stores may lack a campaign column entirely.
+    if (det.sourceType === 'ads' && (!cm.campaign || (!cm.cost && !cm.impressions && !cm.views && !cm.clicks))) return;
+    if (det.sourceType === 'mmp' && (!cm.campaign || (!cm.sessions && !cm.installs))) return;
+    if (det.sourceType === 'web' && (!cm.campaign || !cm.sessions)) return;
+    if (det.sourceType === 'store' && !cm.revenue && !cm.orders) return;
     sources.push({
       name: name, sourceType: det.sourceType, platform: det.platform,
       dateFormat: 'auto', columnMap: cm, extraMetrics: [], eventFilter: null,
@@ -298,7 +307,9 @@ function autoConfigureFromTabs_() {
 
 // --- Auto-detection ---
 
-var PLATFORM_PRESETS = ['Google', 'Meta', 'TikTok', 'X', 'DV360', 'GA4', 'Appsflyer', 'Custom'];
+var PLATFORM_PRESETS = ['Google', 'Meta', 'TikTok', 'LinkedIn', 'X', 'Microsoft Ads', 'Apple Search Ads',
+  'Line Ads', 'Yahoo', 'DV360', 'YouTube Organic', 'UGC', 'GA4', 'Appsflyer',
+  'Shopify', 'WooCommerce', 'TikTok Shop', 'Shopee', 'Custom'];
 
 // Ordered header regex candidates per source type & role; first match wins.
 var DETECT_PATTERNS = {
@@ -306,10 +317,10 @@ var DETECT_PATTERNS = {
     date:        [/^date$/i, /^day$/i],
     campaign:    [/^campaign name$/i, /^campaign$/i, /campaign.*name/i],
     adset:       [/^ad ?set name$/i, /^ad ?group name$/i, /ad ?set|ad ?group|insertion order|line item/i],
-    cost:        [/^cost$/i, /^spend$/i, /amount spent|revenue \(adv currency\)|media cost/i],
+    cost:        [/^cost$/i, /^spend$/i, /^total spent$/i, /amount spent|revenue \(adv currency\)|media cost/i],
     impressions: [/^impressions?$/i],
-    clicks:      [/^link clicks$/i, /^clicks$/i],
-    views:       [/^thruplay actions?$/i, /15.second video views/i, /^video views$/i, /video views/i],
+    clicks:      [/^link clicks$/i, /^clicks$/i, /^taps$/i],
+    views:       [/^thruplay actions?$/i, /15.second video views/i, /^video views$/i, /video views/i, /^views$/i],
     engagements: [/^post engagements$/i, /^engagements$/i, /tweet engagements/i],
     installs:    [/^mobile app installs$/i, /^app installs$/i, /app.*install/i],
     purchases:   [/^mobile app purchases$/i, /^purchase events$/i, /^purchases$/i],
@@ -341,6 +352,15 @@ var DETECT_PATTERNS = {
     sessions:  [/^sessions$/i],
     newUsers:  [/^new users$/i],
     purchases: [/^total purchases$/i, /^purchases$/i]
+  },
+  store: {
+    date:     [/^date$/i, /^day$/i, /order.*date|created at/i],
+    campaign: [/utm.*campaign/i, /^campaign( name)?$/i],
+    product:  [/^product( title| name)?$/i, /item name|lineitem name|^sku name$/i],
+    category: [/^(product )?category$/i, /^product type$/i, /collection/i],
+    orders:   [/^(total )?orders?$/i, /^transactions$/i, /jumlah pesanan/i],
+    units:    [/^(net )?(items|units)( sold)?$/i, /^quantity$/i, /^qty$/i],
+    revenue:  [/^(total |gross |net )?(sales|revenue)$/i, /^gmv$/i, /total penjualan/i]
   }
 };
 
@@ -350,13 +370,31 @@ function detectPlatform_(headers) {
     for (var i = 0; i < headers.length; i++) if (re.test(headers[i])) return true;
     return false;
   }
+  // Analytics and attribution first: their headers are the most distinctive.
   if (has(/session campaign name/i)) return {platform: 'GA4', sourceType: 'web'};
   if (has(/appsflyer/i)) return {platform: 'Appsflyer', sourceType: 'mmp'};
+
+  // Commerce exports: a product column next to orders/sales means a store.
+  var looksStore = (has(/^product( title| name)?$/i) || has(/lineitem name|item name/i)) &&
+                   (has(/orders?|transactions|quantity|qty|units/i) || has(/sales|revenue|gmv/i));
+  if (looksStore) {
+    if (has(/lineitem|shopify/i)) return {platform: 'Shopify', sourceType: 'store'};
+    if (has(/woocommerce|coupon/i)) return {platform: 'WooCommerce', sourceType: 'store'};
+    if (has(/tiktok/i)) return {platform: 'TikTok Shop', sourceType: 'store'};
+    if (has(/shopee|jumlah pesanan/i)) return {platform: 'Shopee', sourceType: 'store'};
+    return {platform: 'Custom', sourceType: 'store'};
+  }
+
+  // Ad platforms by their signature columns.
   if (has(/thruplay|^ad set name$/i)) return {platform: 'Meta', sourceType: 'ads'};
   if (has(/15.second video views|paid likes|purchase events/i)) return {platform: 'TikTok', sourceType: 'ads'};
+  if (has(/^taps$/i)) return {platform: 'Apple Search Ads', sourceType: 'ads'};
+  if (has(/^total spent$|sponsored/i)) return {platform: 'LinkedIn', sourceType: 'ads'};
   if (has(/tweet|promoted/i)) return {platform: 'X', sourceType: 'ads'};
   if (has(/insertion order|line item/i)) return {platform: 'DV360', sourceType: 'ads'};
+  if (has(/watch time|average view duration|subscribers/i)) return {platform: 'YouTube Organic', sourceType: 'ads'};
   if (has(/^ad group name$/i) || (has(/^campaign name$/i) && has(/^conversions$/i))) {
+    // Google and Microsoft Ads share this shape; default to Google, editable in the sidebar.
     return {platform: 'Google', sourceType: 'ads'};
   }
   return {platform: 'Custom', sourceType: 'ads'};

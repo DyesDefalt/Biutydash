@@ -209,12 +209,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 /* globals google, BD */
 'use strict';
 
-var SOURCE_TYPES = [['ads', 'Ad Platform'], ['mmp', 'MMP / Attribution'], ['web', 'Web Analytics']];
-var PLATFORMS = ['Google', 'Meta', 'TikTok', 'X', 'DV360', 'GA4', 'Appsflyer', 'Custom'];
+var SOURCE_TYPES = [['ads', 'Ad Platform / Organic'], ['mmp', 'MMP / Attribution'], ['web', 'Web Analytics'], ['store', 'Store / Commerce']];
+var PLATFORMS = ['Google', 'Meta', 'TikTok', 'LinkedIn', 'X', 'Microsoft Ads', 'Apple Search Ads', 'Line Ads', 'Yahoo', 'DV360', 'YouTube Organic', 'UGC', 'GA4', 'Appsflyer', 'Shopify', 'WooCommerce', 'TikTok Shop', 'Shopee', 'Custom'];
 var ROLES = {
   ads: ['date', 'campaign', 'adset', 'cost', 'impressions', 'clicks', 'views', 'engagements', 'installs', 'purchases', 'webPurchases', 'conversions', 'revenue'],
   mmp: ['date', 'campaign', 'sessions', 'installs', 'purchases', 'purchases2', 'revenue', 'arpu', 'dauMau', 'unique0', 'unique7', 'unique14', 'unique21', 'unique28', 'totalAttr', 'uninstalls'],
-  web: ['date', 'campaign', 'event', 'sessions', 'newUsers', 'purchases']
+  web: ['date', 'campaign', 'event', 'sessions', 'newUsers', 'purchases'],
+  store: ['date', 'campaign', 'product', 'category', 'orders', 'units', 'revenue']
 };
 var ROLE_LABELS = {
   date: 'Date', campaign: 'Campaign', adset: 'Adset / Ad Group', cost: 'Cost / Spend',
@@ -223,7 +224,8 @@ var ROLE_LABELS = {
   conversions: 'Conversions', revenue: 'Revenue', sessions: 'Sessions', purchases2: 'Purchases (2nd col)',
   arpu: 'ARPU', dauMau: 'DAU/MAU', unique0: 'Unique Users D0', unique7: 'Unique Users D7',
   unique14: 'Unique Users D14', unique21: 'Unique Users D21', unique28: 'Unique Users D28',
-  totalAttr: 'Total Attributions', uninstalls: 'Uninstalls', event: 'Event Name', newUsers: 'New Users'
+  totalAttr: 'Total Attributions', uninstalls: 'Uninstalls', event: 'Event Name', newUsers: 'New Users',
+  product: 'Product', category: 'Category', orders: 'Orders', units: 'Units Sold'
 };
 var KPI_KEYS = [
   ['cost', 'Total Spend'], ['impressions', 'Impressions'], ['engagements', 'Engagements'],
@@ -232,13 +234,15 @@ var KPI_KEYS = [
   ['mmp_revenue', 'Revenue (MMP)'], ['roas', 'ROAS'], ['mmp_totalAttr', 'Total Attributions'],
   ['mmp_uninstalls', 'Uninstalls'], ['mmp_dauMau', 'DAU/MAU'],
   ['web_sessions', 'Web Sessions'], ['web_purchases', 'Web Purchases'],
+  ['store_orders', 'Store Orders'], ['store_revenue', 'Store Revenue'], ['store_aov', 'Average Order Value'], ['store_roas', 'Store ROAS'],
   ['installs', 'Installs (Ads)'], ['purchases', 'Purchases (Ads)'], ['revenue', 'Revenue (Ads)']
 ];
 var FUNNEL_OPTIONS = [
   ['impressions', 'Impressions'], ['views', 'Views'], ['engagements', 'Engagements'], ['clicks', 'Clicks'],
   ['installs', 'Installs (Ads)'], ['purchases', 'Purchases (Ads)'],
   ['mmp_installs', 'App Installs (MMP)'], ['mmp_sessions', 'In-App Sessions (MMP)'], ['mmp_purchases', 'In-App Purchases (MMP)'],
-  ['web_sessions', 'Web Sessions'], ['web_purchases', 'Web Purchases']
+  ['web_sessions', 'Web Sessions'], ['web_purchases', 'Web Purchases'],
+  ['store_orders', 'Store Orders'], ['store_revenue', 'Store Revenue']
 ];
 var DEFAULT_GOAL_RULES = [
   {pattern: 'Purchase', goal: 'Purchase'}, {pattern: 'Log In|Login', goal: 'Login'},
@@ -724,7 +728,7 @@ function applyVertical() {
 }
 
 var LABEL_KEYS = ['clicks', 'views', 'engagements', 'installs', 'purchases', 'webPurchases', 'revenue',
-                  'mmp_sessions', 'mmp_installs', 'mmp_purchases', 'mmp_revenue', 'web_sessions', 'web_purchases'];
+                  'mmp_sessions', 'mmp_installs', 'mmp_purchases', 'mmp_revenue', 'web_sessions', 'web_purchases', 'store_orders', 'store_revenue'];
 function renderLabelRows() {
   var el = document.getElementById('labelRows');
   el.innerHTML = LABEL_KEYS.map(function(k) {

@@ -64,6 +64,17 @@
     ]
   };
 
+  // Store tab (commerce): UTM campaign joins to ads names; one row unattributed.
+  var STORE = {
+    headers: ['Date', 'UTM Campaign', 'Product', 'Category', 'Orders', 'Units', 'Total Sales'],
+    rows: [
+      ['2026-06-01', C_G_CLICKS, 'Starter Pack 10GB', 'Data Plans', 12, 14, '1,140,000'],
+      ['2026-06-02', C_G_CLICKS, 'Starter Pack 10GB', 'Data Plans', 18, 20, '1,710,000'],
+      ['2026-06-02', C_G_WEBPUR, 'Router 5G Home', 'Hardware', 3, 3, '2,850,000'],
+      ['2026-06-02', '', 'Top-up Voucher 50K', 'Vouchers', 40, 40, '2,000,000']
+    ]
+  };
+
   var GROUPING = {
     headers: ['Campaign', 'Campaign Name'],
     rows: [
@@ -81,6 +92,7 @@
     'TikTok': TIKTOK,
     'GA4': GA4,
     'Appsflyer': APPSFLYER,
+    'Store': STORE,
     'Grouping': GROUPING
   };
 

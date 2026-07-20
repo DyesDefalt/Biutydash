@@ -76,6 +76,9 @@ check('TikTok -> ads/TikTok', detected.TikTok.platform === 'TikTok' && detected.
 check('GA4 -> web/GA4', detected.GA4.platform === 'GA4' && detected.GA4.sourceType === 'web', detected.GA4);
 check('Appsflyer -> mmp/Appsflyer', detected.Appsflyer.platform === 'Appsflyer' && detected.Appsflyer.sourceType === 'mmp', detected.Appsflyer);
 check('Grouping detected as grouping sheet', detected.Grouping.isGrouping === true, detected.Grouping);
+check('Store -> store type', detected.Store.sourceType === 'store', detected.Store);
+check('Store map: product/category/orders/revenue', detected.Store.columnMap.product === 'Product' && detected.Store.columnMap.category === 'Category' && detected.Store.columnMap.orders === 'Orders' && /Total Sales/.test(detected.Store.columnMap.revenue || ''), detected.Store.columnMap);
+check('Store map: campaign=UTM Campaign', detected.Store.columnMap.campaign === 'UTM Campaign', detected.Store.columnMap);
 check('Google map: views=Video views', detected.Google.columnMap.views === 'Video views', detected.Google.columnMap);
 check('Meta map: clicks=Link clicks', detected.Meta.columnMap.clicks === 'Link clicks', detected.Meta.columnMap);
 check('Meta map: views=ThruPlay actions', detected.Meta.columnMap.views === 'ThruPlay actions', detected.Meta.columnMap);
@@ -90,7 +93,7 @@ check('GA4 map: event=Event name', detected.GA4.columnMap.event === 'Event name'
 // --- 2. Config round-trip (chunked storage) ----------------------------------
 console.log('\n[2] ConfigService');
 const config = {
-  sources: ['Google', 'Meta', 'TikTok', 'GA4', 'Appsflyer'].map(name => ({
+  sources: ['Google', 'Meta', 'TikTok', 'GA4', 'Appsflyer', 'Store'].map(name => ({
     name,
     sourceType: detected[name].sourceType,
     platform: detected[name].platform,
@@ -124,6 +127,11 @@ const F = FIXTURE_SHEETS;
 check('ads rows = google+meta+tiktok', payload.ads.rows.length === F.Google.rows.length + F.Meta.rows.length + F.TikTok.rows.length, payload.meta);
 check('mmp rows = AF rows', payload.mmp.rows.length === F.Appsflyer.rows.length, payload.meta);
 check('web rows = GA4 rows', payload.web.rows.length === F.GA4.rows.length, payload.meta);
+check('store rows = Store rows (incl. unattributed)', payload.store.rows.length === F.Store.rows.length, payload.meta);
+const storeObjs = payload.store.rows.map(r => Object.fromEntries(payload.store.cols.map((c, i) => [c, r[i]])));
+check('store comma revenue parsed', storeObjs[0].revenue === 1140000, storeObjs[0]);
+check('store product string kept', storeObjs[0].product === 'Starter Pack 10GB', storeObjs[0]);
+check('unattributed store row kept with empty campaign', storeObjs.some(r => r.campaign === '' && r.orders === 40), storeObjs);
 check('groupings = 5 pairs / 2 groups', payload.groupings.length === 5 && payload.meta.groupCount === 2, payload.groupings);
 
 const adsObjs = payload.ads.rows.map(r => Object.fromEntries(payload.ads.cols.map((c, i) => [c, r[i]])));
@@ -151,7 +159,7 @@ console.log('\n[4] auto-configure with no saved config');
 for (const k of Object.keys(docProps)) delete docProps[k];
 const autoPayload = vm.runInContext('getDashboardData()', sandbox);
 const autoCfg = autoPayload.config || {};
-check('auto-config created 5 sources', (autoCfg.sources || []).length === 5, autoCfg.sources && autoCfg.sources.map(s => s.name));
+check('auto-config created 6 sources incl. store', (autoCfg.sources || []).length === 6 && autoCfg.sources.some(s => s.sourceType === 'store'), autoCfg.sources && autoCfg.sources.map(s => s.name + ':' + s.sourceType));
 check('auto-config found grouping sheet', !!(autoCfg.groupingSheet && autoCfg.groupingSheet.name === 'Grouping'), autoCfg.groupingSheet);
 check('auto-config flagged', autoCfg.autoConfigured === true);
 check('auto-config loads ads rows', autoPayload.ads.rows.length === payload.ads.rows.length, autoPayload.meta);

@@ -132,6 +132,25 @@ function buildDemoTabs_() {
   });
   af.getRange(2, 1, rows.length, 12).setValues(rows);
 
+  // Store (commerce) tab: UTM campaign joins back to the ads campaigns for
+  // most rows; a share of orders stays unattributed, as in real store exports.
+  var PRODUCTS = [
+    ['Starter Pack 10GB', 'Data Plans'], ['Unlimited Monthly', 'Data Plans'],
+    ['Prepaid SIM Bundle', 'Hardware'], ['Router 5G Home', 'Hardware'],
+    ['Top-up Voucher 50K', 'Vouchers']
+  ];
+  var st = sheet('Store', ['Date', 'UTM Campaign', 'Product', 'Category', 'Orders', 'Units', 'Total Sales']);
+  rows = [];
+  var shopCamps = allCamps.filter(function(c) { return /_Shop_|_App_/.test(c); });
+  dates.forEach(function(d) {
+    PRODUCTS.forEach(function(p) {
+      var camp = rnd() < 0.7 ? shopCamps[Math.floor(rnd() * shopCamps.length)] : '';
+      var orders = n(25, 1.2);
+      rows.push([iso(d), camp, p[0], p[1], orders, Math.round(orders * (1 + rnd())), n(orders * 95000, 0.6)]);
+    });
+  });
+  st.getRange(2, 1, rows.length, 7).setValues(rows);
+
   var gr = sheet('Grouping', ['Campaign', 'Campaign Name']);
   rows = [];
   allCamps.forEach(function(c) {
@@ -142,7 +161,7 @@ function buildDemoTabs_() {
   // Point the dashboard at the demo tabs.
   var sources = [];
   var grouping = null;
-  ['Google', 'Meta', 'TikTok', 'GA4', 'Appsflyer', 'Grouping'].forEach(function(name) {
+  ['Google', 'Meta', 'TikTok', 'GA4', 'Appsflyer', 'Store', 'Grouping'].forEach(function(name) {
     var det = autoDetectSource(DEMO_PREFIX + name);
     if (!det) return;
     if (det.isGrouping) { grouping = det.grouping; return; }

@@ -7,9 +7,13 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const SHIPPED = ['Code.gs', 'ConfigService.gs', 'DataService.gs', 'License.gs', 'Demo.gs',
   'js_shared.html', 'sidebar.html', 'dashboard.html', 'setApiKey.html', 'README.md'];
+const SKIP_EXT = {'.xlsx': 1, '.png': 1, '.jpg': 1, '.jpeg': 1, '.gif': 1, '.pdf': 1, '.zip': 1};
 const PRODUCT_DIR = path.join(ROOT, 'product');
 if (fs.existsSync(PRODUCT_DIR)) {
-  for (const f of fs.readdirSync(PRODUCT_DIR)) SHIPPED.push(path.join('product', f));
+  for (const f of fs.readdirSync(PRODUCT_DIR)) {
+    if (SKIP_EXT[path.extname(f).toLowerCase()]) continue; // binary assets are not text-scanned
+    SHIPPED.push(path.join('product', f));
+  }
 }
 
 // Convergent bans from taste-skill / hallmark / humanizer / ultimate-humanizer.

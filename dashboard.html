@@ -220,8 +220,9 @@ var G = {
     dims: {},           // dimName -> {value:1}
     theme: localStorage.getItem('bd_theme') || 'dark',
     trend1: 'cost', trend2: 'impressions',
-    sort: {campaign: {col: 'cost', dir: -1}, adset: {col: 'cost', dir: -1}, daily: {col: 'date', dir: 1}},
-    showAll: {campaign: false, adset: false}
+    sort: {campaign: {col: 'cost', dir: -1}, adset: {col: 'cost', dir: -1}, daily: {col: 'date', dir: 1}, product: {col: 'revenue', dir: -1}},
+    showAll: {campaign: false, adset: false, product: false},
+    categories: {}
   },
   minDate: '', maxDate: ''
 };
@@ -302,7 +303,7 @@ function initDashboard(data) {
   // Anything not listed aggregates as a plain sum.
   G.extraAgg = {};
   sources.forEach(function(src) {
-    var prefix = src.sourceType === 'mmp' ? 'mmp_' : src.sourceType === 'web' ? 'web_' : '';
+    var prefix = src.sourceType === 'mmp' ? 'mmp_' : src.sourceType === 'web' ? 'web_' : src.sourceType === 'store' ? 'store_' : '';
     (src.extraMetrics || []).forEach(function(em) {
       if (em.key) G.extraAgg[prefix + em.key] = em.agg || 'sum';
     });
@@ -346,6 +347,14 @@ function initDashboard(data) {
     return r;
   });
 
+  // Store records (commerce). Campaign is optional: unattributed rows keep an
+  // empty key, count toward store totals, and simply never join to ads.
+  G.storeRows = rowsToObjects(data.store || {cols: [], rows: []}).map(function(r) {
+    r.key = BD.campaignKey(r.campaign);
+    r.goal = r.campaign ? BD.goalOf(r.campaign, G.goalRules) : 'Other';
+    return r;
+  });
+
   // Groupings
   G.groupMap = {};
   var groupSet = {};
@@ -362,6 +371,7 @@ function initDashboard(data) {
   G.records.forEach(function(r) { if (r.date) dates.push(r.date); });
   G.mmpRows.forEach(function(r) { if (r.date) dates.push(r.date); });
   G.webRows.forEach(function(r) { if (r.date) dates.push(r.date); });
+  G.storeRows.forEach(function(r) { if (r.date) dates.push(r.date); });
   dates.sort();
   G.minDate = dates[0] || '';
   G.maxDate = dates[dates.length - 1] || '';
@@ -371,7 +381,7 @@ function initDashboard(data) {
   var m = G.raw.meta || {};
   document.getElementById('statusChip').textContent =
     'Loaded ' + G.fmts.int(m.adRows || 0) + ' ad rows + ' + G.fmts.int(m.webRows || 0) + ' ' + G.webTag +
-    ' + ' + G.fmts.int(m.mmpRows || 0) + ' ' + G.mmpTag + ' + ' + (m.groupCount || 0) + ' groupings • ' +
+    ' + ' + G.fmts.int(m.mmpRows || 0) + ' ' + G.mmpTag + (m.storeRows ? ' + ' + G.fmts.int(m.storeRows) + ' store' : '') + ' + ' + (m.groupCount || 0) + ' groupings • ' +
     new Date().toLocaleTimeString();
   if (m.errors && m.errors.length) {
     document.getElementById('statusChip').textContent += ' | Warning: ' + m.errors.join('; ');
@@ -476,7 +486,12 @@ function metricList() {
     {key: 'roas', ratio: 1, label: 'ROAS (' + mt + ')', format: 'percent', agg: 'ratio'},
     {key: 'web_sessions', label: 'Web Sessions (' + wt + ')', format: 'number', agg: 'sum'},
     {key: 'web_newUsers', label: 'New Users (' + wt + ')', format: 'number', agg: 'sum'},
-    {key: 'web_purchases', label: 'Web Purchases (' + wt + ')', format: 'number', agg: 'sum'}
+    {key: 'web_purchases', label: 'Web Purchases (' + wt + ')', format: 'number', agg: 'sum'},
+    {key: 'store_orders', label: 'Store Orders', format: 'number', agg: 'sum'},
+    {key: 'store_units', label: 'Units Sold', format: 'number', agg: 'sum'},
+    {key: 'store_revenue', label: 'Store Revenue', format: 'currency', agg: 'sum'},
+    {key: 'store_aov', label: 'Average Order Value', format: 'currency', agg: 'ratio'},
+    {key: 'store_roas', label: 'Store ROAS', format: 'percent', agg: 'ratio'}
   ];
   var list = base.map(function(m) {
     return {key: m.key, label: label(m.key, m.label), format: m.format, agg: m.agg};
@@ -570,10 +585,15 @@ function currentSets(from, to) {
     adsKeySet = {};
     ads.forEach(function(r) { adsKeySet[r.key] = 1; });
   }
+  var store = filterJoined(G.storeRows, from, to, campKeys, adsKeySet);
+  if (anyKeys(G.state.categories)) {
+    store = store.filter(function(r) { return G.state.categories[r.category || '(none)']; });
+  }
   return {
     ads: ads,
     mmp: filterJoined(G.mmpRows, from, to, campKeys, adsKeySet),
-    web: filterJoined(G.webRows, from, to, campKeys, adsKeySet)
+    web: filterJoined(G.webRows, from, to, campKeys, adsKeySet),
+    store: store
   };
 }
 
@@ -583,6 +603,7 @@ var ADS_SUM = ['cost', 'impressions', 'clicks', 'views', 'engagements', 'install
 var MMP_SUM = ['sessions', 'installs', 'purchasesTotal', 'revenue', 'unique0', 'unique7',
                'unique14', 'unique21', 'unique28', 'totalAttr', 'uninstalls'];
 var WEB_SUM = ['sessions', 'newUsers', 'purchases'];
+var STORE_SUM = ['orders', 'units', 'revenue'];
 
 // Aggregation safety: base metrics sum; extras follow their configured agg type
 // (sum, avg across nonzero rows, or unique which yields null so no total is
@@ -639,9 +660,19 @@ function aggregate(sets) {
     webExtras.forEach(function(k) { accumulateExtra_(a, k, r[k.slice(4)]); });
   });
   finalizeExtras_(a, webExtras);
+
+  STORE_SUM.forEach(function(k) { a['store_' + k] = 0; });
+  var storeExtras = ((G.raw.store || {}).cols || []).slice(7).map(function(k) { return 'store_' + k; });
+  (sets.store || []).forEach(function(r) {
+    STORE_SUM.forEach(function(k) { a['store_' + k] += r[k] || 0; });
+    storeExtras.forEach(function(k) { accumulateExtra_(a, k, r[k.slice(6)]); });
+  });
+  finalizeExtras_(a, storeExtras);
   delete a._avg;
 
   a.roas = BD.safeDiv(a.mmp_revenue, a.cost) * 100;
+  a.store_aov = BD.safeDiv(a.store_revenue, a.store_orders);
+  a.store_roas = BD.safeDiv(a.store_revenue, a.cost) * 100;
   G.customMetrics.forEach(function(cm) {
     a[cm.key] = cm.parsed.eval(a);
   });
@@ -685,6 +716,7 @@ function buildLayout() {
     '<div class="card filter-card"><span class="lbl">Platform Grouping</span><div class="pills" id="platformPills"></div></div>' +
     '<div class="card filter-card"><span class="lbl">Objective / Goal Grouping</span><div class="pills" id="goalPills"></div></div>' +
     (G.allGroups.length ? '<div class="card filter-card"><span class="lbl">Campaign Grouping</span><div class="pills" id="groupPills"></div></div>' : '') +
+    (G.storeRows.length ? '<div class="card filter-card"><span class="lbl">Product Category</span><div class="pills" id="categoryPills"></div></div>' : '') +
     dimCards +
     '</div>';
   html += '<div class="card filter-card">' +
@@ -735,6 +767,12 @@ function buildLayout() {
     '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'campaign\')">Export CSV</button>' +
     '<button class="btn btn-ghost btn-sm" id="campaignShowAll" onclick="toggleShowAll(\'campaign\')"></button></div>' +
     '<div class="table-wrap" id="campaignTableWrap"></div>', true);
+  if (G.storeRows.length) {
+    html += collapsible('productTable', 'Product Breakdown', 'store data grouped by product',
+      '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'product\')">Export CSV</button>' +
+      '<button class="btn btn-ghost btn-sm" id="productShowAll" onclick="toggleShowAll(\'product\')"></button></div>' +
+      '<div class="table-wrap" id="productTableWrap"></div>', true);
+  }
   html += collapsible('adsetTable', 'Adset / Ad Group Breakdown', 'ad-platform metrics only',
     '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'adset\')">Export CSV</button>' +
     '<button class="btn btn-ghost btn-sm" id="adsetShowAll" onclick="toggleShowAll(\'adset\')"></button></div>' +
@@ -767,6 +805,11 @@ function buildLayout() {
   buildPillGroup('platformPills', uniqueValues('platform'), G.state.platforms);
   buildPillGroup('goalPills', uniqueGoals(), G.state.goals);
   if (G.allGroups.length) buildPillGroup('groupPills', G.allGroups, G.state.groups);
+  if (G.storeRows.length) {
+    var cats = {};
+    G.storeRows.forEach(function(r) { cats[r.category || '(none)'] = 1; });
+    buildPillGroup('categoryPills', Object.keys(cats).sort(), G.state.categories);
+  }
   G.dims.forEach(function(d, i) {
     G.state.dims[d.name] = G.state.dims[d.name] || {};
     buildPillGroup('dimPills_' + i, uniqueDimValues(d.name), G.state.dims[d.name]);
@@ -892,6 +935,7 @@ function update() {
     renderCampaignTable(sets);
     renderAdsetTable(sets);
     renderDailyTable(sets);
+    renderProductTable(sets);
   }, 60);
 }
 
@@ -937,6 +981,7 @@ function renderKPIs(agg) {
       order = order.concat(['installs', 'purchases', 'revenue']);
     }
     if (hasWeb) order = order.concat(['web_sessions', 'web_purchases']);
+    if (G.storeRows.length) order = order.concat(['store_orders', 'store_revenue', 'store_aov', 'store_roas']);
   }
 
   var visible = G.display.visibleKpis || {};
@@ -964,12 +1009,13 @@ function renderKPIs(agg) {
 function dailyAggregates(sets) {
   var byDate = {};
   function bucket(d) {
-    if (!byDate[d]) byDate[d] = {ads: [], mmp: [], web: []};
+    if (!byDate[d]) byDate[d] = {ads: [], mmp: [], web: [], store: []};
     return byDate[d];
   }
   sets.ads.forEach(function(r) { if (r.date) bucket(r.date).ads.push(r); });
   sets.mmp.forEach(function(r) { if (r.date) bucket(r.date).mmp.push(r); });
   sets.web.forEach(function(r) { if (r.date) bucket(r.date).web.push(r); });
+  (sets.store || []).forEach(function(r) { if (r.date) bucket(r.date).store.push(r); });
   var dates = Object.keys(byDate).sort();
   return {dates: dates, aggs: dates.map(function(d) { return aggregate(byDate[d]); })};
 }
@@ -1036,6 +1082,8 @@ var FUNNEL_META = {
   mmp_purchases: {label: 'In-App Purchases', icon: '', color: '#ef4444'},
   web_sessions:  {label: 'Web Sessions', icon: '', color: '#06b6d4'},
   web_purchases: {label: 'Web Purchases', icon: '', color: '#ef4444'},
+  store_orders:  {label: 'Store Orders', icon: '', color: '#f97316'},
+  store_units:   {label: 'Units Sold', icon: '', color: '#f59e0b'},
   installs:      {label: 'Installs (Ads)', icon: '', color: '#10b981'},
   purchases:     {label: 'Purchases (Ads)', icon: '', color: '#ef4444'}
 };
@@ -1169,6 +1217,15 @@ function renderInsights(sets, agg) {
   if (agg.clicks) costBits.push('CPC ' + f.cur(BD.safeDiv(agg.cost, agg.clicks)));
   if (mmpInstalls) costBits.push('cost per ' + installsLabel.toLowerCase().replace(/s$/, '') + ' ' + f.cur(BD.safeDiv(agg.cost, mmpInstalls)));
   if (costBits.length) add('=', costBits.join(' · '));
+  if (agg.store_revenue) {
+    add('#', 'Store: ' + f.int(agg.store_orders) + ' orders, ' + f.cur(agg.store_revenue) + ' revenue, AOV ' +
+      f.cur(agg.store_aov) + (agg.cost ? ', store ROAS ' + agg.store_roas.toFixed(0) + '%' : '') + '.');
+    var prodRows = productTableRows(sets).sort(function(a, b) { return b.revenue - a.revenue; });
+    if (prodRows.length > 1) {
+      add('#', 'Top product: ' + prodRows[0].product + ' (' + f.cur(prodRows[0].revenue) + ', ' +
+        prodRows[0].share.toFixed(1) + '% of store revenue).');
+    }
+  }
 
   var actions = [];
   if (agg.impressions && ctr < B.ctrGood) actions.push('Produce 3 to 5 new creative variants and test the opening hook.');
@@ -1503,6 +1560,39 @@ function renderGenericTable(name, wrapId, cols, rows, topN) {
       btn.textContent = showAll ? 'Show top ' + topN : 'Show all ' + _tableData[name].rows.length;
     } else btn.style.display = 'none';
   }
+}
+
+function productTableRows(sets) {
+  var total = 0;
+  var groups = {};
+  (sets.store || []).forEach(function(r) {
+    var key = (r.product || '(no product)') + '|||' + (r.category || '');
+    var g = groups[key] || (groups[key] = {product: r.product || '(no product)', category: r.category || '-',
+      orders: 0, units: 0, revenue: 0});
+    g.orders += r.orders || 0; g.units += r.units || 0; g.revenue += r.revenue || 0;
+    total += r.revenue || 0;
+  });
+  return Object.keys(groups).map(function(k) {
+    var g = groups[k];
+    g.aov = BD.safeDiv(g.revenue, g.orders);
+    g.share = BD.safeDiv(g.revenue, total) * 100;
+    return g;
+  });
+}
+
+var PRODUCT_COLS = [
+  {key: 'product', label: 'Product', txt: 1},
+  {key: 'category', label: 'Category', txt: 1},
+  {key: 'orders', label: 'Orders', fmt: 'number'},
+  {key: 'units', label: 'Units', fmt: 'number'},
+  {key: 'revenue', label: 'Revenue', fmt: 'currency'},
+  {key: 'aov', ratio: 1, label: 'AOV', fmt: 'currency'},
+  {key: 'share', ratio: 1, label: 'Revenue Share %', fmt: 'percent'}
+];
+
+function renderProductTable(sets) {
+  if (!document.getElementById('productTableWrap')) return;
+  renderGenericTable('product', 'productTableWrap', PRODUCT_COLS, productTableRows(sets), 100);
 }
 
 function renderCampaignTable(sets) { renderGenericTable('campaign', 'campaignTableWrap', CAMPAIGN_COLS, campaignTableRows(sets), 100); }

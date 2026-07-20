@@ -11,7 +11,7 @@ instead of editing the base price, so the strikethrough shows.
 
 **Name:** BiutyDash. Ads dashboard inside Google Sheets
 
-**Summary:** Turn your Google Ads, Meta, TikTok, GA4 and AppsFlyer exports into one interactive dashboard. No subscription, no connectors, your data stays in your Sheet.
+**Summary:** Turn your ad, analytics and store exports into one interactive dashboard. Google, Meta, TikTok, LinkedIn, X and more, joined with GA4, AppsFlyer and store data from Shopify, WooCommerce, TikTok Shop or Shopee. No subscription, no connectors, your data stays in your Sheet.
 
 **Description:**
 
@@ -33,7 +33,9 @@ dashboard on top:
   campaign-specific analysis
 - Campaign, ad set and daily tables, sortable, CSV export
 - Custom formula metrics, industry presets, metric renaming
-- A one-click demo dataset so you see everything before touching your data
+- Product and category breakdown for online stores, with orders, units, revenue, AOV and store ROAS
+- Works across paid, organic and commerce: ad platforms (Google, Meta, TikTok, LinkedIn, X, Microsoft, Apple Search Ads, and any CSV), analytics (GA4), attribution (AppsFlyer), organic (YouTube), and stores (Shopify, WooCommerce, TikTok Shop, Shopee)
+- A one-click demo dataset and a ready sample workbook so you see everything before touching your data
 
 Three things it refuses to do: sum your CTR (all rates are recomputed from
 totals), lose your campaign naming convention (token positions become filters),
@@ -74,8 +76,14 @@ lalu membuka dashboard di atasnya:
   detail per campaign
 - Tabel breakdown campaign, ad set dan harian, bisa diurutkan, ekspor CSV
 - Metrik custom pakai formula, preset industri, ganti nama metrik
-- Demo dataset satu klik, jadi Anda lihat hasilnya dulu sebelum pakai data
-  sendiri
+- Breakdown produk dan kategori untuk toko online: orders, units, revenue,
+  AOV dan ROAS toko
+- Mendukung paid, organic dan commerce: platform iklan (Google, Meta, TikTok,
+  LinkedIn, X, Microsoft, Apple Search Ads, dan CSV apa pun), analitik (GA4),
+  atribusi (AppsFlyer), organik (YouTube), dan toko (Shopify, WooCommerce,
+  TikTok Shop, Shopee)
+- Demo dataset satu klik dan file contoh siap impor, jadi Anda lihat hasilnya
+  dulu sebelum pakai data sendiri
 
 Tiga hal yang tidak akan dia lakukan: menjumlahkan CTR Anda (semua rasio
 dihitung ulang dari total), mengabaikan naming convention campaign Anda

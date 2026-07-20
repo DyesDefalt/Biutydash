@@ -204,8 +204,9 @@ var BD = (function() {
     },
     ecommerce: {
       name: 'Ecommerce / DTC',
-      labels: {mmp_purchases: 'Purchases', mmp_revenue: 'Revenue', web_purchases: 'Web orders', mmp_sessions: 'App sessions'},
-      kpis: ['cost', 'impressions', 'clicks', 'mmp_revenue', 'roas', 'mmp_purchases', 'web_purchases', 'web_sessions'],
+      labels: {mmp_purchases: 'Purchases (app)', mmp_revenue: 'Revenue (app)', web_purchases: 'Web orders', mmp_sessions: 'App sessions'},
+      kpis: ['cost', 'impressions', 'clicks', 'store_revenue', 'store_orders', 'store_aov', 'store_roas',
+             'web_sessions', 'web_purchases', 'mmp_revenue', 'roas'],
       sections: {retention: false},
       benchmarks: {ctrGood: 1.5, ctrGreat: 3, roasBreakEven: 100, c2iGood: 3, s2pGood: 2, uninstallHigh: 25}
     },

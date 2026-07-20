@@ -3,8 +3,9 @@
 Version 1.0.0
 
 An interactive, multi-platform ads dashboard that runs inside Google Sheets.
-Reads the daily exports you already download (Google Ads, Meta, TikTok, GA4,
-AppsFlyer, or anything with a date and a campaign column), joins them by
+Reads the daily exports you already download (Google, Meta, TikTok, LinkedIn,
+X, Microsoft, Apple Search Ads and more, plus GA4, AppsFlyer, organic YouTube,
+and store data from Shopify, WooCommerce, TikTok Shop or Shopee), joins them by
 campaign name, and renders KPI cards, funnels, retention, insights and
 breakdown tables in a dialog. Configured through a sidebar. No connectors,
 no subscription, data never leaves the spreadsheet.
@@ -34,7 +35,8 @@ Server (Apps Script) reads configured tabs once per load, normalizes dates to
 ISO and numbers to floats, and returns compact arrays. The client joins ads
 rows with MMP and web-analytics rows by a normalized campaign key, classifies
 goals from naming-convention rules, and does all filtering and aggregation in
-the dialog. Config lives in Document Properties, chunked under the 9 KB per
+the dialog. Source types: ads (paid and organic), mmp (attribution), web
+(analytics), and store (commerce, with product and category breakdown). Config lives in Document Properties, chunked under the 9 KB per
 property limit.
 
 Aggregation safety: every metric carries an aggregation type. Base metrics
@@ -55,7 +57,8 @@ node dev/test_dataservice.js   # runs the real .gs code against fixture tabs, wr
 node dev/server.js             # serve repo, then open http://localhost:8787/dev/mock.html
 node dev/qa_scan.js            # ship gate: AI-writing tells, dashes, emoji in shipped files
 node dev/deploy_maton.js --parent <sheetId>   # push all files into a bound script via the Maton gateway
-node dev/package.js            # build dist/BiutyDash-v<version>.zip, the buyer package
+node dev/make_sample_xlsx.js   # build product/BiutyDash-Sample-Data.xlsx (needs: npm install)
+node dev/package.js            # build dist/BiutyDash-v<version>.zip (regenerates the sample workbook)
 ```
 
 `dev/mock.html` runs the full dashboard in a browser against fixture data with

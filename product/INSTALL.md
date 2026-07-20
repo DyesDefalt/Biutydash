@@ -5,8 +5,20 @@ Versi Bahasa Indonesia ada di bagian bawah.
 ## What you received
 
 - `apps-script/` folder: 10 files that become the dashboard
+- `BiutyDash-Sample-Data.xlsx`: a ready workbook with example data on every
+  supported source, so you can see the dashboard working before using your own
 - `BUYER-GUIDE.md`: how to use the dashboard day to day
 - `NOTICE.txt` and `LICENSE.txt`: your usage terms
+
+## Fastest path: import the sample workbook
+
+If you want to see BiutyDash working in two minutes: create a new Google Sheet,
+File menu, Import, Upload, choose `BiutyDash-Sample-Data.xlsx`, and pick
+"Insert new sheet(s)". You get one tab per source (Google, Meta, TikTok,
+LinkedIn, YouTube organic, GA4, AppsFlyer, Store sales, and a grouping tab).
+Then follow the steps below to add the dashboard code, and it configures itself
+from those tabs. When you understand the layout, swap each tab for your own
+export or delete the ones you do not use.
 
 ## Step 1: open Apps Script
 

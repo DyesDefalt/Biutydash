@@ -5,3 +5,6 @@ dev/real_headers.json
 dist/
 product/BiutyDash-Sample-Data.xlsx
 package-lock.json
+.env
+dev/maton.env
+dev/*.key

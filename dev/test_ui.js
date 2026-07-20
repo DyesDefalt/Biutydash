@@ -1,0 +1,231 @@
+// Dev-only: end-to-end UI + dataset checks. Three parts:
+//   A. Run the rich dev/dataset.js through the real ConfigService/DataService
+//      (Apps Script stubbed in a vm), auto-configure, and assert every source
+//      type populates so all industry templates have data.
+//   B. Render dashboard.html headlessly (Chromium) against that payload for
+//      several verticals and assert the right sections appear AND fill.
+//   C. Render sidebar.html headlessly and check the Start wizard mapping and the
+//      display.sections config round-trip.
+//
+// Parts B/C need a Chromium binary. Set CHROME_BIN, else the pre-installed
+// Playwright Chromium is used, else the check is skipped with a clear message.
+// Usage: node dev/test_ui.js
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const vm = require('vm');
+const {execFileSync} = require('child_process');
+const dataset = require('./dataset');
+
+const ROOT = path.join(__dirname, '..');
+let failures = 0;
+function check(label, cond, detail) {
+  if (cond) console.log('  ✓ ' + label);
+  else { failures++; console.error('  ✗ ' + label + (detail !== undefined ? ' -- ' + JSON.stringify(detail) : '')); }
+}
+
+// ---------------------------------------------------------------------------
+// Part A: dataset -> payload through the real server code
+// ---------------------------------------------------------------------------
+console.log('\n[A] rich dataset auto-detects through DataService');
+const {tabs} = dataset.build();
+// Adapt dataset aoa ([header, ...rows]) to the {headers, rows} shape the stub wants.
+const SHEETS = {};
+Object.keys(tabs).forEach(name => { SHEETS[name] = {headers: tabs[name][0], rows: tabs[name].slice(1)}; });
+
+const docProps = {};
+function makeSheet(name, tab) {
+  return {
+    getName: () => name,
+    getLastColumn: () => tab.headers.length,
+    getLastRow: () => tab.rows.length + 1,
+    getRange: (row, col, numRows, numCols) => ({
+      getValues: () => {
+        if (row === 1) return [tab.headers.slice(col - 1, col - 1 + numCols)];
+        return tab.rows.slice(row - 2, row - 2 + numRows).map(r => r.slice(col - 1, col - 1 + numCols));
+      }
+    })
+  };
+}
+const sandbox = {
+  console,
+  SpreadsheetApp: {
+    getActiveSpreadsheet: () => ({
+      getSheets: () => Object.keys(SHEETS).map(n => makeSheet(n, SHEETS[n])),
+      getSheetByName: n => SHEETS[n] ? makeSheet(n, SHEETS[n]) : null,
+      getSpreadsheetTimeZone: () => 'Asia/Jakarta'
+    }),
+    getUi: () => { throw new Error('UI not available in tests'); }
+  },
+  PropertiesService: {
+    getDocumentProperties: () => ({
+      getProperty: k => (k in docProps ? docProps[k] : null),
+      setProperty: (k, v) => { docProps[k] = v; },
+      setProperties: obj => { Object.assign(docProps, obj); },
+      deleteProperty: k => { delete docProps[k]; }
+    }),
+    getUserProperties: () => ({getProperty: () => null, setProperty: () => {}})
+  },
+  Utilities: {
+    formatDate: (date) => {
+      const p = x => String(x).padStart(2, '0');
+      return date.getFullYear() + '-' + p(date.getMonth() + 1) + '-' + p(date.getDate());
+    }
+  },
+  HtmlService: {}, UrlFetchApp: {}
+};
+vm.createContext(sandbox);
+for (const f of ['ConfigService.gs', 'DataService.gs']) {
+  vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), sandbox, {filename: f});
+}
+const payload = vm.runInContext('getDashboardData()', sandbox); // auto-configures from all tabs
+const cfg = payload.config || {};
+check('auto-config created sources', (cfg.sources || []).length >= 6, (cfg.sources || []).map(s => s.name + ':' + s.sourceType));
+check('ads rows present', payload.ads.rows.length > 0, payload.meta);
+check('mmp (app) rows present -> app + retention fill', payload.mmp.rows.length > 0, payload.meta);
+check('web (GA4) rows present -> b2b/saas/local fill', payload.web.rows.length > 0, payload.meta);
+check('store rows present -> ecommerce/marketplace/creator fill', payload.store.rows.length > 0, payload.meta);
+check('store has multiple categories', (() => {
+  const ci = payload.store.cols.indexOf('category');
+  return new Set(payload.store.rows.map(r => r[ci])).size >= 4;
+})(), payload.store.cols);
+check('grouping present', (payload.groupings || []).length > 0, payload.meta && payload.meta.groupCount);
+
+// ---------------------------------------------------------------------------
+// Locate a Chromium binary for Parts B/C.
+// ---------------------------------------------------------------------------
+function findChrome() {
+  if (process.env.CHROME_BIN && fs.existsSync(process.env.CHROME_BIN)) return process.env.CHROME_BIN;
+  const globs = ['/opt/pw-browsers'];
+  for (const base of globs) {
+    if (!fs.existsSync(base)) continue;
+    for (const d of fs.readdirSync(base)) {
+      if (!/^chromium-\d+$/.test(d)) continue;
+      const p = path.join(base, d, 'chrome-linux', 'chrome');
+      if (fs.existsSync(p)) return p;
+    }
+  }
+  for (const p of ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser']) {
+    if (fs.existsSync(p)) return p;
+  }
+  return null;
+}
+const CHROME = findChrome();
+
+const dashHtml = fs.readFileSync(path.join(ROOT, 'dashboard.html'), 'utf8');
+const sideHtml = fs.readFileSync(path.join(ROOT, 'sidebar.html'), 'utf8');
+const sharedHtml = fs.readFileSync(path.join(ROOT, 'js_shared.html'), 'utf8');
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'biuty-ui-'));
+
+function dumpDom(html) {
+  const file = path.join(TMP, 'page-' + Math.abs(hash(html)) + '.html');
+  fs.writeFileSync(file, html);
+  return execFileSync(CHROME, ['--headless', '--disable-gpu', '--no-sandbox', '--disable-crash-reporter',
+    '--virtual-time-budget=4000', '--dump-dom', 'file://' + file],
+    {encoding: 'utf8', maxBuffer: 96 * 1024 * 1024, timeout: 60000, stdio: ['ignore', 'pipe', 'ignore']});
+}
+function hash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
+
+const STUB_LIBS = `<script>
+  window.Chart=function(){this.destroy=function(){};this.update=function(){};};
+  window.TomSelect=function(){this.destroy=function(){};this.clear=function(){};this.getValue=function(){return[];};};
+</script>`;
+
+// ---------------------------------------------------------------------------
+// Part B: dashboard per vertical, against the rich payload
+// ---------------------------------------------------------------------------
+function dashFor(vertical, sections) {
+  const p = JSON.parse(JSON.stringify(payload));
+  p.config = p.config || {}; p.config.display = p.config.display || {};
+  p.config.display.vertical = vertical;
+  if (sections) p.config.display.sections = sections;
+  const stub = `${STUB_LIBS}<script>
+    window.google={script:{run:null}};
+    (function(){var P=${JSON.stringify(p)};
+      function runner(){var ok=function(){},er=function(){};var api={
+        withSuccessHandler:function(f){ok=f;return api;},withFailureHandler:function(f){er=f;return api;},
+        getDashboardData:function(){ok(P);},getConfig:function(){ok(P.config);},saveConfig:function(){ok();},
+        askAI:function(){},showDashboard:function(){},showAISettings:function(){},getSheetNames:function(){ok([]);},
+        getSheetHeaders:function(){ok([]);},getCampaignSamples:function(){ok([]);},autoDetectSource:function(){ok(null);},
+        checkLicense:function(){ok({skipped:true});},getUpdateInfo:function(){ok({updateAvailable:false});},
+        hasAISettings:function(){ok(false);},aiClassifyGoals:function(){ok({});}};return api;}
+      Object.defineProperty(window.google.script,'run',{get:runner});
+      window.addEventListener('error',function(e){var d=document.createElement('div');d.id='__err';d.textContent=e.message;document.body.appendChild(d);});
+    })();
+  </script>`;
+  let html = dashHtml.replace(/<\?!=\s*include\('js_shared'\)\s*\?>/, sharedHtml);
+  return html.replace(/<head>/i, '<head>' + stub);
+}
+function hasSection(dom, id) { return new RegExp('<div class="section-body[^"]*" id="' + id + '"').test(dom); }
+function sectionInner(dom, id) {
+  const m = dom.match(new RegExp('id="' + id + '"[^>]*>([\\s\\S]*?)(?=<div><button class="section-title|<div class="footer-note")'));
+  return m ? m[1] : '';
+}
+
+if (!CHROME) {
+  console.log('\n[B/C] SKIPPED: no Chromium found. Set CHROME_BIN to enable headless UI checks.');
+} else {
+  console.log('\n[B] dashboard renders and fills sections per template (Chromium: ' + path.basename(path.dirname(path.dirname(CHROME))) + ')');
+  const errOf = dom => (dom.match(/id="__err">([^<]*)</) || [])[1];
+  const envErr = e => !e || /Chart is not defined|TomSelect is not defined/.test(e);
+
+  let dom = dumpDom(dashFor('app'));
+  check('app: no unexpected JS error', envErr(errOf(dom)), errOf(dom));
+  check('app: retention shown + filled', hasSection(dom, 'retention') && /retention-card/.test(sectionInner(dom, 'retention')));
+  check('app: breakdown legend filled', /legend-item/.test(sectionInner(dom, 'objective')));
+
+  dom = dumpDom(dashFor('marketplace'));
+  check('marketplace: funnels hidden', !hasSection(dom, 'funnels'));
+  check('marketplace: productTable shown + has rows', hasSection(dom, 'productTable') && /<td/.test(sectionInner(dom, 'productTable')));
+  check('marketplace: breakdown title = Revenue by Product Category', /Revenue by Product Category/.test(dom));
+  check('marketplace: breakdown legend filled', /legend-item/.test(sectionInner(dom, 'objective')));
+
+  dom = dumpDom(dashFor('b2b'));
+  check('b2b: productTable hidden', !hasSection(dom, 'productTable'));
+  check('b2b: funnels shown', hasSection(dom, 'funnels'));
+  check('b2b: breakdown legend filled', /legend-item/.test(sectionInner(dom, 'objective')));
+
+  dom = dumpDom(dashFor('creator'));
+  check('creator: GMV by Product title', /GMV by Product/.test(dom));
+  check('creator: productTable has rows', /<td/.test(sectionInner(dom, 'productTable')));
+
+  dom = dumpDom(dashFor('marketplace', {campaignTable: false}));
+  check('override: campaignTable hidden', !hasSection(dom, 'campaignTable'));
+  check('override: insights still shown', hasSection(dom, 'insights'));
+
+  // -------------------------------------------------------------------------
+  // Part C: sidebar wizard + config round-trip
+  // -------------------------------------------------------------------------
+  console.log('\n[C] sidebar wizard + config round-trip');
+  const verify = `<script>window.__t=(function(){var o={err:null,s:{}};try{
+    document.getElementById('wizSell').value='products';document.getElementById('wizWhere').value='marketplace';document.getElementById('wizApp').value='no';
+    runWizard();o.s.picked=document.getElementById('verticalSel').value;
+    applyVertical();var m={};document.querySelectorAll('[data-section]').forEach(function(cb){m[cb.dataset.section]=cb.checked;});o.s.afterApply=m;
+    var c=collectConfig();o.s.cv=c.display.vertical;o.s.cs=c.display.sections;
+    window.__loadCfg={sources:[{name:'Meta',sourceType:'ads',platform:'Meta',columnMap:{}}],naming:{},customMetrics:[],display:{vertical:'b2b',sections:{ai:false,funnels:true},visibleKpis:{}}};
+    loadConfig();o.s.lv=document.getElementById('verticalSel').value;o.s.lai=document.querySelector('[data-section="ai"]').checked;
+  }catch(e){o.err=e.message;}if(window.__err)o.err=(o.err||'')+' [onerror] '+window.__err;return o;})();
+  var d=document.createElement('div');d.id='__r';d.textContent=JSON.stringify(window.__t);document.body.appendChild(d);</script>`;
+  const sideStub = `${STUB_LIBS}<script>window.google={script:{run:null}};window.__loadCfg=null;(function(){
+    function runner(){var ok=function(){},er=function(){};var api={withSuccessHandler:function(f){ok=f;return api;},withFailureHandler:function(f){er=f;return api;},
+      getConfig:function(){ok(window.__loadCfg);},getSheetNames:function(){ok([]);},getSheetHeaders:function(){ok([]);},getCampaignSamples:function(){ok([]);},
+      autoDetectSource:function(){ok(null);},saveConfig:function(){ok(true);},checkLicense:function(){ok({skipped:true});},getUpdateInfo:function(){ok({updateAvailable:false});},
+      hasAISettings:function(){ok(false);},showDashboard:function(){},showAISettings:function(){},aiClassifyGoals:function(){ok({});}};return api;}
+    Object.defineProperty(window.google.script,'run',{get:runner});
+    window.addEventListener('error',function(e){window.__err=e.message;});})();</script>`;
+  let sHtml = sideHtml.replace(/<\?!=\s*include\('js_shared'\)\s*\?>/, sharedHtml);
+  sHtml = sHtml.replace(/<head>/i, '<head>' + sideStub).replace(/<\/body>/i, verify + '</body>');
+  const sdom = dumpDom(sHtml);
+  const rm = sdom.match(/id="__r">([\s\S]*?)<\/div>/);
+  const r = rm ? JSON.parse(rm[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')) : {err: 'no result node'};
+  check('wizard: no JS error', !r.err, r.err);
+  check('wizard: products+marketplace -> marketplace', r.s && r.s.picked === 'marketplace', r.s && r.s.picked);
+  check('apply: seeds funnels off, productTable on', r.s && r.s.afterApply && r.s.afterApply.funnels === false && r.s.afterApply.productTable === true, r.s && r.s.afterApply);
+  check('collect: display.sections captured', r.s && r.s.cs && r.s.cs.funnels === false, r.s && r.s.cs);
+  check('load: restores vertical b2b + ai=false', r.s && r.s.lv === 'b2b' && r.s.lai === false, r.s);
+}
+
+try { fs.rmSync(TMP, {recursive: true, force: true}); } catch (e) { /* ignore */ }
+console.log('\n' + (failures ? failures + ' FAILURE(S)' : 'All UI checks passed.'));
+process.exit(failures ? 1 : 0);

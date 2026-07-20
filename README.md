@@ -54,6 +54,7 @@ benchmarks. Everything a preset sets remains editable.
 
 ```
 node dev/test_dataservice.js   # runs the real .gs code against fixture tabs, writes dev/payload.json
+node dev/test_ui.js            # headless dashboard + sidebar checks per template (needs a Chromium binary)
 node dev/server.js             # serve repo, then open http://localhost:8787/dev/mock.html
 node dev/qa_scan.js            # ship gate: AI-writing tells, dashes, emoji in shipped files
 node dev/make_sample_xlsx.js   # build product/BiutyDash-Sample-Data.xlsx (needs: npm install)
@@ -63,6 +64,10 @@ node dev/package.js            # build dist/BiutyDash-v<version>.zip (regenerate
 `dev/mock.html` runs the full dashboard in a browser against fixture data with
 `google.script.run` stubbed, so client changes are testable without touching
 Apps Script.
+
+Dev-only Maton helpers (never shipped) push the project into a test sheet and
+seed it with sample data; see `dev/README-DEV.md`. They need a `MATON_API_KEY`
+and are not part of the buyer's install path.
 
 ## Selling notes
 

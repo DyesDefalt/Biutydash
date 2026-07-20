@@ -212,6 +212,10 @@ if (!CHROME) {
   check('AI on: floating widget present', /id="aiFab"/.test(domAI) && /id="aiDock"/.test(domAI));
   check('AI on: insights offer AI analysis', /Generate AI analysis/.test(domAI));
 
+  // Filter controls: previous-period toggle + contains filter.
+  check('controls: compare-prev toggle present + checked', /id="comparePrevToggle"[^>]*checked/.test(dom));
+  check('controls: campaign contains/notcontains present', /id="campMode"/.test(dom) && /Does not contain/.test(dom) && /id="campText"/.test(dom));
+
   dom = dumpDom(dashFor('marketplace'));
   check('marketplace: funnels hidden', !hasSection(dom, 'funnels'));
   check('marketplace: productTable shown + has rows', hasSection(dom, 'productTable') && /<td/.test(sectionInner(dom, 'productTable')));
@@ -238,8 +242,10 @@ if (!CHROME) {
   const verify = `<script>window.__t=(function(){var o={err:null,s:{}};try{
     document.getElementById('wizSell').value='products';document.getElementById('wizWhere').value='marketplace';document.getElementById('wizApp').value='no';
     runWizard();o.s.picked=document.getElementById('verticalSel').value;
+    o.s.wizHasFocus=document.getElementById('wizResult').innerHTML.indexOf('Focus chart')>-1;
     applyVertical();var m={};document.querySelectorAll('[data-section]').forEach(function(cb){m[cb.dataset.section]=cb.checked;});o.s.afterApply=m;
-    var c=collectConfig();o.s.cv=c.display.vertical;o.s.cs=c.display.sections;
+    o.s.detailsShown=document.getElementById('verticalDetails').innerHTML.indexOf('Focus chart')>-1;
+    var c=collectConfig();o.s.cv=c.display.vertical;o.s.cs=c.display.sections;o.s.cprev=c.display.comparePrevious;
     window.__loadCfg={sources:[{name:'Meta',sourceType:'ads',platform:'Meta',columnMap:{}}],naming:{},customMetrics:[],display:{vertical:'b2b',sections:{ai:false,funnels:true},visibleKpis:{}}};
     loadConfig();o.s.lv=document.getElementById('verticalSel').value;o.s.lai=document.querySelector('[data-section="ai"]').checked;
   }catch(e){o.err=e.message;}if(window.__err)o.err=(o.err||'')+' [onerror] '+window.__err;return o;})();
@@ -261,6 +267,9 @@ if (!CHROME) {
   check('apply: seeds funnels off, productTable on', r.s && r.s.afterApply && r.s.afterApply.funnels === false && r.s.afterApply.productTable === true, r.s && r.s.afterApply);
   check('collect: display.sections captured', r.s && r.s.cs && r.s.cs.funnels === false, r.s && r.s.cs);
   check('load: restores vertical b2b + ai=false', r.s && r.s.lv === 'b2b' && r.s.lai === false, r.s);
+  check('preset details: wizard shows focus chart', r.s && r.s.wizHasFocus === true, r.s && r.s.wizHasFocus);
+  check('preset details: Display tab shows details', r.s && r.s.detailsShown === true, r.s && r.s.detailsShown);
+  check('collect: comparePrevious captured', r.s && r.s.cprev === true, r.s && r.s.cprev);
 }
 
 try { fs.rmSync(TMP, {recursive: true, force: true}); } catch (e) { /* ignore */ }

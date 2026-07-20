@@ -202,6 +202,17 @@ check('recommendVertical: chat -> socialcommerce', BD.recommendVertical({sell: '
 check('recommendVertical: hasApp -> app', BD.recommendVertical({hasApp: true}) === 'app');
 check('recommendVertical: empty -> custom', BD.recommendVertical({}) === 'custom');
 
+// --- 5b. AI response parsing (Code.gs parseModelResponse_) ---------------------
+console.log('\n[5b] Code.gs parseModelResponse_ (plain JSON + SSE stream)');
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Code.gs'), 'utf8'), sandbox, {filename: 'Code.gs'});
+const plainJson = JSON.stringify({choices: [{message: {content: 'hello world'}}]});
+check('parse plain JSON body', vm.runInContext('parseModelResponse_(' + JSON.stringify(plainJson) + ')', sandbox) === 'hello world');
+const sse = 'data: {"choices":[{"delta":{"content":"Hel"}}]}\n\n' +
+  'data: {"choices":[{"delta":{"content":"lo"}}]}\n\n' +
+  'data: {"choices":[{"delta":{"content":" AI"}}]}\n\n' + 'data: [DONE]\n\n';
+check('parse SSE stream body -> concatenated', vm.runInContext('parseModelResponse_(' + JSON.stringify(sse) + ')', sandbox) === 'Hello AI');
+check('parse garbage -> null', vm.runInContext('parseModelResponse_("not json and not sse")', sandbox) === null);
+
 // --- 6. License module (fail-open) ---------------------------------------------
 console.log('\n[6] License.gs');
 sandbox.UrlFetchApp = {fetch: () => { throw new Error('network down'); }};

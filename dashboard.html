@@ -243,7 +243,9 @@ var G = {
     trend1: 'cost', trend2: 'impressions',
     sort: {campaign: {col: 'cost', dir: -1}, adset: {col: 'cost', dir: -1}, daily: {col: 'date', dir: 1}, product: {col: 'revenue', dir: -1}},
     showAll: {campaign: false, adset: false, product: false},
-    categories: {}
+    categories: {},
+    comparePrev: true,          // vs previous period (default on; toggle in filters)
+    campText: '', campMode: 'contains'  // free-text campaign filter: contains / notcontains
   },
   minDate: '', maxDate: ''
 };
@@ -289,6 +291,7 @@ function initDashboard(data) {
   G.config = data.config || {};
   G.display = G.config.display || {};
   G.fmts = BD.makeFormatters(G.display);
+  G.state.comparePrev = G.display.comparePrevious !== false; // default on unless saved off
   var naming = G.config.naming || {delimiter: '_', dimensions: [], goalRules: []};
   G.goalRules = naming.goalRules && naming.goalRules.length ? naming.goalRules : [
     {pattern: 'Purchase', goal: 'Purchase'}, {pattern: 'Log In|Login', goal: 'Login'},
@@ -589,6 +592,14 @@ function inDate(r, from, to) {
   return true;
 }
 
+// Free-text campaign filter: contains / does not contain a substring.
+function campTextPass(name) {
+  var t = (G.state.campText || '').trim().toLowerCase();
+  if (!t) return true;
+  var has = String(name || '').toLowerCase().indexOf(t) !== -1;
+  return G.state.campMode === 'notcontains' ? !has : has;
+}
+
 function filterAds(from, to, campKeys) {
   var pf = anyKeys(G.state.platforms), gf = anyKeys(G.state.goals);
   return G.records.filter(function(r) {
@@ -596,6 +607,7 @@ function filterAds(from, to, campKeys) {
     if (pf && !G.state.platforms[r.platform]) return false;
     if (gf && !G.state.goals[r.goal]) return false;
     if (campKeys && !campKeys[r.key]) return false;
+    if (!campTextPass(r.campaign)) return false;
     for (var d in G.state.dims) {
       if (anyKeys(G.state.dims[d]) && !(r.dims && G.state.dims[d][r.dims[d]])) return false;
     }
@@ -612,6 +624,7 @@ function filterJoined(rows, from, to, campKeys, adsKeySet) {
     if (gf && !G.state.goals[r.goal]) return false;
     if (campKeys && !campKeys[r.key]) return false;
     if (adsKeySet && !adsKeySet[r.key]) return false;
+    if (G.state.campText && !campTextPass(r.campaign)) return false;
     return true;
   });
 }
@@ -624,6 +637,7 @@ function filterBreakdown(from, to, campKeys) {
     if (!inDate(r, from, to)) return false;
     if (pf && !G.state.platforms[r.platform]) return false;
     if (campKeys && !campKeys[r.key]) return false;
+    if (G.state.campText && r.campaign && !campTextPass(r.campaign)) return false;
     return true;
   });
 }
@@ -827,7 +841,17 @@ function buildLayout() {
   html += '<div class="card filter-card">' +
     '<button class="clear-link" id="clearCampaigns">Clear All</button>' +
     '<span class="lbl">Campaign Filter</span>' +
-    '<select id="campaignSelect" multiple placeholder="Search and filter campaigns…"></select></div>';
+    '<select id="campaignSelect" multiple placeholder="Search and filter campaigns…"></select>' +
+    '<div class="date-row" style="margin-top:8px">' +
+      '<select class="date-input" id="campMode">' +
+        '<option value="contains">Contains</option>' +
+        '<option value="notcontains">Does not contain</option>' +
+      '</select>' +
+      '<input type="text" class="date-input" id="campText" placeholder="text in campaign name" style="flex:1;min-width:140px">' +
+    '</div>' +
+    '<label class="lbl" style="display:flex;align-items:center;gap:6px;margin-top:10px;cursor:pointer">' +
+      '<input type="checkbox" id="comparePrevToggle"' + (G.state.comparePrev ? ' checked' : '') + '> Compare vs previous period</label>' +
+    '</div>';
 
   html += '<div class="kpi-grid" id="kpiGrid"></div>';
 
@@ -960,6 +984,15 @@ function buildLayout() {
   document.getElementById('clearCampaigns').addEventListener('click', function() {
     G.tomSelect.clear();
   });
+  var campMode = document.getElementById('campMode'), campText = document.getElementById('campText');
+  if (campMode) { campMode.value = G.state.campMode; campMode.addEventListener('change', function() { G.state.campMode = this.value; update(); }); }
+  if (campText) {
+    campText.value = G.state.campText;
+    var _ct = null;
+    campText.addEventListener('input', function() { var v = this.value; clearTimeout(_ct); _ct = setTimeout(function() { G.state.campText = v; update(); }, 250); });
+  }
+  var cmp = document.getElementById('comparePrevToggle');
+  if (cmp) cmp.addEventListener('change', function() { G.state.comparePrev = this.checked; update(); });
 
   // Trend selects. Unique-count metrics are excluded: they cannot be summed
   // per day without double-counting, so a trend line would mislead.
@@ -1128,7 +1161,7 @@ function renderKPIs(agg) {
   }
 
   var visible = G.display.visibleKpis || {};
-  var prev = prevPeriodAgg();
+  var prev = G.state.comparePrev ? prevPeriodAgg() : null;
   var html = '';
   order.forEach(function(key) {
     if (visible[key] === false) return;
@@ -1447,7 +1480,7 @@ function round1(n) { return Math.round((n || 0) * 10) / 10; }
 function buildAIContext(sets, agg) {
   sets = sets || currentSets();
   agg = agg || aggregate(sets);
-  var prev = prevPeriodAgg();
+  var prev = G.state.comparePrev ? prevPeriodAgg() : null;
   var totalKeys = ['cost', 'impressions', 'clicks', 'views', 'engagements', 'installs', 'purchases',
     'webPurchases', 'revenue', 'mmp_installs', 'mmp_sessions', 'mmp_purchases', 'mmp_revenue', 'roas',
     'mmp_uninstalls', 'web_sessions', 'web_purchases', 'store_orders', 'store_revenue', 'store_aov', 'store_roas'];

@@ -116,6 +116,7 @@ function migrateLegacyConfig(old) {
       darkDefault: true,
       visibleKpis: {},
       sections: {},
+      comparePrevious: true,
       defaultDatePreset: 'all'
     },
     savedAt: old.savedAt || null

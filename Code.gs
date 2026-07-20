@@ -132,6 +132,7 @@ function askAI(question, contextData, mode) {
       model: settings.model,
       temperature: 0.2,
       max_tokens: mode === 'json' ? 900 : 600,
+      stream: false, // some OpenAI-compatible endpoints stream by default; we want one JSON body
       messages: [
         {role: 'system', content: system},
         {role: 'user', content: question + '\n\nData context (JSON):\n' + JSON.stringify(contextData)}
@@ -145,17 +146,59 @@ function askAI(question, contextData, mode) {
       muteHttpExceptions: true
     });
     var code = response.getResponseCode();
+    var text = response.getContentText();
     if (code < 200 || code >= 300) {
-      return 'Error: AI endpoint returned HTTP ' + code + ' - ' + response.getContentText().substring(0, 200);
+      return 'Error: AI endpoint returned HTTP ' + code + ' - ' + text.substring(0, 200);
     }
-    var json = JSON.parse(response.getContentText());
-    if (json.choices && json.choices[0] && json.choices[0].message) {
-      return json.choices[0].message.content;
-    }
-    return 'Error: Unexpected response format - ' + response.getContentText().substring(0, 200);
+    var content = parseModelResponse_(text);
+    if (content !== null && content !== '') return content;
+    return 'Error: Unexpected response format - ' + text.substring(0, 200);
   } catch (e) {
     return 'Error: ' + e.message;
   }
+}
+
+// Extract the assistant text from an OpenAI-compatible response, whether it is a
+// single JSON body or a streamed Server-Sent-Events body ("data: {...}" lines).
+// The SSE case is what produced "Unexpected token 'd', 'data: {...'": endpoints
+// that stream by default cannot be parsed with a single JSON.parse.
+function parseModelResponse_(text) {
+  if (!text) return null;
+  // Non-streamed JSON body.
+  try {
+    var j = JSON.parse(text);
+    if (j.choices && j.choices[0]) {
+      var m = j.choices[0].message;
+      if (m && m.content != null) return m.content;
+      if (j.choices[0].text != null) return j.choices[0].text;
+    }
+    if (j.content && j.content[0] && j.content[0].text != null) return j.content[0].text; // Anthropic-style
+  } catch (e) { /* fall through to SSE parsing */ }
+
+  // Streamed SSE body: concatenate delta.content across "data:" events.
+  if (text.indexOf('data:') !== -1) {
+    var out = '';
+    var lines = text.split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) {
+      var ln = lines[i].trim();
+      if (ln.indexOf('data:') !== 0) continue;
+      var payload = ln.substring(5).trim();
+      if (!payload || payload === '[DONE]') continue;
+      try {
+        var o = JSON.parse(payload);
+        if (o.choices && o.choices[0]) {
+          var d = o.choices[0].delta;
+          if (d && d.content != null) out += d.content;
+          else if (o.choices[0].message && o.choices[0].message.content != null) out += o.choices[0].message.content;
+          else if (o.choices[0].text != null) out += o.choices[0].text;
+        } else if (o.delta && o.delta.text != null) {
+          out += o.delta.text; // Anthropic-style stream event
+        }
+      } catch (e2) { /* skip non-JSON keepalive lines */ }
+    }
+    if (out) return out;
+  }
+  return null;
 }
 
 // Classify campaign names that no goal rule matched, using the configured AI.
@@ -176,6 +219,8 @@ function aiClassifyGoals(campaignNames, goalLabels) {
       headers: {'Authorization': 'Bearer ' + settings.apiKey},
       payload: JSON.stringify({
         model: settings.model,
+        temperature: 0,
+        stream: false,
         messages: [
           {role: 'system', content: 'You classify ad campaigns by their goal based on naming conventions. Answer with pure JSON only.'},
           {role: 'user', content: prompt}
@@ -183,12 +228,15 @@ function aiClassifyGoals(campaignNames, goalLabels) {
       }),
       muteHttpExceptions: true
     });
-    var json = JSON.parse(response.getContentText());
-    if (json.choices && json.choices[0] && json.choices[0].message) {
-      var text = json.choices[0].message.content.replace(/^```(json)?|```$/g, '').trim();
-      return JSON.parse(text);
+    if (response.getResponseCode() < 200 || response.getResponseCode() >= 300) {
+      return {error: 'AI endpoint returned HTTP ' + response.getResponseCode()};
     }
-    return {error: 'Unexpected response format'};
+    var content = parseModelResponse_(response.getContentText());
+    if (content == null) return {error: 'Unexpected response format'};
+    var body = content.replace(/```(json)?/gi, '').replace(/```/g, '').trim();
+    var s = body.indexOf('{'), e2 = body.lastIndexOf('}');
+    if (s >= 0 && e2 >= 0) body = body.substring(s, e2 + 1);
+    return JSON.parse(body);
   } catch (e) {
     return {error: e.message};
   }

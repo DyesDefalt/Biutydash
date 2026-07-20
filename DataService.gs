@@ -272,13 +272,16 @@ function detectBreakdownKind_(header) {
 // Unique campaign names from configured ads sources (sidebar previews:
 // naming convention builder, goal rule matching, AI classification).
 function getCampaignSamples(limit) {
-  limit = limit || 300;
+  limit = limit || 2000;
   var config = getConfig();
   if (!config || !config.sources) return [];
   var seen = {};
   var names = [];
+  // Scan the campaign column of EVERY source that maps one (ads, mmp, web, store,
+  // breakdown), so naming-convention and goal rules cover all datasets, not just
+  // the ad platforms.
   config.sources.forEach(function(src) {
-    if ((src.sourceType || 'ads') !== 'ads') return;
+    if (names.length >= limit) return;
     var col = (src.columnMap || {}).campaign;
     if (!col) return;
     var data = getSheetData_(src.name);

@@ -201,7 +201,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <label>Industry Preset</label>
     <select id="verticalSel"></select>
     <p class="hint">Seeds KPI selection, labels and benchmarks for your industry. Applying a preset overwrites the KPI checkboxes and labels below; everything stays editable afterwards.</p>
-    <button class="btn-outline btn-sm" style="margin-top:6px" onclick="applyVertical()">Apply Preset</button>
+    <div class="preview-box" id="verticalDetails" style="margin-top:8px"></div>
+    <button class="btn-outline btn-sm" style="margin-top:8px" onclick="applyVertical()">Apply Preset</button>
   </div>
   <div class="section"><label>Brand Name</label><input type="text" id="brandName" value="Ad Performance"></div>
   <div class="section">
@@ -233,6 +234,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <label>Dashboard Sections</label>
     <p class="hint" style="margin-bottom:6px">Turn dashboard sections on or off. The template preset sets these for you; adjust here to taste. A section still needs its data present to appear.</p>
     <div id="sectionToggles"></div>
+  </div>
+  <div class="section">
+    <div class="check-row"><input type="checkbox" id="comparePrevious" checked><span>Compare vs previous period by default</span></div>
+    <p class="hint">Shows change versus the previous equal-length period on the KPI cards. Buyers can flip this from the dashboard filters too.</p>
   </div>
   <div class="section">
     <label>Metric Labels</label>
@@ -613,7 +618,7 @@ function loadSamples() {
       ? campaignSamples.map(function(c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('')
       : '<option value="">No campaigns found. Configure and save Sources first</option>';
     renderTokenChips();
-  }).getCampaignSamples(300);
+  }).getCampaignSamples(2000);
 }
 
 function renderTokenChips() {
@@ -791,10 +796,36 @@ var labelOverrides = {}; // metricKey -> custom label
   var opts = Object.keys(BD.VERTICALS).map(function(k) {
     return '<option value="' + k + '">' + esc(BD.VERTICALS[k].name) + '</option>';
   }).join('');
-  document.getElementById('verticalSel').innerHTML = opts;
+  var sel = document.getElementById('verticalSel');
+  sel.innerHTML = opts;
   var wiz = document.getElementById('wizVerticalSel');
   if (wiz) wiz.innerHTML = opts;
+  sel.addEventListener('change', function() { showVerticalDetails(this.value); });
+  showVerticalDetails(sel.value);
 })();
+
+// Human-readable summary of what a preset shows, generated from the preset so it
+// always matches. Lets buyers compare templates before applying one.
+function verticalSummary(key) {
+  var v = BD.VERTICALS[key];
+  if (!v) return '';
+  var kpiMap = {}; KPI_KEYS.forEach(function(k) { kpiMap[k[0]] = k[1]; });
+  var secMap = {}; SECTION_KEYS.forEach(function(s) { secMap[s[0]] = s[1]; });
+  var kpis = (v.kpis || []).map(function(k) { return kpiMap[k] || k; });
+  var hidden = Object.keys(v.sections || {}).filter(function(s) { return v.sections[s] === false; })
+    .map(function(s) { return secMap[s] || s; });
+  var out = '<div style="font-weight:600;margin-bottom:4px">' + esc(v.name) + '</div>' +
+    '<div class="hint">' + esc(wizardWhy(key)) + '</div>';
+  if (kpis.length) out += '<div class="hint" style="margin-top:6px"><b>KPI cards:</b> ' + esc(kpis.slice(0, 8).join(', ')) + (kpis.length > 8 ? ', ...' : '') + '</div>';
+  else out += '<div class="hint" style="margin-top:6px"><b>KPI cards:</b> keeps your current selection</div>';
+  out += '<div class="hint" style="margin-top:4px"><b>Focus chart:</b> ' + esc((v.breakdown && v.breakdown.title) || 'Spend by objective') + '</div>';
+  out += '<div class="hint" style="margin-top:4px"><b>Sections hidden by default:</b> ' + (hidden.length ? esc(hidden.join(', ')) : 'none (all shown)') + '</div>';
+  return out;
+}
+function showVerticalDetails(key) {
+  var el = document.getElementById('verticalDetails');
+  if (el) el.innerHTML = verticalSummary(key);
+}
 
 (function initSectionToggles() {
   document.getElementById('sectionToggles').innerHTML = SECTION_KEYS.map(function(s) {
@@ -822,6 +853,7 @@ function applyVertical() {
   labelOverrides = {};
   Object.keys(preset.labels || {}).forEach(function(k) { labelOverrides[k] = preset.labels[k]; });
   renderLabelRows();
+  showVerticalDetails(key);
   toast('Template "' + preset.name + '" applied. Save to keep it.');
 }
 
@@ -839,9 +871,9 @@ function runWizard() {
   if (wiz) wiz.value = key;
   var box = document.getElementById('wizResult');
   box.style.display = 'block';
-  box.innerHTML = '<div style="margin-bottom:8px">Recommended template: <b>' + esc(preset.name) + '</b></div>' +
-    '<p class="hint" style="margin-bottom:8px">' + esc(wizardWhy(key)) + '</p>' +
-    '<button class="btn-accent btn-sm" style="width:100%" onclick="applyVertical()">Apply ' + esc(preset.name) + '</button>';
+  box.innerHTML = '<div style="margin-bottom:8px">Recommended template:</div>' +
+    verticalSummary(key) +
+    '<button class="btn-accent btn-sm" style="width:100%;margin-top:10px" onclick="applyVertical()">Apply ' + esc(preset.name) + '</button>';
 }
 
 function applyWizardVertical() {
@@ -952,6 +984,7 @@ function collectConfig() {
       labels: labelOverrides,
       visibleKpis: visibleKpis,
       sections: sections,
+      comparePrevious: document.getElementById('comparePrevious').checked,
       appFunnel: selVals('appFunnelSel'),
       webFunnel: selVals('webFunnelSel')
     },
@@ -1032,7 +1065,7 @@ function loadConfig() {
     if (d.currency) document.getElementById('currency').value = d.currency;
     if (d.locale) document.getElementById('locale').value = d.locale;
     if (d.defaultDatePreset) document.getElementById('datePreset').value = d.defaultDatePreset;
-    if (d.vertical) document.getElementById('verticalSel').value = d.vertical;
+    if (d.vertical) { document.getElementById('verticalSel').value = d.vertical; showVerticalDetails(d.vertical); }
     labelOverrides = d.labels || {};
     renderLabelRows();
     if (d.visibleKpis) {
@@ -1045,6 +1078,7 @@ function loadConfig() {
         if (d.sections.hasOwnProperty(cb.dataset.section)) cb.checked = d.sections[cb.dataset.section];
       });
     }
+    document.getElementById('comparePrevious').checked = d.comparePrevious !== false;
     ['appFunnel', 'webFunnel'].forEach(function(fk) {
       var sel = document.getElementById(fk + 'Sel');
       (d[fk] || []).forEach(function(v) {

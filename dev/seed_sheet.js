@@ -1,6 +1,6 @@
 // Dev-only: seed a live Google Sheet with the canonical rich dataset from
 // dev/dataset.js, via the Maton API gateway. After seeding, open the sheet and
-// BiutyDash auto-configures from these tabs so you can test every template.
+// Databridge Dash auto-configures from these tabs so you can test every template.
 // Never shipped to buyers.
 //
 // Auth: set MATON_API_KEY (or legacy MATON_KEY). One-time: authorize google-sheets
@@ -73,6 +73,6 @@ async function call(method, url, body) {
     await call('PUT', BASE + id + '/values/' + encodeURIComponent(range) + '?valueInputOption=RAW', {values: tabs[name]});
     console.log(name + ': ' + (tabs[name].length - 1) + ' rows written');
   }
-  console.log('Done. Open the sheet, then Biuty Dash > Open Dashboard.');
+  console.log('Done. Open the sheet, then Databridge Dash > Open Dashboard.');
   console.log('Sheet: https://docs.google.com/spreadsheets/d/' + id + '/edit');
 })().catch(e => { console.error('ERROR: ' + e.message); process.exit(1); });

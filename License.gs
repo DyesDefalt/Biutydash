@@ -1,4 +1,4 @@
-// Biuty Dash - optional license check (Gumroad).
+// Databridge Dash - optional license check (Gumroad).
 //
 // Honest scope: this is a nudge against casual re-sharing, not copy protection.
 // Buyers receive the full script and can remove this file. Leave

@@ -1,15 +1,15 @@
-BiutyDash Single User License
+Databridge Dash Single User License
 
-Copyright (c) 2026 BiutyDash. All rights reserved.
+Copyright (c) 2026 DataBridge.id. All rights reserved.
 
 1. Grant. Your purchase grants one named person a perpetual, non-exclusive
-   license to install and use BiutyDash (the spreadsheet template and the
+   license to install and use Databridge Dash (the spreadsheet template and the
    Apps Script code it contains) in any number of Google Sheets that this
    person operates, including spreadsheets operated for clients.
 
 2. Restrictions. You may not resell, redistribute, sublicense, publish or
    share the files or the code, in original or modified form, whether paid
-   or free. You may not offer BiutyDash, or a derivative of it, as a
+   or free. You may not offer Databridge Dash, or a derivative of it, as a
    product or template of your own. Sharing a dashboard's output (screens,
    PDFs, exported CSVs, presentations) with clients and colleagues is
    allowed and encouraged.
@@ -17,17 +17,17 @@ Copyright (c) 2026 BiutyDash. All rights reserved.
 3. Modifications. You may modify the code for your own use. Modified
    copies remain covered by this license.
 
-4. Teams. Each person who configures or operates BiutyDash needs their own
+4. Teams. Each person who configures or operates Databridge Dash needs their own
    license. Viewers of the resulting dashboards and reports do not.
 
 5. Updates. New versions are free to re-download from your purchase link
    for 12 months after purchase.
 
-6. No warranty. BiutyDash is provided as is, without warranty of any kind.
+6. No warranty. Databridge Dash is provided as is, without warranty of any kind.
    You are responsible for verifying figures before making decisions or
    presenting them to third parties. In no event shall the author be liable
    for any claim, damages or other liability arising from use of the
    software.
 
-7. Refunds. If BiutyDash does not fit your workflow, request a refund
+7. Refunds. If Databridge Dash does not fit your workflow, request a refund
    within 14 days of purchase.

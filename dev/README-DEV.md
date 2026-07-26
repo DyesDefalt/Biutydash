@@ -1,6 +1,6 @@
 # Dev tooling (not shipped)
 
-Everything here is for developing and testing BiutyDash. None of it goes to
+Everything here is for developing and testing Databridge Dash. None of it goes to
 buyers: the ZIP built by `dev/package.js` contains only the 10 Apps Script files,
 and `dev/qa_scan.js` never scans `dev/`. Buyers still install by hand per
 `product/INSTALL.md`.
@@ -11,7 +11,7 @@ and `dev/qa_scan.js` never scans `dev/`. Buyers still install by hand per
 npm test         # server logic: auto-detect, config round-trip, getDashboardData, BD helpers
 npm run test:ui  # headless dashboard + sidebar checks per template (needs a Chromium binary)
 npm run qa       # ship gate over shipped files (no em/en dashes, AI vocabulary, emoji)
-npm run sample   # build product/BiutyDash-Sample-Data.xlsx from dev/dataset.js
+npm run sample   # build product/DatabridgeDash-Sample-Data.xlsx from dev/dataset.js
 ```
 
 `test:ui` finds Chromium via `CHROME_BIN`, else a Playwright Chromium under
@@ -57,7 +57,7 @@ npm run deploy -- --script <scriptId>
 npm run deploy:dry
 ```
 
-After a push, open the sheet and use the Biuty Dash menu. Remote function
+After a push, open the sheet and use the Databridge Dash menu. Remote function
 execution is not automated: a third-party OAuth client cannot run a
 container-bound script, so testing stays manual (open the sheet, click around).
 
@@ -68,7 +68,7 @@ npm run seed -- <spreadsheetId>     # writes every dataset tab; creates tabs as 
 node dev/seed_sheet.js --dry-run    # build the dataset only, no key or network
 ```
 
-Then open the sheet and `Biuty Dash > Open Dashboard`; it auto-configures from the
+Then open the sheet and `Databridge Dash > Open Dashboard`; it auto-configures from the
 tabs. Use the Start tab in the sidebar to switch industry templates.
 
 ### Copy rendered values between sheets (IMPORTRANGE workaround)

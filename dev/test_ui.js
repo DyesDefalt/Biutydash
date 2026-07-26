@@ -124,7 +124,7 @@ const dashHtml = fs.readFileSync(path.join(ROOT, 'dashboard.html'), 'utf8');
 const sideHtml = fs.readFileSync(path.join(ROOT, 'sidebar.html'), 'utf8');
 const sharedHtml = fs.readFileSync(path.join(ROOT, 'js_shared.html'), 'utf8');
 const geoHtml = fs.readFileSync(path.join(ROOT, 'geo_data.html'), 'utf8');
-const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'biuty-ui-'));
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'dbdash-ui-'));
 
 function dumpDom(html) {
   const file = path.join(TMP, 'page-' + Math.abs(hash(html)) + '.html');

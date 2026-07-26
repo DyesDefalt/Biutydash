@@ -1,8 +1,8 @@
 // Dev-only: builds the sample-data workbook shipped with the product.
 // A buyer imports it into Google Sheets (File > Import > Upload) and every tab
-// is already shaped the way BiutyDash auto-detects. The tab data comes from the
+// is already shaped the way Databridge Dash auto-detects. The tab data comes from the
 // canonical generator in dev/dataset.js (shared with dev/seed_sheet.js). Output:
-//   product/BiutyDash-Sample-Data.xlsx
+//   product/DatabridgeDash-Sample-Data.xlsx
 // Usage: node dev/make_sample_xlsx.js
 'use strict';
 const fs = require('fs');
@@ -15,13 +15,13 @@ const {order, tabs} = dataset.build();
 
 // A friendly README tab so the first thing a buyer sees explains the import.
 const readme = [
-  ['BiutyDash sample data'],
+  ['Databridge Dash sample data'],
   [''],
   ['This workbook is a working example. Import it into Google Sheets:'],
   ['File menu, Import, Upload, then choose "Insert new sheet(s)".'],
   [''],
-  ['Each tab is one data source, shaped the way BiutyDash auto-detects.'],
-  ['Install the Apps Script files (see INSTALL.md), open Biuty Dash, Open'],
+  ['Each tab is one data source, shaped the way Databridge Dash auto-detects.'],
+  ['Install the Apps Script files (see INSTALL.md), open Databridge Dash, Open'],
   ['Dashboard, and it configures itself from these tabs. Try the Start tab in'],
   ['the sidebar to pick an industry template.'],
   [''],
@@ -41,8 +41,8 @@ order.forEach(name => {
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(tabs[name]), name.slice(0, 31));
 });
 
-const outPath = path.join(ROOT, 'product', 'BiutyDash-Sample-Data.xlsx');
+const outPath = path.join(ROOT, 'product', 'DatabridgeDash-Sample-Data.xlsx');
 XLSX.writeFile(wb, outPath);
 const kb = Math.round(fs.statSync(outPath).size / 1024);
 const totalRows = order.reduce((s, k) => s + tabs[k].length - 1, 0);
-console.log('Wrote product/BiutyDash-Sample-Data.xlsx (' + (order.length + 1) + ' tabs, ' + totalRows + ' data rows, ' + kb + ' KB)');
+console.log('Wrote product/DatabridgeDash-Sample-Data.xlsx (' + (order.length + 1) + ' tabs, ' + totalRows + ' data rows, ' + kb + ' KB)');

@@ -41,33 +41,33 @@ function build(opts) {
   // Year_Brand_Product_Platform_Placement_Objective_Audience_Goal_KPI_Strategy
   var CAMPS = {
     Google: [
-      '2026_Biuty_App_Google_UAC_Install_AllUsers_Install_CPI_Prospecting',
-      '2026_Biuty_Shop_Google_Search_Purchase_Brand_Purchase_CPP_Prospecting',
-      '2026_Biuty_Shop_Google_PMax_Clicks_Generic_Clicks_CPC_Prospecting',
-      '2026_Biuty_Lead_Google_Search_Lead_HighIntent_Lead_CPL_Prospecting'
+      '2026_DBD_App_Google_UAC_Install_AllUsers_Install_CPI_Prospecting',
+      '2026_DBD_Shop_Google_Search_Purchase_Brand_Purchase_CPP_Prospecting',
+      '2026_DBD_Shop_Google_PMax_Clicks_Generic_Clicks_CPC_Prospecting',
+      '2026_DBD_Lead_Google_Search_Lead_HighIntent_Lead_CPL_Prospecting'
     ],
     Meta: [
-      '2026_Biuty_App_Meta_Feed_Install_Lookalike_Install_CPI_Prospecting',
-      '2026_Biuty_Brand_Meta_Reels_Reach_Broad_Reach_CPM_Prospecting',
-      '2026_Biuty_Shop_Meta_Feed_Purchase_Retarget_Purchase_CPP_Retargeting',
-      '2026_Biuty_Chat_Meta_Feed_Message_Broad_Clicks_CPC_Prospecting',
-      '2026_Biuty_App_Meta_Feed_Retention_Existing_Login_CPA_Retargeting'
+      '2026_DBD_App_Meta_Feed_Install_Lookalike_Install_CPI_Prospecting',
+      '2026_DBD_Brand_Meta_Reels_Reach_Broad_Reach_CPM_Prospecting',
+      '2026_DBD_Shop_Meta_Feed_Purchase_Retarget_Purchase_CPP_Retargeting',
+      '2026_DBD_Chat_Meta_Feed_Message_Broad_Clicks_CPC_Prospecting',
+      '2026_DBD_App_Meta_Feed_Retention_Existing_Login_CPA_Retargeting'
     ],
     TikTok: [
-      '2026_Biuty_App_TikTok_InFeed_Install_Broad_Install_CPI_Prospecting',
-      '2026_Biuty_Brand_TikTok_TopView_Views_Broad_Views_CPV_Prospecting',
-      '2026_Biuty_Shop_TikTok_Shop_Purchase_Broad_Purchase_CPP_LiveSelling'
+      '2026_DBD_App_TikTok_InFeed_Install_Broad_Install_CPI_Prospecting',
+      '2026_DBD_Brand_TikTok_TopView_Views_Broad_Views_CPV_Prospecting',
+      '2026_DBD_Shop_TikTok_Shop_Purchase_Broad_Purchase_CPP_LiveSelling'
     ],
     LinkedIn: [
-      '2026_Biuty_SaaS_LinkedIn_Sponsored_Leads_JobTitle_Lead_CPL_Prospecting'
+      '2026_DBD_SaaS_LinkedIn_Sponsored_Leads_JobTitle_Lead_CPL_Prospecting'
     ],
     Shopee: [
-      '2026_Biuty_Shop_Shopee_Search_Purchase_Intent_Purchase_CPP_Prospecting',
-      '2026_Biuty_Shop_Shopee_Discovery_Clicks_Broad_Clicks_CPC_Prospecting'
+      '2026_DBD_Shop_Shopee_Search_Purchase_Intent_Purchase_CPP_Prospecting',
+      '2026_DBD_Shop_Shopee_Discovery_Clicks_Broad_Clicks_CPC_Prospecting'
     ],
     YouTube: [
-      '2026_Biuty_Brand_YouTube_Organic_Views_Subscribers_Views_Organic_Content',
-      '2026_Biuty_Creator_YouTube_Organic_Views_Fans_Views_Organic_Content'
+      '2026_DBD_Brand_YouTube_Organic_Views_Subscribers_Views_Organic_Content',
+      '2026_DBD_Creator_YouTube_Organic_Views_Fans_Views_Organic_Content'
     ]
   };
   var ALL = [].concat(CAMPS.Google, CAMPS.Meta, CAMPS.TikTok, CAMPS.LinkedIn, CAMPS.Shopee, CAMPS.YouTube);
@@ -235,7 +235,7 @@ function build(opts) {
     ['Jawa Barat', 'DKI Jakarta', 'Jawa Timur', 'Jawa Tengah', 'Bali', 'Sumatera Utara', 'Banten', 'Singapore', 'Malaysia']);
   tabs['Creative Report'] = breakdownTab('Ad name',
     ['Serum Hero 15s', 'Sunscreen UGC', 'Bundle Promo Static', 'Lip Cream Demo', 'Live Selling Cut'],
-    {campaign: ['2026_Biuty_Shop_Meta_Feed_Purchase_Retarget_Purchase_CPP_Retargeting', '2026_Biuty_Shop_TikTok_Shop_Purchase_Broad_Purchase_CPP_LiveSelling']});
+    {campaign: ['2026_DBD_Shop_Meta_Feed_Purchase_Retarget_Purchase_CPP_Retargeting', '2026_DBD_Shop_TikTok_Shop_Purchase_Broad_Purchase_CPP_LiveSelling']});
 
   // Campaign grouping (label -> campaign).
   var grp = [['Campaign', 'Campaign Name']];

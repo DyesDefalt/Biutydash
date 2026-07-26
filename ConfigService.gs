@@ -1,6 +1,9 @@
-// Biuty Dash - Config storage.
+// Databridge Dash - Config storage.
 // Document Properties cap each value at ~9KB, so the config JSON is chunked
 // across biutydash_cfg_0..n with a chunk count in biutydash_cfg_meta.
+// The biutydash_* property keys predate the Databridge Dash rebrand and stay
+// unchanged on purpose: they are invisible to users, and renaming them would
+// orphan the saved config of every existing install.
 
 var CFG_PREFIX = 'biutydash_cfg_';
 var CFG_META = 'biutydash_cfg_meta';

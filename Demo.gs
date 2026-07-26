@@ -1,4 +1,4 @@
-// Biuty Dash - demo data generator.
+// Databridge Dash - demo data generator.
 // Creates "Demo ..." tabs with 60 days of realistic, deterministic sample data
 // (seeded RNG, so screenshots are reproducible) and points the dashboard
 // config at them. Lets a new buyer see a working dashboard in one click.
@@ -14,7 +14,7 @@ function insertDemoData() {
     ui.ButtonSet.OK_CANCEL);
   if (answer !== ui.Button.OK) return;
   buildDemoTabs_();
-  ui.alert('Demo data ready', 'Open Biuty Dash > Open Dashboard to see it. ' +
+  ui.alert('Demo data ready', 'Open Databridge Dash > Open Dashboard to see it. ' +
     'Reconfigure your own tabs from the sidebar whenever you are ready.', ui.ButtonSet.OK);
 }
 

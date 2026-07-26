@@ -1,4 +1,4 @@
-// Biuty Dash - Data reading, normalization, auto-detection.
+// Databridge Dash - Data reading, normalization, auto-detection.
 // Reads configured sheet tabs, maps columns to canonical roles per source type,
 // normalizes dates to yyyy-MM-dd and numbers to floats, and returns a compact
 // array payload the dashboard consumes client-side.

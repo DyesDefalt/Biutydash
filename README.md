@@ -1,6 +1,6 @@
-# BiutyDash
+# Databridge Dash
 
-Version 1.0.0
+Version 2.0.0. A [DataBridge.id](https://databridge.id) product.
 
 An interactive, multi-platform ads dashboard that runs inside Google Sheets.
 Reads the daily exports you already download (Google, Meta, TikTok, LinkedIn,
@@ -58,8 +58,8 @@ node dev/test_dataservice.js   # runs the real .gs code against fixture tabs, wr
 node dev/test_ui.js            # headless dashboard + sidebar checks per template (needs a Chromium binary)
 node dev/server.js             # serve repo, then open http://localhost:8787/dev/mock.html
 node dev/qa_scan.js            # ship gate: AI-writing tells, dashes, emoji in shipped files
-node dev/make_sample_xlsx.js   # build product/BiutyDash-Sample-Data.xlsx (needs: npm install)
-node dev/package.js            # build dist/BiutyDash-v<version>.zip (regenerates the sample workbook)
+node dev/make_sample_xlsx.js   # build product/DatabridgeDash-Sample-Data.xlsx (needs: npm install)
+node dev/package.js            # build dist/Databridge-Dash-v<version>.zip (regenerates the sample workbook)
 ```
 
 `dev/mock.html` runs the full dashboard in a browser against fixture data with

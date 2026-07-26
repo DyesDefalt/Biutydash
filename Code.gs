@@ -1,15 +1,15 @@
-// Biuty Dash - Google Sheets Ad Dashboard Add-on
+// Databridge Dash - Google Sheets Ad Dashboard Add-on. A DataBridge.id product.
 // Entry points: menu, UI launchers, HTML templating, AI proxy.
 // Data processing lives in DataService.gs; config storage in ConfigService.gs.
 
-var BIUTYDASH_VERSION = '1.0.0';
+var DATABRIDGE_DASH_VERSION = '2.0.0';
 // Optional: URL of a public JSON file like {"latest":"1.1.0"} used to tell
 // buyers a newer build exists. Leave empty to disable the check.
 var UPDATE_INFO_URL = '';
 
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu('Biuty Dash')
+    .createMenu('Databridge Dash')
     .addItem('Open Sidebar', 'showSidebar')
     .addItem('Open Dashboard', 'showDashboard')
     .addItem('Insert Demo Data', 'insertDemoData')
@@ -19,14 +19,14 @@ function onOpen() {
 
 // Compares this copy's version against the published one. Silent on any error.
 function getUpdateInfo() {
-  if (!UPDATE_INFO_URL) return {updateAvailable: false, current: BIUTYDASH_VERSION};
+  if (!UPDATE_INFO_URL) return {updateAvailable: false, current: DATABRIDGE_DASH_VERSION};
   try {
     var json = JSON.parse(UrlFetchApp.fetch(UPDATE_INFO_URL, {muteHttpExceptions: true}).getContentText());
     var latest = String(json.latest || '');
-    var newer = latest && latest.localeCompare(BIUTYDASH_VERSION, undefined, {numeric: true}) > 0;
-    return {updateAvailable: newer, latest: latest, current: BIUTYDASH_VERSION};
+    var newer = latest && latest.localeCompare(DATABRIDGE_DASH_VERSION, undefined, {numeric: true}) > 0;
+    return {updateAvailable: newer, latest: latest, current: DATABRIDGE_DASH_VERSION};
   } catch (e) {
-    return {updateAvailable: false, current: BIUTYDASH_VERSION};
+    return {updateAvailable: false, current: DATABRIDGE_DASH_VERSION};
   }
 }
 
@@ -59,7 +59,7 @@ function include(filename) {
 
 function showSidebar() {
   var html = HtmlService.createTemplateFromFile('sidebar').evaluate()
-    .setTitle('Biuty Dash')
+    .setTitle('Databridge Dash')
     .setWidth(320);
   SpreadsheetApp.getUi().showSidebar(html);
 }
@@ -68,11 +68,11 @@ function showDashboard() {
   var html = HtmlService.createTemplateFromFile('dashboard').evaluate()
     .setWidth(1400)
     .setHeight(900);
-  SpreadsheetApp.getUi().showModelessDialog(html, 'Biuty Dash');
+  SpreadsheetApp.getUi().showModelessDialog(html, 'Databridge Dash');
 }
 
 function showAISettings() {
-  var html = HtmlService.createHtmlOutputFromFile('setApiKey')
+  var html = HtmlService.createTemplateFromFile('setApiKey').evaluate()
     .setWidth(450)
     .setHeight(500);
   SpreadsheetApp.getUi().showModalDialog(html, 'AI Settings');

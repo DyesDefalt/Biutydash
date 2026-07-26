@@ -1,4 +1,4 @@
-// Dev-only: deploy the BiutyDash Apps Script project into a Google Sheet via
+// Dev-only: deploy the Databridge Dash Apps Script project into a Google Sheet via
 // the Maton API gateway (https://api.maton.ai). Never shipped to buyers.
 //
 // Auth: set MATON_API_KEY (or the legacy MATON_KEY) to your Maton key. The key
@@ -79,7 +79,7 @@ async function call(method, url, body) {
     const parent = get('--parent');
     if (!parent) throw new Error('Pass --parent <spreadsheetId> or --script <scriptId>');
     console.log('Creating bound script project on ' + parent + ' ...');
-    const proj = await call('POST', BASE + '/projects', {title: 'Biuty Dash', parentId: parent});
+    const proj = await call('POST', BASE + '/projects', {title: 'Databridge Dash', parentId: parent});
     scriptId = proj.scriptId;
     console.log('Created scriptId: ' + scriptId);
     console.log('Reuse it next time with: --script ' + scriptId);

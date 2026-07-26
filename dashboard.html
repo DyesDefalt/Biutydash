@@ -934,8 +934,10 @@ function toggleSection(id) {
 // A section shows when the buyer has not hidden it (display.sections), the
 // active vertical does not hide it (vertical.sections), and its data is present.
 // The per-section dataGate() in the registry covers the data-presence half.
+// An explicit buyer choice in either direction beats the vertical default.
 function sectionEnabled(id) {
   if (G.sectionOverrides[id] === false) return false;
+  if (G.sectionOverrides[id] === true) return true;
   if (G.vertical.sections && G.vertical.sections[id] === false) return false;
   return true;
 }
@@ -1081,13 +1083,19 @@ function buildFilterDrawer() {
   sel.innerHTML = Object.keys(camps).sort().map(function(c) {
     return '<option value="' + BD.esc(c) + '">' + BD.esc(c) + '</option>';
   }).join('');
-  if (G.tomSelect) G.tomSelect.destroy();
+  var prevSel = [];
+  if (G.tomSelect) {
+    prevSel = G.tomSelect.getValue() || [];
+    G.tomSelect.destroy();
+  }
   G.tomSelect = new TomSelect('#campaignSelect', {
     plugins: ['remove_button'],
     maxItems: null,
     maxOptions: 2000,
     onChange: function() { update(); }
   });
+  // Restore the previous selection silently so a rebuild keeps the filter.
+  if (prevSel.length && G.tomSelect.setValue) G.tomSelect.setValue(prevSel, true);
   document.getElementById('clearCampaigns').addEventListener('click', function() {
     G.tomSelect.clear();
   });
@@ -1306,10 +1314,12 @@ function uniqueDimValues(name) {
 function buildPillGroup(containerId, values, stateObj) {
   var el = document.getElementById(containerId);
   if (!el) return;
+  // Seed active states from the live filter state so a drawer rebuild (data
+  // refresh, settings save) never shows "All" while a filter still applies.
   var html = values.map(function(v) {
-    return '<button class="pill" data-v="' + BD.esc(v) + '">' + BD.esc(v) + '</button>';
+    return '<button class="pill' + (stateObj[v] ? ' active' : '') + '" data-v="' + BD.esc(v) + '">' + BD.esc(v) + '</button>';
   }).join('');
-  html += '<button class="pill active" data-v="__all__">All</button>';
+  html += '<button class="pill' + (anyKeys(stateObj) ? '' : ' active') + '" data-v="__all__">All</button>';
   el.innerHTML = html;
   el.querySelectorAll('.pill').forEach(function(p) {
     p.addEventListener('click', function() {
@@ -2108,9 +2118,12 @@ function campaignTableRows(sets) {
   sets.ads.forEach(function(r) {
     var k = r.platform + '|||' + r.campaign;
     var g = groups[k] || (groups[k] = {platform: r.platform, campaign: r.campaign, key: r.key, goal: r.goal,
-      cost: 0, impressions: 0, clicks: 0, views: 0, engagements: 0});
+      cost: 0, impressions: 0, clicks: 0, views: 0, engagements: 0,
+      installs: 0, purchases: 0, webPurchases: 0, conversions: 0});
     g.cost += r.cost || 0; g.impressions += r.impressions || 0; g.clicks += r.clicks || 0;
     g.views += r.views || 0; g.engagements += r.engagements || 0;
+    g.installs += r.installs || 0; g.purchases += r.purchases || 0;
+    g.webPurchases += r.webPurchases || 0; g.conversions += r.conversions || 0;
   });
   return Object.keys(groups).map(function(k) {
     var g = groups[k];
@@ -2633,7 +2646,7 @@ function computeAlerts(sets, agg, prev) {
     campRowsOf(prev.sets).forEach(function(r) { prevByKey[r.platform + '|||' + r.campaign] = r; });
   }
   rows.forEach(function(r) {
-    var convs = (r.mmp_installs || 0) + (r.mmp_purchases || 0) + (r.web_purchases || 0);
+    var convs = campaignConvs(r);
     var material = totalSpend && r.cost >= totalSpend * 0.05;
     if (!material) return;
     var shortName = r.campaign.length > 55 ? r.campaign.slice(0, 55) + '...' : r.campaign;
@@ -2649,7 +2662,7 @@ function computeAlerts(sets, agg, prev) {
     }
     if (prevByKey && convs) {
       var pr = prevByKey[r.platform + '|||' + r.campaign];
-      var prevConvs = pr ? (pr.mmp_installs || 0) + (pr.mmp_purchases || 0) + (pr.web_purchases || 0) : 0;
+      var prevConvs = pr ? campaignConvs(pr) : 0;
       if (pr && pr.cost > 0 && prevConvs) {
         var cpa = r.cost / convs, prevCpa = pr.cost / prevConvs;
         var ratio = prevCpa ? cpa / prevCpa : 0;
@@ -2664,6 +2677,15 @@ function computeAlerts(sets, agg, prev) {
   var sevRank = {critical: 0, warning: 1, info: 2};
   alerts.sort(function(a, b) { return sevRank[a.severity] - sevRank[b.severity]; });
   return alerts;
+}
+
+// Conversions for one joined campaign row: attribution-tool outcomes when the
+// campaign has them, else the ad platform's own conversion columns (ads-only
+// setups have no mmp/web rows at all; never sum both or routing double-counts).
+function campaignConvs(r) {
+  var joined = (r.mmp_installs || 0) + (r.mmp_purchases || 0) + (r.web_purchases || 0);
+  if (joined) return joined;
+  return (r.installs || 0) + (r.purchases || 0) + (r.webPurchases || 0) + (r.conversions || 0);
 }
 
 function alertCardHtml(a, compact) {
@@ -2731,7 +2753,7 @@ function platformCardRows(sets) {
     p.campaigns++;
     p.cost += r.cost || 0; p.impressions += r.impressions || 0; p.clicks += r.clicks || 0;
     p.revenue += r.mmp_revenue || 0;
-    p.conv += (r.mmp_installs || 0) + (r.mmp_purchases || 0) + (r.web_purchases || 0);
+    p.conv += campaignConvs(r);
   });
   return Object.keys(by).map(function(k) {
     var p = by[k];
@@ -3018,6 +3040,7 @@ function saveDisplaySettings() {
     status.style.color = 'var(--positive)';
     status.textContent = 'Saved.';
     buildLayout();
+    setupAIWidget();
     update();
   }).withFailureHandler(function(e) {
     status.style.color = 'var(--negative)';

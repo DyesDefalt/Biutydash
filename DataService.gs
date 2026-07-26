@@ -562,11 +562,21 @@ function appendManualRow(entry) {
 
     var campaign = String(entry.campaign || '').trim();
     if (!campaign) return {ok: false, error: 'Campaign name is required.'};
+    // A leading = or + would be stored as a live formula; force literal text.
+    if (/^[=+]/.test(campaign)) campaign = "'" + campaign;
     var dateStr = String(entry.date || '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return {ok: false, error: 'Date must be yyyy-mm-dd.'};
-    var p = dateStr.split('-');
-    var dateVal = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
-    if (isNaN(dateVal.getTime())) return {ok: false, error: 'Date is not valid.'};
+    // Parse in the spreadsheet's timezone: Sheets renders instants in the
+    // spreadsheet tz, while new Date() would use the script tz and shift the
+    // day for buyers west of it.
+    var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'Etc/GMT';
+    var dateVal;
+    try {
+      dateVal = Utilities.parseDate(dateStr, tz, 'yyyy-MM-dd');
+    } catch (pe) {
+      dateVal = new Date(dateStr + 'T00:00:00');
+    }
+    if (!dateVal || isNaN(dateVal.getTime())) return {ok: false, error: 'Date is not valid.'};
 
     var row = headers.map(function() { return ''; });
     var placed = 0;

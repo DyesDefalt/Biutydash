@@ -160,7 +160,7 @@ function dashFor(vertical, sections, aiOn, payloadOverride) {
       function runner(){var ok=function(){},er=function(){};var api={
         withSuccessHandler:function(f){ok=f;return api;},withFailureHandler:function(f){er=f;return api;},
         getDashboardData:function(){setTimeout(function(){ok(P);},0);},getConfig:function(){ok(P.config);},saveConfig:function(){ok();},
-        askAI:function(){},showDashboard:function(){},showAISettings:function(){},getSheetNames:function(){ok([]);},
+        askAI:function(){},showDashboard:function(){},showSidebar:function(){},showAISettings:function(){},getSheetNames:function(){ok([]);},
         getSheetHeaders:function(){ok([]);},getCampaignSamples:function(){ok([]);},autoDetectSource:function(){ok(null);},
         checkLicense:function(){ok({skipped:true});},getUpdateInfo:function(){ok({updateAvailable:false});},
         hasAISettings:function(){ok(${aiOn ? 'true' : 'false'});},aiClassifyGoals:function(){ok({});},

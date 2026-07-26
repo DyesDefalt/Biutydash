@@ -48,7 +48,8 @@ const sandbox = {
       // fixture Dates are constructed in local time; yyyy-MM-dd only
       const p = n => String(n).padStart(2, '0');
       return date.getFullYear() + '-' + p(date.getMonth() + 1) + '-' + p(date.getDate());
-    }
+    },
+    parseDate: (s, tz, fmt) => new Date(s + 'T00:00:00')
   },
   HtmlService: {}, UrlFetchApp: {}
 };

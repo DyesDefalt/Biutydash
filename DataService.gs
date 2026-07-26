@@ -113,11 +113,11 @@ function getDashboardData() {
   }
   var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'Etc/GMT';
   var out = {
-    ads: {cols: [], rows: []},
-    mmp: {cols: [], rows: []},
-    web: {cols: [], rows: []},
-    store: {cols: [], rows: []},
-    breakdown: {cols: [], rows: []},
+    ads: {cols: [], rows: [], fixed: SOURCE_ROLES.ads.length + 1},
+    mmp: {cols: [], rows: [], fixed: SOURCE_ROLES.mmp.length},
+    web: {cols: [], rows: [], fixed: SOURCE_ROLES.web.length},
+    store: {cols: [], rows: [], fixed: SOURCE_ROLES.store.length},
+    breakdown: {cols: [], rows: [], fixed: SOURCE_ROLES.breakdown.length + 2},
     groupings: [],
     config: config,
     meta: {adRows: 0, mmpRows: 0, webRows: 0, storeRows: 0, breakdownRows: 0, groupCount: 0, sheetsUsed: 0,
@@ -141,6 +141,9 @@ function getDashboardData() {
     // Breakdown rows lead with kind + platform so multiple kinds/platforms coexist.
     if (type === 'breakdown') cols = ['kind', 'platform'].concat(cols);
     out[type].cols = cols;
+    // Count of leading fixed columns (prefixes + canonical roles). The client
+    // slices extra metrics at this offset instead of hardcoding role counts.
+    out[type].fixed = cols.length - extrasByType[type].length;
   });
 
   config.sources.forEach(function(src) {
@@ -515,4 +518,103 @@ function autoDetectSource(sheetName) {
     columnMap: detectColumnMap_(headers, det.sourceType),
     dateFormat: 'auto'
   };
+}
+
+// --- Manual data entry (Data Entry view) ---
+
+// Allowlist: a row may only be written to a tab that is configured as an ads
+// source, so the dialog can never write into arbitrary tabs.
+function manualEntrySource_(sheetName) {
+  var config = getConfig();
+  if (!config || !config.sources) return null;
+  for (var i = 0; i < config.sources.length; i++) {
+    var src = config.sources[i];
+    if (src.name === sheetName && (src.sourceType || 'ads') === 'ads') return src;
+  }
+  return null;
+}
+
+// entry = {sheetName, date:'yyyy-mm-dd', campaign, impressions, clicks, cost,
+// conversions, revenue}. Metric keys match ads roles; unmapped roles are
+// skipped. Builds a full-width row from the live header row so column drift
+// can never shift values into the wrong column.
+function appendManualRow(entry) {
+  try {
+    if (!entry || typeof entry !== 'object' || !entry.sheetName) {
+      return {ok: false, error: 'Missing entry data.'};
+    }
+    var src = manualEntrySource_(String(entry.sheetName));
+    if (!src) return {ok: false, error: 'Sheet "' + entry.sheetName + '" is not a configured ads source.'};
+    var colMap = src.columnMap || {};
+    if (!colMap.date || !colMap.campaign) {
+      return {ok: false, error: 'Map the date and campaign columns for this source in the sidebar first.'};
+    }
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(src.name);
+    if (!sheet) return {ok: false, error: 'Sheet "' + src.name + '" not found.'};
+    var lastCol = sheet.getLastColumn();
+    if (!lastCol) return {ok: false, error: 'Sheet "' + src.name + '" has no header row.'};
+    var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
+    var dIdx = headers.indexOf(colMap.date);
+    var cIdx = headers.indexOf(colMap.campaign);
+    if (dIdx === -1 || cIdx === -1) {
+      return {ok: false, error: 'The mapped date or campaign column no longer exists in the sheet.'};
+    }
+
+    var campaign = String(entry.campaign || '').trim();
+    if (!campaign) return {ok: false, error: 'Campaign name is required.'};
+    var dateStr = String(entry.date || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return {ok: false, error: 'Date must be yyyy-mm-dd.'};
+    var p = dateStr.split('-');
+    var dateVal = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    if (isNaN(dateVal.getTime())) return {ok: false, error: 'Date is not valid.'};
+
+    var row = headers.map(function() { return ''; });
+    var placed = 0;
+    ['impressions', 'clicks', 'cost', 'conversions', 'revenue'].forEach(function(field) {
+      if (entry[field] === undefined || entry[field] === null || entry[field] === '') return;
+      if (!colMap[field]) return;
+      var idx = headers.indexOf(colMap[field]);
+      if (idx === -1) return;
+      var n = parseNum_(entry[field]);
+      row[idx] = n < 0 ? 0 : n;
+      placed++;
+    });
+    if (!placed) return {ok: false, error: 'Enter at least one metric value.'};
+    row[dIdx] = dateVal;
+    row[cIdx] = campaign;
+    sheet.appendRow(row);
+    return {ok: true, sheet: src.name, rowIndex: sheet.getLastRow()};
+  } catch (e) {
+    return {ok: false, error: wrapStorageError_(e).message};
+  }
+}
+
+// Last N data rows of a configured ads source, newest first, dates normalized.
+function getRecentRows(sheetName, limit) {
+  try {
+    var src = manualEntrySource_(String(sheetName || ''));
+    if (!src) return {ok: false, error: 'Sheet "' + sheetName + '" is not a configured ads source.'};
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(src.name);
+    if (!sheet) return {ok: false, error: 'Sheet "' + src.name + '" not found.'};
+    var lastCol = sheet.getLastColumn();
+    var lastRow = sheet.getLastRow();
+    if (!lastCol || lastRow < 1) return {ok: true, headers: [], rows: []};
+    var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
+    var n = Math.max(1, Math.min(parseInt(limit, 10) || 10, 50));
+    var count = Math.min(lastRow - 1, n);
+    if (count <= 0) return {ok: true, headers: headers, rows: []};
+    var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'Etc/GMT';
+    var rows = sheet.getRange(lastRow - count + 1, 1, count, lastCol).getValues().map(function(r) {
+      return r.map(function(v) {
+        if (Object.prototype.toString.call(v) === '[object Date]') {
+          return isNaN(v.getTime()) ? '' : Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+        }
+        return v === null || v === undefined ? '' : v;
+      });
+    });
+    rows.reverse();
+    return {ok: true, headers: headers, rows: rows};
+  } catch (e) {
+    return {ok: false, error: wrapStorageError_(e).message};
+  }
 }

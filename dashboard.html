@@ -739,10 +739,18 @@ function finalizeExtras_(a, keys) {
   });
 }
 
+// Extra-metric column names start where the payload's fixed columns end. The
+// server sends that count as .fixed; the literals are a fallback for a stale
+// payload produced by a pre-2.0 DataService.
+function extraCols_(block, fallback) {
+  block = block || {};
+  return (block.cols || []).slice(block.fixed || fallback);
+}
+
 function aggregate(sets) {
   var a = {_avg: {}};
   ADS_SUM.forEach(function(k) { a[k] = 0; });
-  var adsExtras = (G.raw.ads.cols || []).slice(1 + 13); // after platform + fixed roles
+  var adsExtras = extraCols_(G.raw.ads, 14); // after platform + fixed roles
   sets.ads.forEach(function(r) {
     ADS_SUM.forEach(function(k) { a[k] += r[k] || 0; });
     adsExtras.forEach(function(k) { accumulateExtra_(a, k, r[k]); });
@@ -750,7 +758,7 @@ function aggregate(sets) {
   finalizeExtras_(a, adsExtras);
 
   MMP_SUM.forEach(function(k) { a['mmp_' + (k === 'purchasesTotal' ? 'purchases' : k)] = 0; });
-  var mmpExtras = (G.raw.mmp.cols || []).slice(16).map(function(k) { return 'mmp_' + k; });
+  var mmpExtras = extraCols_(G.raw.mmp, 16).map(function(k) { return 'mmp_' + k; });
   var arpuVals = [], dmVals = [];
   sets.mmp.forEach(function(r) {
     MMP_SUM.forEach(function(k) { a['mmp_' + (k === 'purchasesTotal' ? 'purchases' : k)] += r[k] || 0; });
@@ -763,7 +771,7 @@ function aggregate(sets) {
   a.mmp_dauMau = dmVals.length ? dmVals.reduce(function(s, x) { return s + x; }, 0) / dmVals.length : 0;
 
   WEB_SUM.forEach(function(k) { a['web_' + k] = 0; });
-  var webExtras = (G.raw.web.cols || []).slice(6).map(function(k) { return 'web_' + k; });
+  var webExtras = extraCols_(G.raw.web, 6).map(function(k) { return 'web_' + k; });
   sets.web.forEach(function(r) {
     WEB_SUM.forEach(function(k) { a['web_' + k] += r[k] || 0; });
     webExtras.forEach(function(k) { accumulateExtra_(a, k, r[k.slice(4)]); });
@@ -771,7 +779,7 @@ function aggregate(sets) {
   finalizeExtras_(a, webExtras);
 
   STORE_SUM.forEach(function(k) { a['store_' + k] = 0; });
-  var storeExtras = ((G.raw.store || {}).cols || []).slice(7).map(function(k) { return 'store_' + k; });
+  var storeExtras = extraCols_(G.raw.store, 7).map(function(k) { return 'store_' + k; });
   (sets.store || []).forEach(function(r) {
     STORE_SUM.forEach(function(k) { a['store_' + k] += r[k] || 0; });
     storeExtras.forEach(function(k) { accumulateExtra_(a, k, r[k.slice(6)]); });

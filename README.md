@@ -22,6 +22,7 @@ Buyers: read `product/BUYER-GUIDE.md`. This file covers the codebase.
 | `License.gs` | yes | Optional Gumroad license check (disabled until a product id is set) |
 | `Demo.gs` | yes | Seeded demo data generator plus demo configuration |
 | `js_shared.html` | yes | Shared client JS: campaign key join, goal parser, formula engine, aggregation safety, vertical presets |
+| `styles_shared.html` | yes | Shared design system: fonts, color/type/space tokens, dark and light themes |
 | `geo_data.html` | yes | Bundled low-resolution GeoJSON (world countries + Indonesia provinces) for the geolocation map |
 | `sidebar.html` | yes | Config wizard: Sources, Fields, Display, Actions |
 | `dashboard.html` | yes | The dashboard (Chart.js, Tom Select, dark and light themes) |

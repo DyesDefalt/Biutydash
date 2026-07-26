@@ -6,7 +6,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const SHIPPED = ['Code.gs', 'ConfigService.gs', 'DataService.gs', 'License.gs', 'Demo.gs',
-  'js_shared.html', 'sidebar.html', 'dashboard.html', 'setApiKey.html', 'README.md'];
+  'js_shared.html', 'styles_shared.html', 'sidebar.html', 'dashboard.html', 'setApiKey.html', 'README.md'];
 // geo_data.html is generated GeoJSON (place names + numbers); exclude from the
 // prose ship-gate to avoid false positives on foreign place names.
 const SKIP_EXT = {'.xlsx': 1, '.png': 1, '.jpg': 1, '.jpeg': 1, '.gif': 1, '.pdf': 1, '.zip': 1};

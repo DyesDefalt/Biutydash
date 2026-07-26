@@ -11,7 +11,7 @@ const version = (fs.readFileSync(path.join(ROOT, 'Code.gs'), 'utf8')
   .match(/DATABRIDGE_DASH_VERSION = '([^']+)'/) || [])[1] || '0.0.0';
 
 const APP_FILES = ['appsscript.json', 'Code.gs', 'ConfigService.gs', 'DataService.gs',
-  'License.gs', 'Demo.gs', 'js_shared.html', 'geo_data.html', 'sidebar.html', 'dashboard.html', 'setApiKey.html'];
+  'License.gs', 'Demo.gs', 'js_shared.html', 'styles_shared.html', 'geo_data.html', 'sidebar.html', 'dashboard.html', 'setApiKey.html'];
 const DOC_FILES = [
   ['product/INSTALL.md', 'INSTALL.md'],
   ['product/BUYER-GUIDE.md', 'BUYER-GUIDE.md'],

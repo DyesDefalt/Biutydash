@@ -123,6 +123,7 @@ const CHROME = findChrome();
 const dashHtml = fs.readFileSync(path.join(ROOT, 'dashboard.html'), 'utf8');
 const sideHtml = fs.readFileSync(path.join(ROOT, 'sidebar.html'), 'utf8');
 const sharedHtml = fs.readFileSync(path.join(ROOT, 'js_shared.html'), 'utf8');
+const stylesHtml = fs.readFileSync(path.join(ROOT, 'styles_shared.html'), 'utf8');
 const geoHtml = fs.readFileSync(path.join(ROOT, 'geo_data.html'), 'utf8');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'dbdash-ui-'));
 
@@ -163,6 +164,7 @@ function dashFor(vertical, sections, aiOn) {
     })();
   </script>`;
   let html = dashHtml.replace(/<\?!=\s*include\('js_shared'\)\s*\?>/, sharedHtml)
+    .replace(/<\?!=\s*include\('styles_shared'\)\s*\?>/, stylesHtml)
     .replace(/<\?!=\s*include\('geo_data'\)\s*\?>/, geoHtml);
   return html.replace(/<head>/i, '<head>' + stub);
 }
@@ -257,7 +259,8 @@ if (!CHROME) {
       hasAISettings:function(){ok(false);},showDashboard:function(){},showAISettings:function(){},aiClassifyGoals:function(){ok({});}};return api;}
     Object.defineProperty(window.google.script,'run',{get:runner});
     window.addEventListener('error',function(e){window.__err=e.message;});})();</script>`;
-  let sHtml = sideHtml.replace(/<\?!=\s*include\('js_shared'\)\s*\?>/, sharedHtml);
+  let sHtml = sideHtml.replace(/<\?!=\s*include\('js_shared'\)\s*\?>/, sharedHtml)
+    .replace(/<\?!=\s*include\('styles_shared'\)\s*\?>/, stylesHtml);
   sHtml = sHtml.replace(/<head>/i, '<head>' + sideStub).replace(/<\/body>/i, verify + '</body>');
   const sdom = dumpDom(sHtml);
   const rm = sdom.match(/id="__r">([\s\S]*?)<\/div>/);

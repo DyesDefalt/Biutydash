@@ -39,6 +39,7 @@ below, then paste in the content of the matching file from `apps-script/`:
 | `License` | Script | License.gs |
 | `Demo` | Script | Demo.gs |
 | `js_shared` | HTML | js_shared.html |
+| `styles_shared` | HTML | styles_shared.html |
 | `geo_data` | HTML | geo_data.html |
 | `sidebar` | HTML | sidebar.html |
 | `dashboard` | HTML | dashboard.html |

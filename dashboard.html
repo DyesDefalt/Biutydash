@@ -8,22 +8,11 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.min.css">
 <?!= include('js_shared') ?>
 <?!= include('geo_data') ?>
+<?!= include('styles_shared') ?>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{
-  --accent:#0d9488;--accent-soft:rgba(13,148,136,.12);
-  --bg:#0b0f19;--card:#131726;--card-border:#232838;--input-bg:#0f1320;
-  --text:#e2e8f0;--muted:#9daebe;--label:#8494a8;--grid:#1e2536;
-  --green:#10b981;--amber:#f59e0b;--red:#ef4444;--blue:#3b82f6;
-  --radius:12px;--shadow:0 1px 3px rgba(0,0,0,.3)
-}
-html[data-theme="light"]{
-  --bg:#f1f5f9;--card:#ffffff;--card-border:#e2e8f0;--input-bg:#f8fafc;
-  --text:#0f172a;--muted:#42566e;--label:#526078;--grid:#e2e8f0;
-  --shadow:0 1px 3px rgba(15,23,42,.08)
-}
 html,body{height:100%}
-body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:13px;line-height:1.5}
+body{background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:13px;line-height:1.5}
 input,select,button,textarea{font-family:inherit;font-size:inherit;color:inherit}
 .lbl{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--label);font-weight:600}
 .card{background:var(--card);border:1px solid var(--card-border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
@@ -187,10 +176,6 @@ tbody tr:hover{background:var(--accent-soft)}
 
 /* Keyboard focus */
 .pill:focus-visible,.btn:focus-visible,.icon-btn:focus-visible,.chart-select:focus-visible,.date-input:focus-visible,thead th:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-
-::-webkit-scrollbar{width:8px;height:8px}
-::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:var(--card-border);border-radius:4px}
 </style>
 </head>
 <body>
@@ -250,13 +235,22 @@ var G = {
   minDate: '', maxDate: ''
 };
 
-document.documentElement.dataset.theme = G.state.theme;
-document.getElementById('themeBtn').textContent = G.state.theme === 'dark' ? 'Dark' : 'Light';
+// The button names the theme you would switch TO, not the current one.
+function applyTheme(t, persist) {
+  G.state.theme = t;
+  document.documentElement.dataset.theme = t;
+  var btn = document.getElementById('themeBtn');
+  if (btn) {
+    var target = t === 'dark' ? 'light' : 'dark';
+    btn.textContent = target === 'light' ? 'Light' : 'Dark';
+    btn.title = 'Switch to ' + target + ' theme';
+    btn.setAttribute('aria-label', 'Switch to ' + target + ' theme');
+  }
+  if (persist) localStorage.setItem('bd_theme', t);
+}
+applyTheme(G.state.theme, false);
 document.getElementById('themeBtn').addEventListener('click', function() {
-  G.state.theme = G.state.theme === 'dark' ? 'light' : 'dark';
-  localStorage.setItem('bd_theme', G.state.theme);
-  document.documentElement.dataset.theme = G.state.theme;
-  this.textContent = G.state.theme === 'dark' ? 'Dark' : 'Light';
+  applyTheme(G.state.theme === 'dark' ? 'light' : 'dark', true);
   update();
 });
 
@@ -427,12 +421,17 @@ function initDashboard(data) {
   if (m.errors && m.errors.length) {
     document.getElementById('statusChip').textContent += ' | Warning: ' + m.errors.join('; ');
   }
+  // Seller-set default theme applies only until the user picks one themselves.
+  if (!localStorage.getItem('bd_theme') && G.display.darkDefault === false) {
+    applyTheme('light', false);
+  }
   if (G.display.accentColor) {
-    document.documentElement.style.setProperty('--accent', G.display.accentColor);
-    var c = G.display.accentColor;
-    var rgb = parseInt(c.slice(1), 16);
-    document.documentElement.style.setProperty('--accent-soft',
-      'rgba(' + ((rgb >> 16) & 255) + ',' + ((rgb >> 8) & 255) + ',' + (rgb & 255) + ',.12)');
+    var root = document.documentElement.style;
+    root.setProperty('--accent', G.display.accentColor);
+    root.setProperty('--accent-hover', G.display.accentColor);
+    root.setProperty('--accent-ink', G.display.accentColor);
+    root.setProperty('--chart-accent', G.display.accentColor);
+    root.setProperty('--accent-soft', hexA(G.display.accentColor, 0.16));
   }
 
   buildLayout();
@@ -2097,7 +2096,7 @@ function hexA(hex, a) {
   var h = String(hex).replace('#', '');
   if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
   var n = parseInt(h, 16);
-  if (isNaN(n)) return 'rgba(13,148,136,' + a.toFixed(2) + ')';
+  if (isNaN(n)) return 'rgba(37,99,235,' + a.toFixed(2) + ')';
   return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a.toFixed(2) + ')';
 }
 

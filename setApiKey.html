@@ -1,23 +1,24 @@
 <!DOCTYPE html>
 <html>
 <head>
+<?!= include('styles_shared') ?>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background: #0f1117; color: #e2e8f0; padding: 20px; font-size: 13px; }
-h2 { font-size: 16px; font-weight: 600; margin-bottom: 4px; color: #fff; }
-.sub { font-size: 11px; color: #64748b; margin-bottom: 20px; }
-label { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 6px; margin-top: 16px; }
-input, select { width: 100%; padding: 10px 12px; background: #12141c; border: 1px solid #2a2d3a; border-radius: 8px; color: #e2e8f0; font-size: 13px; outline: none; transition: border-color 0.15s; }
-input:focus, select:focus { border-color: #0d9488; box-shadow: 0 0 0 2px rgba(13,148,136,0.15); }
-.hint { font-size: 11px; color: #64748b; margin-top: 4px; }
-.btn { display: block; width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 24px; transition: background 0.15s, transform 0.1s; }
+body { font-family: var(--font-sans); background: var(--bg-canvas); color: var(--text-1); padding: 20px; font-size: var(--fs-base); }
+h2 { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+.sub { font-size: var(--fs-xs); color: var(--text-2); margin-bottom: 20px; }
+label { display: block; font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); margin-bottom: 6px; margin-top: 16px; }
+input, select { width: 100%; padding: 10px 12px; background: var(--bg-surface-2); border: 1px solid var(--border); border-radius: var(--r-sm); color: var(--text-1); font-size: var(--fs-base); outline: none; transition: border-color var(--dur-fast) var(--ease); }
+input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.hint { font-size: var(--fs-xs); color: var(--text-2); margin-top: 4px; }
+.btn { display: block; width: 100%; padding: 12px; border: none; border-radius: var(--r-sm); font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 24px; transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
 .btn:active { transform: scale(0.97); }
-.btn-primary { background: #0d9488; color: #fff; }
-.btn-primary:hover { background: #0f766e; }
-.btn-ghost { background: transparent; color: #ef4444; border: 1px solid #ef4444; margin-top: 8px; }
-.btn-ghost:hover { background: rgba(239,68,68,0.1); }
-.status { font-size: 11px; color: #22c55e; margin-top: 12px; text-align: center; display: none; }
-.err { color: #ef4444; }
+.btn-primary { background: var(--accent); color: var(--accent-contrast); }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-ghost { background: transparent; color: var(--negative); border: 1px solid var(--negative); margin-top: 8px; }
+.btn-ghost:hover { background: var(--negative-soft); }
+.status { font-size: var(--fs-xs); color: var(--positive); margin-top: 12px; text-align: center; display: none; }
+.err { color: var(--negative); }
 </style>
 </head>
 <body>

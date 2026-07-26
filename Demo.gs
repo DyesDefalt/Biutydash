@@ -174,7 +174,7 @@ function buildDemoTabs_() {
     groupingSheet: grouping,
     naming: defaultNaming(),
     customMetrics: [],
-    display: {brandName: 'Demo Brand', accentColor: '#0d9488', currency: 'Rp', locale: 'id-ID',
+    display: {brandName: 'Demo Brand', accentColor: '#2563eb', currency: 'Rp', locale: 'id-ID',
               darkDefault: true, visibleKpis: {}, appFunnel: [], webFunnel: [],
               defaultDatePreset: 'last30', vertical: 'app', labels: {}},
     savedAt: new Date().toISOString()

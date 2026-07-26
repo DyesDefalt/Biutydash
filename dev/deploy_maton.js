@@ -32,6 +32,7 @@ const FILES = [
   {name: 'License', type: 'SERVER_JS', src: 'License.gs'},
   {name: 'Demo', type: 'SERVER_JS', src: 'Demo.gs'},
   {name: 'js_shared', type: 'HTML', src: 'js_shared.html'},
+  {name: 'styles_shared', type: 'HTML', src: 'styles_shared.html'},
   {name: 'geo_data', type: 'HTML', src: 'geo_data.html'},
   {name: 'sidebar', type: 'HTML', src: 'sidebar.html'},
   {name: 'dashboard', type: 'HTML', src: 'dashboard.html'},

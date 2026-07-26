@@ -291,6 +291,8 @@ if (!CHROME) {
     applyVertical();var m={};document.querySelectorAll('[data-section]').forEach(function(cb){m[cb.dataset.section]=cb.checked;});o.s.afterApply=m;
     o.s.detailsShown=document.getElementById('verticalDetails').innerHTML.indexOf('Focus chart')>-1;
     var c=collectConfig();o.s.cv=c.display.vertical;o.s.cs=c.display.sections;o.s.cprev=c.display.comparePrevious;
+    o.s.hasNewKeys=!!(document.querySelector('[data-section="alerts"]')&&document.querySelector('[data-section="dataEntry"]')&&document.querySelector('[data-section="platformCards"]'));
+    o.s.newKeysCollected=('alerts' in c.display.sections)&&('dataEntry' in c.display.sections);
     window.__loadCfg={sources:[{name:'Meta',sourceType:'ads',platform:'Meta',columnMap:{}}],naming:{},customMetrics:[],display:{vertical:'b2b',sections:{ai:false,funnels:true},visibleKpis:{}}};
     loadConfig();o.s.lv=document.getElementById('verticalSel').value;o.s.lai=document.querySelector('[data-section="ai"]').checked;
   }catch(e){o.err=e.message;}if(window.__err)o.err=(o.err||'')+' [onerror] '+window.__err;return o;})();
@@ -316,6 +318,8 @@ if (!CHROME) {
   check('preset details: wizard shows focus chart', r.s && r.s.wizHasFocus === true, r.s && r.s.wizHasFocus);
   check('preset details: Display tab shows details', r.s && r.s.detailsShown === true, r.s && r.s.detailsShown);
   check('collect: comparePrevious captured', r.s && r.s.cprev === true, r.s && r.s.cprev);
+  check('sections: console keys present (alerts/dataEntry/platformCards)', r.s && r.s.hasNewKeys === true, r.s && r.s.hasNewKeys);
+  check('collect: console section keys round-trip', r.s && r.s.newKeysCollected === true, r.s && r.s.newKeysCollected);
 }
 
 try { fs.rmSync(TMP, {recursive: true, force: true}); } catch (e) { /* ignore */ }

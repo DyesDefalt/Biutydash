@@ -94,7 +94,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <div id="tab-start" class="tab-panel active">
   <div class="card">
     <div class="card-header"><h3>Pick your dashboard template</h3><span class="badge">Wizard</span></div>
-    <p class="hint" style="margin-bottom:10px">Answer a few questions and BiutyDash suggests the industry template that shows the right sections and metrics for your business. You can fine-tune everything afterward in the Display tab.</p>
+    <p class="hint" style="margin-bottom:10px">Answer a few questions and Databridge Dash suggests the industry template that shows the right sections and metrics for your business. You can fine-tune everything afterward in the Display tab.</p>
 
     <div class="section">
       <label>What do you mainly sell or track?</label>
@@ -277,6 +277,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 
 var SOURCE_TYPES = [['ads', 'Ad Platform / Organic'], ['mmp', 'MMP / Attribution'], ['web', 'Web Analytics'], ['store', 'Store / Commerce'], ['breakdown', 'Breakdown Report']];
 var PLATFORMS = ['Google', 'Meta', 'TikTok', 'LinkedIn', 'X', 'Microsoft Ads', 'Apple Search Ads', 'Line Ads', 'Yahoo', 'DV360', 'YouTube Organic', 'UGC', 'GA4', 'Appsflyer', 'Shopify', 'WooCommerce', 'TikTok Shop', 'Shopee', 'Custom'];
+// Must mirror DataService.gs SOURCE_ROLES. Drift guard: dev/test_ui.js Part A
+// asserts the payload's fixed-column counts against these exact lengths.
 var ROLES = {
   ads: ['date', 'campaign', 'adset', 'cost', 'impressions', 'clicks', 'views', 'engagements', 'installs', 'purchases', 'webPurchases', 'conversions', 'revenue'],
   mmp: ['date', 'campaign', 'sessions', 'installs', 'purchases', 'purchases2', 'revenue', 'arpu', 'dauMau', 'unique0', 'unique7', 'unique14', 'unique21', 'unique28', 'totalAttr', 'uninstalls'],
@@ -308,15 +310,18 @@ var KPI_KEYS = [
   ['store_orders', 'Store Orders'], ['store_revenue', 'Store Revenue'], ['store_aov', 'Average Order Value'], ['store_roas', 'Store ROAS'],
   ['installs', 'Installs (Ads)'], ['purchases', 'Purchases (Ads)'], ['revenue', 'Revenue (Ads)']
 ];
-// Dashboard section ids mirror the registry in dashboard.html buildLayout().
+// Dashboard section ids mirror the registry in dashboard.html (sectionDefs
+// plus the console-only sections: alerts, platformCards, topCampaigns,
+// dataEntry). New ids are additive and default to visible.
 var SECTION_KEYS = [
   ['funnels', 'Conversion Funnels'], ['retention', 'User Retention'], ['insights', 'Campaign Insights'],
-  ['objective', 'Breakdown Chart'], ['efficiency', 'Efficiency Metrics'],
+  ['alerts', 'Alerts'], ['objective', 'Breakdown Chart'], ['efficiency', 'Efficiency Metrics'],
+  ['platformCards', 'Platform Cards'], ['topCampaigns', 'Top Campaigns'],
   ['geo', 'Geolocation Performance'], ['age', 'Age Breakdown'], ['gender', 'Gender Breakdown'],
   ['device', 'Device / OS Breakdown'], ['placement', 'Placement Breakdown'],
   ['campaignTable', 'Campaign Breakdown'], ['adsetTable', 'Adset / Ad Group Breakdown'],
   ['creativeTable', 'Creative / Ad Breakdown'], ['productTable', 'Product Breakdown'],
-  ['dailyTable', 'Daily Breakdown'], ['ai', 'AI Assistant']
+  ['dailyTable', 'Daily Breakdown'], ['dataEntry', 'Data Entry'], ['ai', 'AI Assistant']
 ];
 var FUNNEL_OPTIONS = [
   ['impressions', 'Impressions'], ['views', 'Views'], ['engagements', 'Engagements'], ['clicks', 'Clicks'],
@@ -527,7 +532,7 @@ function extraMetricRow(idx, ei, em, headers) {
   var warn = '';
   if (em.header && (em.agg || 'sum') === 'sum' && BD.detectAgg(em.header) !== 'sum') {
     warn = '<div class="hint warn">"' + esc(em.header) + '" looks like a rate, average or unique count. ' +
-      'Summing it gives a wrong number. Pick Average or Unique count and BiutyDash aggregates it safely.</div>';
+      'Summing it gives a wrong number. Pick Average or Unique count and Databridge Dash aggregates it safely.</div>';
   } else if ((em.agg || 'sum') !== 'sum') {
     warn = '<div class="hint">' + ((em.agg === 'unique')
       ? 'Unique counts show per row only. Totals display a dash, because adding them would double-count people.'

@@ -20,7 +20,8 @@ function makeSheet(name, tab) {
         return tab.rows.slice(row - 2, row - 2 + numRows)
           .map(r => r.slice(col - 1, col - 1 + numCols));
       }
-    })
+    }),
+    appendRow: row => { tab.rows.push(row); }
   };
 }
 const sandbox = {
@@ -221,6 +222,45 @@ check('parse JSON + trailing junk (no throw)', vm.runInContext('parseModelRespon
 check('parse garbage -> null', vm.runInContext('parseModelResponse_("not json and not sse")', sandbox) === null);
 
 // --- 6. License module (fail-open) ---------------------------------------------
+// --- 5b. Manual data entry (appendManualRow / getRecentRows) -----------------
+console.log('\n[5c] manual data entry');
+const adsSrc = (config.sources || []).find(s => (s.sourceType || 'ads') === 'ads' && s.columnMap && s.columnMap.date && s.columnMap.campaign);
+check('fixture has an eligible ads source', !!adsSrc, (config.sources || []).map(s => s.name + ':' + s.sourceType));
+if (adsSrc) {
+  const tab = FIXTURE_SHEETS[adsSrc.name];
+  const before = tab.rows.length;
+  const res = vm.runInContext('appendManualRow(' + JSON.stringify({
+    sheetName: adsSrc.name, date: '2026-06-03', campaign: 'Manual Entry Test',
+    impressions: 111, clicks: 9, cost: 5000
+  }) + ')', sandbox);
+  check('appendManualRow: ok result', res && res.ok === true, res);
+  check('appendManualRow: row appended', tab.rows.length === before + 1, {before, after: tab.rows.length});
+  const appended = tab.rows[tab.rows.length - 1];
+  check('appendManualRow: campaign lands in the mapped column',
+    appended[tab.headers.indexOf(adsSrc.columnMap.campaign)] === 'Manual Entry Test', appended);
+  check('appendManualRow: full-width row', appended.length === tab.headers.length,
+    {row: appended.length, headers: tab.headers.length});
+  const recent = vm.runInContext('getRecentRows(' + JSON.stringify(adsSrc.name) + ', 5)', sandbox);
+  check('getRecentRows: ok + newest first',
+    recent && recent.ok === true && recent.rows.length > 0 &&
+    String(recent.rows[0][tab.headers.indexOf(adsSrc.columnMap.campaign)]) === 'Manual Entry Test',
+    recent && recent.rows && recent.rows[0]);
+  tab.rows.pop(); // keep payload.json deterministic
+  const badDate = vm.runInContext('appendManualRow(' + JSON.stringify({
+    sheetName: adsSrc.name, date: '03/06/2026', campaign: 'x', clicks: 1
+  }) + ')', sandbox);
+  check('appendManualRow: non-ISO date rejected', badDate && badDate.ok === false, badDate);
+}
+const badSheet = vm.runInContext('appendManualRow({sheetName: "NoSuchTab", date: "2026-06-03", campaign: "x", clicks: 1})', sandbox);
+check('appendManualRow: unknown sheet rejected', badSheet && badSheet.ok === false, badSheet);
+const webSrc = (config.sources || []).find(s => s.sourceType === 'web');
+if (webSrc) {
+  const nonAds = vm.runInContext('appendManualRow(' + JSON.stringify({
+    sheetName: webSrc.name, date: '2026-06-03', campaign: 'x', clicks: 1
+  }) + ')', sandbox);
+  check('appendManualRow: non-ads source rejected', nonAds && nonAds.ok === false, nonAds);
+}
+
 console.log('\n[6] License.gs');
 sandbox.UrlFetchApp = {fetch: () => { throw new Error('network down'); }};
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'License.gs'), 'utf8'), sandbox, {filename: 'License.gs'});

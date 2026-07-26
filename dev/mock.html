@@ -42,7 +42,16 @@
           getUpdateInfo: function() { setTimeout(function() { onOk({updateAvailable: true, latest: '1.1.0', current: '1.0.0'}); }, 80); },
           saveLicenseKey: function() { setTimeout(function() { onOk({ok: true}); }, 80); },
           hasAISettings: function() { setTimeout(function() { onOk(true); }, 60); },
-          aiClassifyGoals: function() { setTimeout(function() { onOk({}); }, 50); }
+          aiClassifyGoals: function() { setTimeout(function() { onOk({}); }, 50); },
+          appendManualRow: function(entry) {
+            setTimeout(function() { onOk({ok: true, sheet: entry.sheetName, rowIndex: 42}); }, 200);
+          },
+          getRecentRows: function(name) {
+            setTimeout(function() {
+              onOk({ok: true, headers: ['Date', 'Campaign', 'Impressions', 'Clicks', 'Spend'],
+                rows: [['2026-07-08', 'Search - Demo', 1200, 80, 250000], ['2026-07-07', 'Search - Demo', 1100, 71, 240000]]});
+            }, 150);
+          }
         };
         return api;
       }

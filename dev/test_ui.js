@@ -98,6 +98,11 @@ payload.breakdown.rows.forEach(function (r) { _kinds[r[_bki]] = 1; });
 ['age', 'gender', 'device', 'placement', 'geo', 'creative'].forEach(function (k) {
   check('breakdown kind present: ' + k, !!_kinds[k], Object.keys(_kinds));
 });
+check('payload fixed-column counts match role lists',
+  payload.ads.fixed === 14 && payload.mmp.fixed === 16 && payload.web.fixed === 6 &&
+  payload.store.fixed === 7 && payload.breakdown.fixed === 10,
+  {ads: payload.ads.fixed, mmp: payload.mmp.fixed, web: payload.web.fixed,
+   store: payload.store.fixed, breakdown: payload.breakdown.fixed});
 
 // ---------------------------------------------------------------------------
 // Locate a Chromium binary for Parts B/C.
@@ -144,8 +149,8 @@ const STUB_LIBS = `<script>
 // ---------------------------------------------------------------------------
 // Part B: dashboard per vertical, against the rich payload
 // ---------------------------------------------------------------------------
-function dashFor(vertical, sections, aiOn) {
-  const p = JSON.parse(JSON.stringify(payload));
+function dashFor(vertical, sections, aiOn, payloadOverride) {
+  const p = payloadOverride || JSON.parse(JSON.stringify(payload));
   p.config = p.config || {}; p.config.display = p.config.display || {};
   p.config.display.vertical = vertical;
   if (sections) p.config.display.sections = sections;
@@ -158,9 +163,21 @@ function dashFor(vertical, sections, aiOn) {
         askAI:function(){},showDashboard:function(){},showAISettings:function(){},getSheetNames:function(){ok([]);},
         getSheetHeaders:function(){ok([]);},getCampaignSamples:function(){ok([]);},autoDetectSource:function(){ok(null);},
         checkLicense:function(){ok({skipped:true});},getUpdateInfo:function(){ok({updateAvailable:false});},
-        hasAISettings:function(){ok(${aiOn ? 'true' : 'false'});},aiClassifyGoals:function(){ok({});}};return api;}
+        hasAISettings:function(){ok(${aiOn ? 'true' : 'false'});},aiClassifyGoals:function(){ok({});},
+        appendManualRow:function(){setTimeout(function(){ok({ok:true, sheet:'Google', rowIndex:99});},0);},
+        getRecentRows:function(){setTimeout(function(){ok({ok:true, headers:['Date','Campaign'], rows:[]});},0);}};return api;}
       Object.defineProperty(window.google.script,'run',{get:runner});
       window.addEventListener('error',function(e){var d=document.createElement('div');d.id='__err';d.textContent=e.message+' @line '+e.lineno+':'+e.colno+(e.error&&e.error.stack?(' || '+String(e.error.stack).split('\\n').slice(0,3).join(' <> ')):'');document.body.appendChild(d);});
+      // The console renders only the active view; walk every view once so the
+      // dumped DOM contains all of them, ending back on Overview.
+      var walked=false;
+      var t=setInterval(function(){
+        if(walked||!window.G||!window.G.cur)return;
+        walked=true;clearInterval(t);
+        ['campaigns','platforms','alerts','dataEntry','settings','overview'].forEach(function(v){
+          try{showView(v);}catch(e){}
+        });
+      },100);
     })();
   </script>`;
   let html = dashHtml.replace(/<\?!=\s*include\('js_shared'\)\s*\?>/, sharedHtml)
@@ -185,6 +202,32 @@ if (!CHROME) {
   check('app: no unexpected JS error', envErr(errOf(dom)), errOf(dom));
   check('app: retention shown + filled', hasSection(dom, 'retention') && /retention-card/.test(sectionInner(dom, 'retention')));
   check('app: breakdown legend filled', /legend-item/.test(sectionInner(dom, 'objective')));
+
+  // Console shell: rail, views, badge, drawer, per-view content.
+  check('shell: rail renders all six views',
+    ['overview', 'campaigns', 'platforms', 'alerts', 'dataEntry', 'settings'].every(v => dom.includes('id="nav_' + v + '"')));
+  check('shell: view containers present', /data-view="overview"/.test(dom) && /data-view="platforms"/.test(dom) && /data-view="settings"/.test(dom));
+  check('shell: alerts badge element present', /id="alertsBadge"/.test(dom));
+  check('shell: filter drawer holds the pill groups', /id="filterDrawer"/.test(dom) && /id="platformPills"/.test(dom) && /id="goalPills"/.test(dom));
+  check('shell: wordmark present', /Databridge <em>Dash<\/em>/.test(dom));
+  const adsPlatCount = new Set(payload.ads.rows.map(r => r[0])).size;
+  check('platforms: one card per ads platform', (dom.match(/class="card platform-card"/g) || []).length >= adsPlatCount,
+    {cards: (dom.match(/class="card platform-card"/g) || []).length, platforms: adsPlatCount});
+  check('alerts: list rendered', /id="alertsList"/.test(dom));
+  check('dataEntry: form with destination select', /id="dataEntryForm"/.test(dom) && /id="entrySheet"/.test(dom) && /id="entrySubmit"/.test(dom));
+  check('settings: sections + KPIs checklists render', /id="setSections"/.test(dom) && /data-kpi=/.test(dom));
+  check('overview: insights preview card present', /id="insightsPreview"/.test(dom));
+  check('overview: top campaigns table filled', /id="topCampaignsWrap"/.test(dom) && /<td/.test(sectionInner(dom, 'topCampaigns')));
+  check('overview: kpi sparklines drawn', /class="spark"/.test(dom));
+
+  // Zero-value KPI regression: zero spend still renders the hero card as 0.
+  {
+    const pZero = JSON.parse(JSON.stringify(payload));
+    const ci = pZero.ads.cols.indexOf('cost');
+    pZero.ads.rows.forEach(r => { r[ci] = 0; });
+    const domZ = dumpDom(dashFor('app', null, false, pZero));
+    check('kpi: zero spend still renders the hero card', /kpi-card hero/.test(domZ) && /val zero/.test(domZ));
+  }
 
   // Breakdown sections (data present in the rich dataset for every kind).
   check('geo: section shown', hasSection(dom, 'geo'));

@@ -1,17 +1,50 @@
 <script>
-// Biuty Dash - shared client helpers (included in sidebar.html and dashboard.html
+// Databridge Dash - shared client helpers (included in sidebar.html and dashboard.html
 // via <?!= include('js_shared') ?>). Plain script, no dependencies.
 var BD = (function() {
   'use strict';
 
-  // Robust number parse: strips thousands separators, %, currency, lone dashes.
+  // Robust number parse: strips currency, %, lone dashes, and resolves which of
+  // "." and "," is the decimal mark. Must stay behaviourally identical to
+  // parseNum_/normalizeSeparators_ in DataService.gs - the server parses sheet
+  // cells with that copy and the client re-parses pasted input with this one.
+  var CURRENCY_SYMBOLS = /[$€£¥₹₩₫฿₱\u00a0\u202f\u2009]/g;
+  var CURRENCY_CODES = /(^|[\s\d])(rp|idr|usd|sgd|myr|rm|eur|gbp|jpy|aud|nzd|cad|php|thb|vnd|inr|krw|cny|hkd|twd)(?=[\s\d]|$)/gi;
+
   function num(v) {
     if (typeof v === 'number') return isNaN(v) ? 0 : v;
     if (v === null || v === undefined || v === '') return 0;
-    var s = String(v).replace(/,/g, '').replace(/%/g, '').replace(/Rp/gi, '').trim();
-    if (s === '-' || s === '') return 0;
-    var n = Number(s);
-    return isNaN(n) ? 0 : n;
+    var s = String(v).replace(CURRENCY_SYMBOLS, ' ').replace(CURRENCY_CODES, '$1').replace(/%/g, '').trim();
+    var neg = false;
+    if (s.length > 1 && s.charAt(0) === '(' && s.charAt(s.length - 1) === ')') {
+      neg = true;
+      s = s.slice(1, -1).trim();
+    }
+    if (s.charAt(0) === '-') { neg = !neg; s = s.slice(1).trim(); }
+    else if (s.charAt(0) === '+') { s = s.slice(1).trim(); }
+    s = s.replace(/\s/g, '');
+    if (s === '' || s === '-') return 0;
+    var n = Number(normalizeSeparators(s));
+    if (isNaN(n)) return 0;
+    return neg ? -n : n;
+  }
+
+  function normalizeSeparators(s) {
+    var lastDot = s.lastIndexOf('.');
+    var lastComma = s.lastIndexOf(',');
+    if (lastDot < 0 && lastComma < 0) return s;
+    var dec;
+    if (lastDot >= 0 && lastComma >= 0) {
+      dec = lastDot > lastComma ? '.' : ',';
+    } else {
+      var sep = lastDot >= 0 ? '.' : ',';
+      var parts = s.split(sep);
+      var tail = parts[parts.length - 1];
+      var grouped = parts.length > 2 || (sep === ',' && tail.length === 3 && /^\d+$/.test(tail));
+      if (grouped) return s.replace(/[.,]/g, '');
+      dec = sep;
+    }
+    return s.replace(dec === '.' ? /,/g : /\./g, '').split(',').join('.');
   }
 
   // Normalized join key for campaign names across sources (ads vs MMP vs GA4
@@ -192,14 +225,25 @@ var BD = (function() {
   };
 
   // --- Vertical presets -------------------------------------------------------
-  // Each preset seeds labels, KPI selection/order, funnel stages and insight
-  // benchmarks so the dashboard reads natively for that industry.
+  // Each preset seeds labels, KPI selection/order, which dashboard sections show,
+  // the breakdown chart dimension, funnel stages and insight benchmarks so the
+  // dashboard reads natively for that industry.
+  //
+  // sections: map of sectionId -> boolean. Recognized ids match dashboard.html:
+  //   funnels, retention, insights, objective (breakdown chart), efficiency,
+  //   productTable, adsetTable, dailyTable, ai. A missing key defaults to shown;
+  //   only keys set to false are hidden. A section still needs its data present
+  //   (e.g. productTable needs store rows) before it renders.
+  // breakdown: {dim, metric, title} drives the breakdown chart (the doughnut).
+  //   dim is one of 'objective' | 'platform' | 'category' | 'product'. metric is
+  //   any base metric key ('cost', 'store_revenue', 'store_orders', 'web_purchases').
   var VERTICALS = {
     custom: {
       name: 'Custom / General',
       labels: {},
       kpis: null, // keep whatever is visible
       sections: {retention: true},
+      breakdown: {dim: 'objective', metric: 'cost', title: 'Spend by Campaign Objective'},
       benchmarks: {ctrGood: 2, ctrGreat: 5, roasBreakEven: 100, c2iGood: 5, s2pGood: 2, uninstallHigh: 20}
     },
     ecommerce: {
@@ -208,13 +252,15 @@ var BD = (function() {
       kpis: ['cost', 'impressions', 'clicks', 'store_revenue', 'store_orders', 'store_aov', 'store_roas',
              'web_sessions', 'web_purchases', 'mmp_revenue', 'roas'],
       sections: {retention: false},
+      breakdown: {dim: 'category', metric: 'store_revenue', title: 'Revenue by Product Category'},
       benchmarks: {ctrGood: 1.5, ctrGreat: 3, roasBreakEven: 100, c2iGood: 3, s2pGood: 2, uninstallHigh: 25}
     },
     leadgen: {
       name: 'Lead Generation',
       labels: {purchases: 'Leads (ads)', webPurchases: 'Leads (web)', mmp_purchases: 'Qualified leads', web_purchases: 'Leads', web_sessions: 'Landing sessions'},
       kpis: ['cost', 'impressions', 'clicks', 'web_sessions', 'web_purchases', 'mmp_purchases'],
-      sections: {retention: false},
+      sections: {retention: false, productTable: false},
+      breakdown: {dim: 'platform', metric: 'cost', title: 'Spend by Platform'},
       benchmarks: {ctrGood: 2, ctrGreat: 5, roasBreakEven: 100, c2iGood: 5, s2pGood: 3, uninstallHigh: 25}
     },
     app: {
@@ -222,32 +268,231 @@ var BD = (function() {
       labels: {},
       kpis: ['cost', 'impressions', 'clicks', 'mmp_installs', 'mmp_sessions', 'mmp_purchases', 'mmp_revenue', 'roas', 'mmp_uninstalls'],
       sections: {retention: true},
+      breakdown: {dim: 'objective', metric: 'cost', title: 'Spend by Campaign Objective'},
       benchmarks: {ctrGood: 1, ctrGreat: 3, roasBreakEven: 100, c2iGood: 5, s2pGood: 2, uninstallHigh: 20}
     },
     saas: {
       name: 'SaaS / Subscription',
       labels: {web_purchases: 'Trial signups', mmp_purchases: 'Paid conversions', mmp_sessions: 'Product sessions'},
       kpis: ['cost', 'impressions', 'clicks', 'web_sessions', 'web_purchases', 'mmp_purchases', 'roas'],
-      sections: {retention: true},
+      sections: {retention: true, productTable: false},
+      breakdown: {dim: 'platform', metric: 'cost', title: 'Spend by Platform'},
       benchmarks: {ctrGood: 1.5, ctrGreat: 4, roasBreakEven: 100, c2iGood: 4, s2pGood: 2, uninstallHigh: 30}
     },
     local: {
       name: 'Local / Services',
       labels: {web_purchases: 'Bookings and calls', web_sessions: 'Site visits', mmp_purchases: 'Bookings (app)'},
       kpis: ['cost', 'impressions', 'clicks', 'web_sessions', 'web_purchases'],
-      sections: {retention: false},
+      sections: {retention: false, productTable: false},
+      breakdown: {dim: 'platform', metric: 'cost', title: 'Spend by Platform'},
       benchmarks: {ctrGood: 3, ctrGreat: 6, roasBreakEven: 100, c2iGood: 5, s2pGood: 4, uninstallHigh: 25}
     },
     awareness: {
       name: 'Awareness / Branding',
       labels: {views: 'Video views', engagements: 'Engagements'},
       kpis: ['impressions', 'cost', 'views', 'engagements', 'clicks'],
-      sections: {retention: false},
+      sections: {retention: false, funnels: false, productTable: false, efficiency: false},
+      breakdown: {dim: 'platform', metric: 'impressions', title: 'Impressions by Platform'},
       benchmarks: {ctrGood: 0.5, ctrGreat: 1.5, roasBreakEven: 100, c2iGood: 5, s2pGood: 2, uninstallHigh: 25}
+    },
+    b2b: {
+      name: 'B2B / Leads Journey',
+      labels: {web_purchases: 'Leads', web_sessions: 'Landing sessions', purchases: 'Leads', mmp_purchases: 'Qualified leads', webPurchases: 'Leads'},
+      kpis: ['cost', 'impressions', 'clicks', 'web_sessions', 'web_purchases'],
+      sections: {retention: false, productTable: false, funnels: true},
+      breakdown: {dim: 'platform', metric: 'cost', title: 'Spend by Platform'},
+      benchmarks: {ctrGood: 1, ctrGreat: 3, roasBreakEven: 100, c2iGood: 5, s2pGood: 3, uninstallHigh: 25}
+    },
+    marketplace: {
+      name: 'Marketplace Seller',
+      labels: {store_orders: 'Orders', store_revenue: 'GMV / Revenue', store_units: 'Units sold', store_aov: 'Average order value'},
+      kpis: ['cost', 'impressions', 'clicks', 'store_orders', 'store_units', 'store_revenue', 'store_aov', 'store_roas'],
+      sections: {retention: false, funnels: false, productTable: true},
+      breakdown: {dim: 'category', metric: 'store_revenue', title: 'Revenue by Product Category'},
+      benchmarks: {ctrGood: 1.5, ctrGreat: 3, roasBreakEven: 100, c2iGood: 3, s2pGood: 2, uninstallHigh: 25}
+    },
+    socialcommerce: {
+      name: 'Social / Chat Commerce',
+      labels: {web_purchases: 'Orders / Chats', purchases: 'Orders', clicks: 'Link clicks', store_orders: 'Orders', store_revenue: 'Revenue'},
+      kpis: ['cost', 'impressions', 'clicks', 'web_purchases', 'store_orders', 'store_revenue', 'store_roas'],
+      sections: {retention: false, productTable: true},
+      breakdown: {dim: 'platform', metric: 'cost', title: 'Spend by Platform'},
+      benchmarks: {ctrGood: 2, ctrGreat: 4, roasBreakEven: 100, c2iGood: 4, s2pGood: 3, uninstallHigh: 25}
+    },
+    creator: {
+      name: 'Creator / Affiliate',
+      labels: {store_revenue: 'GMV', store_orders: 'Orders', views: 'Video views', engagements: 'Engagements', store_roas: 'Return on ad spend'},
+      kpis: ['views', 'impressions', 'engagements', 'clicks', 'store_orders', 'store_revenue', 'store_roas'],
+      sections: {retention: false, funnels: false, productTable: true},
+      breakdown: {dim: 'product', metric: 'store_revenue', title: 'GMV by Product'},
+      benchmarks: {ctrGood: 1, ctrGreat: 3, roasBreakEven: 100, c2iGood: 5, s2pGood: 2, uninstallHigh: 25}
     }
   };
 
+  // Map wizard answers to a recommended vertical key. Answers (all optional):
+  //   sell:  'products'|'services'|'app'|'saas'|'leads'|'awareness'|'content'
+  //   where: 'marketplace'|'website'|'app'|'chat'|'phone'|'none'
+  //   hasApp: boolean (tracks installs via an MMP like AppsFlyer)
+  // Returns a key that exists in VERTICALS, defaulting to 'custom'.
+  function recommendVertical(a) {
+    a = a || {};
+    if (a.sell === 'saas') return 'saas';
+    if (a.sell === 'app' || (a.hasApp && a.sell !== 'leads' && a.sell !== 'awareness')) return 'app';
+    if (a.sell === 'leads') return 'b2b';
+    if (a.sell === 'awareness') return 'awareness';
+    if (a.sell === 'content') return 'creator';
+    if (a.sell === 'services') return 'local';
+    if (a.sell === 'products') {
+      if (a.where === 'marketplace') return 'marketplace';
+      if (a.where === 'chat') return 'socialcommerce';
+      return 'ecommerce';
+    }
+    // Fall back on where conversions happen when the product type is unclear.
+    if (a.where === 'marketplace') return 'marketplace';
+    if (a.where === 'chat') return 'socialcommerce';
+    if (a.where === 'website') return 'ecommerce';
+    if (a.where === 'app') return 'app';
+    if (a.where === 'phone') return 'local';
+    return 'custom';
+  }
+
+  /* ---------- Theme + accent (shared by all three surfaces) ---------- */
+  // Only dashboard.html used to set data-theme, so the sidebar and the AI
+  // Settings dialog always rendered dark whatever the buyer picked.
+
+  function parseHex(hex) {
+    var h = String(hex || '').replace('#', '').trim();
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    if (!/^[0-9a-f]{6}$/i.test(h)) return null;
+    var n = parseInt(h, 16);
+    return {r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255};
+  }
+
+  function hexAlpha(hex, a) {
+    var c = parseHex(hex);
+    if (!c) return 'rgba(0,217,163,' + a.toFixed(2) + ')';
+    return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a.toFixed(2) + ')';
+  }
+
+  // WCAG relative luminance, used to decide readable text on a given accent.
+  function luminance(hex) {
+    var c = parseHex(hex);
+    if (!c) return 0;
+    function ch(v) {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    }
+    return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b);
+  }
+
+  function contrastRatio(a, b) {
+    var la = luminance(a), lb = luminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+
+  // Scale a hex toward black (f < 1) or white (f > 1) for hover/ink steps.
+  function shade(hex, f) {
+    var c = parseHex(hex);
+    if (!c) return hex;
+    function s(v) {
+      var out = f <= 1 ? v * f : v + (255 - v) * (f - 1);
+      return Math.max(0, Math.min(255, Math.round(out)));
+    }
+    function h2(v) { var t = v.toString(16); return t.length === 1 ? '0' + t : t; }
+    return '#' + h2(s(c.r)) + h2(s(c.g)) + h2(s(c.b));
+  }
+
+  function applyTheme(theme) {
+    var t = theme || localStorage.getItem('bd_theme') || 'dark';
+    document.documentElement.dataset.theme = t;
+    return t;
+  }
+
+  // A bright accent (brand teal is one) fails contrast under white text, so the
+  // foreground is chosen per accent rather than hardcoded to white. --accent-ink
+  // is accent-colored TEXT on the canvas, so it is stepped the other way.
+  function applyAccent(hex) {
+    if (!parseHex(hex)) return;
+    var root = document.documentElement.style;
+    var light = document.documentElement.dataset.theme === 'light';
+    root.setProperty('--accent', hex);
+    root.setProperty('--accent-hover', shade(hex, light ? 0.85 : 1.12));
+    root.setProperty('--accent-soft', hexAlpha(hex, 0.16));
+    root.setProperty('--accent-contrast',
+      contrastRatio(hex, '#ffffff') >= contrastRatio(hex, '#0B1320') ? '#ffffff' : '#0B1320');
+    // Readable accent text needs to move away from the canvas, not match the fill.
+    var ink = hex;
+    var canvas = light ? '#F6F4E9' : '#0B1320';
+    for (var i = 0; i < 8 && contrastRatio(ink, canvas) < 4.5; i++) {
+      ink = shade(ink, light ? 0.85 : 1.12);
+    }
+    root.setProperty('--accent-ink', ink);
+    // Chart strokes sit on the surface, not on a filled chip. On the light
+    // canvas the raw accent washes out, so reuse the stepped ink value there;
+    // setting the raw hex would undo the light-theme step-down.
+    root.setProperty('--chart-accent', light ? ink : hex);
+  }
+
+  // Canonical metric registry. The dashboard builds KPI cards from this and the
+  // sidebar builds its KPI-visibility and label editors from it. They used to
+  // keep separate hand-written copies that drifted (the sidebar was missing
+  // store_units, mmp_arpu, webPurchases and web_newUsers), so a KPI toggled in
+  // one editor was silently wiped by a save from the other. {mmp} and {web}
+  // stand in for the configured attribution and analytics tool names.
+  var METRICS = [
+    {key: 'cost', label: 'Spend (Cost)', format: 'currency', agg: 'sum'},
+    {key: 'impressions', label: 'Impressions', format: 'number', agg: 'sum'},
+    {key: 'clicks', label: 'Clicks', format: 'number', agg: 'sum'},
+    {key: 'views', label: 'Views / ThruPlay', format: 'number', agg: 'sum'},
+    {key: 'engagements', label: 'Engagements', format: 'number', agg: 'sum'},
+    {key: 'installs', label: 'Installs (Ads)', format: 'number', agg: 'sum'},
+    {key: 'purchases', label: 'Purchases (Ads)', format: 'number', agg: 'sum'},
+    {key: 'webPurchases', label: 'Web Purchases (Ads)', format: 'number', agg: 'sum'},
+    {key: 'revenue', label: 'Revenue (Ads)', format: 'currency', agg: 'sum'},
+    {key: 'mmp_sessions', label: 'In-App Sessions ({mmp})', format: 'number', agg: 'sum'},
+    {key: 'mmp_installs', label: 'In-App Installs ({mmp})', format: 'number', agg: 'sum'},
+    {key: 'mmp_purchases', label: 'In-App Purchases ({mmp})', format: 'number', agg: 'sum'},
+    {key: 'mmp_revenue', label: 'Revenue ({mmp})', format: 'currency', agg: 'sum'},
+    {key: 'mmp_arpu', label: 'ARPU ({mmp})', format: 'currency', agg: 'avg'},
+    {key: 'mmp_dauMau', label: 'DAU/MAU ({mmp})', format: 'percent', agg: 'avg'},
+    {key: 'mmp_totalAttr', label: 'Total Attributions ({mmp})', format: 'number', agg: 'sum'},
+    {key: 'mmp_uninstalls', label: 'Uninstalls ({mmp})', format: 'number', agg: 'sum'},
+    {key: 'roas', ratio: 1, label: 'ROAS ({mmp})', format: 'percent', agg: 'ratio'},
+    {key: 'web_sessions', label: 'Web Sessions ({web})', format: 'number', agg: 'sum'},
+    {key: 'web_newUsers', label: 'New Users ({web})', format: 'number', agg: 'sum'},
+    {key: 'web_purchases', label: 'Web Purchases ({web})', format: 'number', agg: 'sum'},
+    {key: 'store_orders', label: 'Store Orders', format: 'number', agg: 'sum'},
+    {key: 'store_units', label: 'Units Sold', format: 'number', agg: 'sum'},
+    {key: 'store_revenue', label: 'Store Revenue', format: 'currency', agg: 'sum'},
+    {key: 'store_aov', label: 'Average Order Value', format: 'currency', agg: 'ratio'},
+    {key: 'store_roas', label: 'Store ROAS', format: 'percent', agg: 'ratio'}
+  ];
+
+  // cost_total is the KPI-card label for spend, distinct from the "cost" column
+  // header, so it is relabelable even though it is not a metric of its own.
+  var LABEL_ONLY_KEYS = ['cost_total'];
+
+  function metricLabel(m, mmpTag, webTag) {
+    return String(m.label)
+      .replace(/\{mmp\}/g, mmpTag || 'MMP')
+      .replace(/\{web\}/g, webTag || 'Web');
+  }
+
+  // Every metric a vertical preset or a buyer may rename. Derived, so adding a
+  // metric above makes it relabelable everywhere at once.
+  function labelableKeys() {
+    return METRICS.map(function(m) { return m.key; }).concat(LABEL_ONLY_KEYS);
+  }
+
   return {
+    METRICS: METRICS,
+    metricLabel: metricLabel,
+    labelableKeys: labelableKeys,
+    applyTheme: applyTheme,
+    applyAccent: applyAccent,
+    hexAlpha: hexAlpha,
+    shade: shade,
+    contrastRatio: contrastRatio,
     num: num,
     campaignKey: campaignKey,
     goalOf: goalOf,
@@ -259,7 +504,8 @@ var BD = (function() {
     safeDiv: safeDiv,
     detectAgg: detectAgg,
     AGG_NOTES: AGG_NOTES,
-    VERTICALS: VERTICALS
+    VERTICALS: VERTICALS,
+    recommendVertical: recommendVertical
   };
 })();
 </script>

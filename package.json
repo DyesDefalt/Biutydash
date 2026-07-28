@@ -1,13 +1,18 @@
 {
-  "name": "biutydash",
-  "version": "1.0.0",
+  "name": "databridge-dash",
+  "version": "2.0.0",
   "private": true,
-  "description": "Dev tooling for BiutyDash (tests, packaging, sample data).",
+  "description": "Dev tooling for Databridge Dash (tests, packaging, sample data).",
   "scripts": {
     "test": "node dev/test_dataservice.js",
+    "test:ui": "node dev/test_ui.js",
     "qa": "node dev/qa_scan.js",
     "sample": "node dev/make_sample_xlsx.js",
-    "package": "node dev/package.js"
+    "package": "node dev/package.js",
+    "deploy": "node dev/deploy_maton.js",
+    "deploy:dry": "node dev/deploy_maton.js --dry-run",
+    "seed": "node dev/seed_sheet.js",
+    "materialize": "node dev/materialize_copy.js"
   },
   "dependencies": {
     "xlsx": "^0.18.5"

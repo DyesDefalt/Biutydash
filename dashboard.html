@@ -3,194 +3,341 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.min.css">
 <?!= include('js_shared') ?>
+<?!= include('geo_data') ?>
+<?!= include('styles_shared') ?>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{
-  --accent:#0d9488;--accent-soft:rgba(13,148,136,.12);
-  --bg:#0b0f19;--card:#131726;--card-border:#232838;--input-bg:#0f1320;
-  --text:#e2e8f0;--muted:#9daebe;--label:#8494a8;--grid:#1e2536;
-  --green:#10b981;--amber:#f59e0b;--red:#ef4444;--blue:#3b82f6;
-  --radius:12px;--shadow:0 1px 3px rgba(0,0,0,.3)
-}
-html[data-theme="light"]{
-  --bg:#f1f5f9;--card:#ffffff;--card-border:#e2e8f0;--input-bg:#f8fafc;
-  --text:#0f172a;--muted:#42566e;--label:#526078;--grid:#e2e8f0;
-  --shadow:0 1px 3px rgba(15,23,42,.08)
-}
 html,body{height:100%}
-body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:13px;line-height:1.5}
-input,select,button,textarea{font-family:inherit;font-size:inherit;color:inherit}
-.lbl{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--label);font-weight:600}
-.card{background:var(--card);border:1px solid var(--card-border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
-.btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:7px 16px;cursor:pointer;font-weight:600;font-size:12px}
-.btn:hover{filter:brightness(1.1)}
+body{background:var(--bg-canvas);color:var(--text-1);font-family:var(--font-sans);font-size:var(--fs-base);line-height:var(--lh-base);overflow:hidden}
+.lbl{font-size:var(--fs-2xs);text-transform:uppercase;letter-spacing:.06em;color:var(--text-3);font-weight:600}
+.card{background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);padding:var(--sp-4);box-shadow:var(--shadow-sm)}
+.btn{display:inline-flex;align-items:center;gap:6px;background:var(--accent);color:var(--accent-contrast);border:none;border-radius:var(--r-sm);padding:7px 16px;cursor:pointer;font-weight:600;font-size:var(--fs-sm);transition:background var(--dur-fast) var(--ease),box-shadow var(--dur-fast) var(--ease)}
+.btn:hover{box-shadow:var(--glow-soft)}
+.btn .icon{width:14px;height:14px}
+.btn:hover{background:var(--accent-hover)}
 .btn:active{transform:scale(.97)}
-.btn-ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
-.btn-sm{padding:4px 10px;font-size:11px}
+.btn-ghost{background:transparent;color:var(--accent-ink);border:1px solid var(--border-strong)}
+.btn-ghost:hover{background:var(--accent-soft);border-color:var(--accent)}
+.btn-sm{padding:4px 10px;font-size:var(--fs-xs)}
+.val,.delta,.big{font-variant-numeric:tabular-nums}
 
-/* Header */
-.header{position:sticky;top:0;z-index:100;background:var(--card);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;border-bottom:1px solid var(--card-border);flex-wrap:wrap}
-.header-left{display:flex;align-items:center;gap:12px;min-width:0}
-.accent-bar{width:4px;height:30px;border-radius:2px;background:var(--accent);flex-shrink:0}
-.brand{font-size:18px;font-weight:700}
-.brand em{font-style:normal;color:var(--accent)}
-.brand-sub{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--label)}
-.header-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.status-chip{font-size:11px;color:var(--muted);background:var(--input-bg);border:1px solid var(--card-border);border-radius:8px;padding:5px 10px}
-.icon-btn{background:var(--input-bg);border:1px solid var(--card-border);border-radius:8px;padding:5px 9px;cursor:pointer;font-size:13px}
+/* Shell: fixed dark rail + scrolling main column */
+.shell{display:flex;height:100%}
+.rail{width:232px;flex-shrink:0;background:var(--rail-bg);border-right:1px solid var(--rail-border);display:flex;flex-direction:column;color:var(--rail-text)}
+.rail-brand{display:flex;align-items:center;gap:10px;padding:18px 16px 14px}
+.brand-mark{width:30px;height:30px;flex-shrink:0;display:block}
+.brand-name{font-family:var(--font-display);font-size:var(--fs-md);font-weight:700;letter-spacing:-.01em;line-height:var(--lh-tight);color:var(--rail-text)}
+.brand-name em{font-style:normal;color:var(--rail-accent)}
+.brand-sub{font-size:var(--fs-2xs);color:var(--rail-text-dim)}
+.rail-nav{display:flex;flex-direction:column;gap:2px;padding:8px 10px;flex:1;overflow-y:auto}
+.nav-item{display:flex;align-items:center;gap:8px;background:transparent;border:none;color:var(--rail-text-dim);font-size:var(--fs-base);font-weight:500;padding:9px 12px;border-radius:var(--r-sm);cursor:pointer;text-align:left;width:100%;transition:background var(--dur-fast) var(--ease),color var(--dur-fast) var(--ease)}
+.nav-item:hover{background:var(--rail-surface);color:var(--rail-text)}
+.nav-item.active{background:var(--accent);color:var(--accent-contrast);font-weight:600}
+.nav-label{flex:1 1 auto}
+.nav-badge{margin-left:auto;background:var(--negative);color:var(--on-negative);font-size:var(--fs-2xs);font-weight:700;border-radius:var(--r-full);padding:1px 7px;min-width:18px;text-align:center;font-variant-numeric:tabular-nums}
+.nav-item.active .nav-badge{background:rgba(11,19,32,.22);color:var(--accent-contrast)}
+.nav-item.active{box-shadow:var(--glow-soft)}
+.nav-item .icon{opacity:.85}
+.nav-item.active .icon,.nav-item:hover .icon{opacity:1}
+.rail-foot{padding:12px 16px;border-top:1px solid var(--rail-border)}
+.version-chip{font-size:var(--fs-2xs);color:var(--rail-text-dim);background:var(--rail-surface);border:1px solid var(--rail-border);border-radius:var(--r-full);padding:3px 10px}
 
-.content{padding:16px 20px 48px;max-width:1500px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;height:100%}
+.topbar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--bg-surface);flex-wrap:wrap}
+.view-title{font-family:var(--font-display);font-size:var(--fs-lg);font-weight:700;letter-spacing:-.01em;line-height:var(--lh-heading);display:inline-block}
+.view-sub{font-size:var(--fs-xs);color:var(--text-2);margin-top:1px}
+.workspace-chip{display:none;font-size:var(--fs-2xs);font-weight:600;color:var(--accent-ink);background:var(--accent-soft);border-radius:var(--r-full);padding:2px 9px;margin-left:8px;vertical-align:3px}
+.workspace-chip.on{display:inline-block}
+.topbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.status-chip{font-size:var(--fs-xs);color:var(--text-2);background:var(--bg-surface-2);border:1px solid var(--border);border-radius:var(--r-sm);padding:5px 10px;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.icon-btn{display:inline-flex;align-items:center;gap:6px;background:var(--bg-surface-2);border:1px solid var(--border);border-radius:var(--r-sm);padding:5px 10px;cursor:pointer;font-size:var(--fs-sm);color:var(--text-1)}
+.icon-btn .icon{width:14px;height:14px}
+.icon-btn:hover{border-color:var(--border-strong)}
+.filters-btn .count{background:var(--accent);color:var(--accent-contrast);border-radius:var(--r-full);font-size:var(--fs-2xs);font-weight:700;padding:0 6px;margin-left:5px;font-variant-numeric:tabular-nums}
 
-/* Filters */
-.filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px}
+/* Filter drawer (shared by data views) */
+.filter-drawer{display:none;border-bottom:1px solid var(--border);background:var(--bg-canvas);padding:14px 20px;max-height:46vh;overflow-y:auto}
+.filter-drawer.open{display:block}
+.filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}
 .filter-card{padding:12px 14px}
 .filter-card .lbl{display:block;margin-bottom:8px}
 .date-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.date-input{background:var(--input-bg);border:1px solid var(--card-border);border-radius:8px;color:var(--text);padding:6px 10px;font-size:12px}
+.date-input{background:var(--bg-surface-2);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text-1);padding:6px 10px;font-size:var(--fs-sm);font-family:inherit}
 html[data-theme="dark"] .date-input::-webkit-calendar-picker-indicator{filter:invert(.7)}
 .pills{display:flex;gap:6px;flex-wrap:wrap}
-.pill{padding:5px 13px;border-radius:16px;border:1px solid var(--card-border);background:transparent;color:var(--muted);cursor:pointer;font-size:11px;font-weight:600;transition:all .12s}
-.pill.active{background:var(--accent);border-color:var(--accent);color:#fff}
-.pill:hover:not(.active){border-color:var(--label)}
-.clear-link{font-size:11px;color:var(--accent);cursor:pointer;background:none;border:none;font-weight:600;float:right}
+.pill{padding:5px 13px;border-radius:var(--r-full);border:1px solid var(--border);background:transparent;color:var(--text-2);cursor:pointer;font-size:var(--fs-xs);font-weight:600;transition:all var(--dur-fast) var(--ease)}
+.pill.active{background:var(--accent);border-color:var(--accent);color:var(--accent-contrast)}
+.pill:hover:not(.active){border-color:var(--border-strong);color:var(--text-1)}
+.clear-link{font-size:var(--fs-xs);color:var(--accent-ink);cursor:pointer;background:none;border:none;font-weight:600;float:right}
+.compare-toggle{display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;font-size:var(--fs-xs);color:var(--text-2);font-weight:500;white-space:nowrap}
+.compare-toggle input{accent-color:var(--accent)}
 
-/* Tom Select dark adaptation */
-.ts-wrapper .ts-control{background:var(--input-bg);border:1px solid var(--card-border);border-radius:8px;color:var(--text);font-size:12px;padding:6px 8px;box-shadow:none}
-.ts-dropdown{background:var(--card);border:1px solid var(--card-border);color:var(--text);font-size:12px;z-index:200}
-.ts-dropdown .option.active{background:var(--accent-soft);color:var(--text)}
-.ts-control input{color:var(--text)!important;font-size:12px}
-.ts-wrapper.multi .ts-control>div{background:var(--accent-soft);color:var(--text);border-radius:5px;font-size:11px}
-.ts-wrapper.multi .ts-control>div .remove{border-left:1px solid var(--card-border)}
+/* Tom Select adaptation */
+.ts-wrapper .ts-control{background:var(--bg-surface-2);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text-1);font-size:var(--fs-sm);padding:6px 8px;box-shadow:none}
+.ts-dropdown{background:var(--bg-surface);border:1px solid var(--border);color:var(--text-1);font-size:var(--fs-sm);z-index:200}
+.ts-dropdown .option.active{background:var(--accent-soft);color:var(--text-1)}
+.ts-control input{color:var(--text-1)!important;font-size:var(--fs-sm)}
+.ts-wrapper.multi .ts-control>div{background:var(--accent-soft);color:var(--text-1);border-radius:5px;font-size:var(--fs-xs)}
+.ts-wrapper.multi .ts-control>div .remove{border-left:1px solid var(--border)}
 
-/* KPI */
-.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
-.kpi-card{padding:12px 14px;position:relative}
-.kpi-card .val{font-size:21px;font-weight:700;margin-top:2px;word-break:break-word}
+/* Content + views */
+.content{padding:16px 20px 40px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:14px}
+.view{display:none;flex-direction:column;gap:14px}
+.view.active{display:flex}
+
+/* KPI cards */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;align-items:start}
+.kpi-card{padding:13px 15px;position:relative;display:flex;flex-direction:column}
+.kpi-card .val-row{display:flex;align-items:baseline;gap:2px;margin-top:3px;min-width:0}
+.kpi-card .val{font-family:var(--font-display);font-size:var(--fs-lg);font-weight:700;line-height:var(--lh-tight);letter-spacing:-.02em;min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi-card .val.long{font-size:var(--fs-md)}
+.kpi-card .val.xlong{font-size:var(--fs-base)}
+.kpi-card .val.zero{color:var(--text-3);font-weight:600}
 .kpi-card.hero{grid-column:span 2}
-.kpi-card.hero .val{font-size:25px;color:var(--accent)}
-.delta{font-size:10px;font-weight:700;padding:1px 7px;border-radius:9px;margin-left:6px;vertical-align:middle;white-space:nowrap}
-.delta.up{background:rgba(16,185,129,.14);color:var(--green)}
-.delta.down{background:rgba(239,68,68,.13);color:var(--red)}
-.delta.flat{background:var(--input-bg);color:var(--muted)}
+.kpi-card.hero .val{font-size:var(--fs-xl);color:var(--accent-ink)}
+.kpi-card.hero .val.long{font-size:var(--fs-lg)}
+.kpi-card.hero .val.xlong{font-size:var(--fs-md)}
+.spark{width:100%;height:26px;margin-top:8px}
+.spark polyline{fill:none;stroke:var(--chart-accent);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.delta{display:inline-flex;align-items:center;gap:3px;font-size:var(--fs-2xs);font-weight:700;padding:1px 7px;border-radius:var(--r-full);margin-left:6px;vertical-align:middle;white-space:nowrap}
+.delta .icon,.dropoff .icon{width:11px;height:11px;stroke-width:2.2}
+.dropoff{display:inline-flex;align-items:center;gap:3px}
+.delta.up{background:var(--positive-soft);color:var(--positive)}
+.delta.down{background:var(--negative-soft);color:var(--negative)}
+.delta.flat{background:var(--bg-surface-2);color:var(--text-2)}
 
-/* Sections */
-.section-title{display:flex;align-items:center;gap:8px;cursor:pointer;padding:4px 0;font-size:14px;font-weight:700;border:none;background:none;width:100%;color:var(--text);text-align:left}
-.section-title .arrow{transition:transform .2s;font-size:10px;color:var(--label)}
+/* Collapsible sections inside views */
+.section-title{display:flex;align-items:center;gap:8px;cursor:pointer;padding:4px 0;font-family:var(--font-display);font-size:var(--fs-base);font-weight:700;border:none;background:none;width:100%;color:var(--text-1);text-align:left}
+.section-title .arrow{transition:transform var(--dur-base) var(--ease);font-size:var(--fs-2xs);color:var(--text-3)}
 .section-title.open .arrow{transform:rotate(90deg)}
-.section-title .sub{font-size:11px;font-weight:400;color:var(--muted);margin-left:4px}
+.section-title .sub{font-size:var(--fs-xs);font-weight:400;color:var(--text-2);margin-left:4px}
 .section-body{display:none}
 .section-body.open{display:block}
 
-/* Trend */
+/* Charts */
 .chart-header{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
-.chart-select{background:var(--input-bg);border:1px solid var(--card-border);border-radius:8px;color:var(--text);padding:5px 8px;font-size:12px}
+.chart-select{background:var(--bg-surface-2);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text-1);padding:5px 8px;font-size:var(--fs-sm);font-family:inherit}
 .chart-box{position:relative;width:100%;height:320px}
 
 /* Funnels */
 .funnel-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
-.funnel-stage{position:relative;border-radius:8px;padding:9px 13px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:38px;font-size:12px;font-weight:600;overflow:hidden;border:1px solid var(--card-border)}
-.funnel-bar{position:absolute;inset:0;border-radius:8px;pointer-events:none}
+.funnel-stage{position:relative;border-radius:var(--r-sm);padding:9px 13px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:38px;font-size:var(--fs-sm);font-weight:600;overflow:hidden;border:1px solid var(--border)}
+.funnel-bar{position:absolute;inset:0;border-radius:var(--r-sm);pointer-events:none}
 .funnel-label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:relative;z-index:1}
-.funnel-pct{font-size:10px;color:var(--muted);white-space:nowrap;position:relative;z-index:1}
-.dropoff{font-size:10px;font-weight:700;padding:1px 7px;border-radius:4px}
-.dropoff.green{background:rgba(16,185,129,.15);color:var(--green)}
-.dropoff.amber{background:rgba(245,158,11,.15);color:var(--amber)}
-.dropoff.red{background:rgba(239,68,68,.15);color:var(--red)}
+.funnel-pct{font-size:var(--fs-2xs);color:var(--text-2);white-space:nowrap;position:relative;z-index:1;font-variant-numeric:tabular-nums}
+.dropoff{font-size:var(--fs-2xs);font-weight:700;padding:1px 7px;border-radius:4px;font-variant-numeric:tabular-nums}
+.dropoff.green{background:var(--positive-soft);color:var(--positive)}
+.dropoff.amber{background:var(--warning-soft);color:var(--warning)}
+.dropoff.red{background:var(--negative-soft);color:var(--negative)}
 
 /* Retention */
 .retention-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
-.retention-card .big{font-size:26px;font-weight:700;color:var(--accent)}
-.retention-card .bench{font-size:11px;color:var(--muted);margin-top:2px}
+.retention-card .big{font-family:var(--font-display);font-size:var(--fs-2xl);font-weight:700;line-height:var(--lh-tight);color:var(--accent-ink)}
+.retention-card .bench{font-size:var(--fs-xs);color:var(--text-2);margin-top:2px}
 
-/* Insights */
-.insight-line{display:flex;gap:10px;padding:5px 0;font-size:12.5px;line-height:1.55;border-bottom:1px dashed var(--card-border)}
+/* Insights + alerts */
+.insight-line{display:flex;gap:10px;padding:5px 0;font-size:var(--fs-sm);line-height:var(--lh-base);border-bottom:1px dashed var(--border)}
 .insight-line:last-child{border-bottom:none}
-.insight-icon{flex-shrink:0;width:16px;height:16px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;background:var(--input-bg);color:var(--muted);margin-top:2px}
-.insight-icon.warn{background:rgba(245,158,11,.15);color:var(--amber)}
-.insight-icon.good{background:rgba(16,185,129,.14);color:var(--green)}
-.insight-group-title{font-size:12px;font-weight:700;color:var(--accent);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+.insight-icon{flex-shrink:0;width:16px;height:16px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:var(--fs-xs);background:var(--bg-surface-2);color:var(--text-2);margin-top:2px}
+.insight-icon.warn{background:var(--warning-soft);color:var(--warning)}
+.insight-icon.good{background:var(--positive-soft);color:var(--positive)}
+.insight-group-title{font-size:var(--fs-sm);font-weight:700;color:var(--accent-ink);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.04em}
 .insight-group-title:first-child{margin-top:0}
+.alert-group{margin-bottom:4px}
+.alert-group-title{font-size:var(--fs-sm);font-weight:700;margin:2px 0 8px;text-transform:uppercase;letter-spacing:.04em}
+.alert-group-title.critical{color:var(--negative)}
+.alert-group-title.warning{color:var(--warning)}
+.alert-group-title.info{color:var(--text-2)}
+.alert-card{display:flex;gap:12px;align-items:flex-start;margin-bottom:8px}
+.alert-sev{flex-shrink:0;width:8px;height:8px;border-radius:50%;margin-top:7px}
+.alert-sev.critical{background:var(--negative)}
+.alert-sev.warning{background:var(--warning)}
+.alert-sev.info{background:var(--info)}
+.alert-title{font-weight:600;font-size:var(--fs-base)}
+.alert-detail{font-size:var(--fs-sm);color:var(--text-2);line-height:var(--lh-base);margin-top:2px}
+.alert-scope{font-size:var(--fs-2xs);color:var(--text-3);margin-top:3px}
+.alert-action{font-size:var(--fs-sm);color:var(--accent-ink);margin-top:4px}
+.alert-ok{display:flex;align-items:center;gap:10px;font-size:var(--fs-base);color:var(--positive);font-weight:600}
 
 /* Doughnut */
 .doughnut-wrap{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
 .doughnut-box{position:relative;width:260px;height:260px;flex-shrink:0}
 .doughnut-legend{display:flex;flex-direction:column;gap:6px}
-.legend-item{display:flex;align-items:center;gap:8px;font-size:12px}
+.legend-item{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm)}
 .legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+
+/* Platform cards */
+.platform-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
+.platform-card .plat-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.platform-card .plat-name{font-weight:700;font-size:var(--fs-md)}
+.platform-card .plat-count{font-size:var(--fs-2xs);color:var(--text-3);margin-left:auto}
+.platform-card .plat-spend{font-size:var(--fs-xl);font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.platform-card .plat-spend-lbl{font-size:var(--fs-2xs);color:var(--text-3);text-transform:uppercase;letter-spacing:.06em;font-weight:600;margin-bottom:1px}
+.plat-rows{margin-top:10px;border-top:1px solid var(--grid-line);padding-top:8px;display:flex;flex-direction:column;gap:5px}
+.plat-row{display:flex;justify-content:space-between;font-size:var(--fs-sm)}
+.plat-row .k{color:var(--text-2)}
+.plat-row .v{font-weight:600;font-variant-numeric:tabular-nums}
+.plat-row .v.bad{color:var(--negative)}
+.plat-row .v.good{color:var(--positive)}
+
+/* Geolocation map */
+.geo-map-wrap{position:relative;width:100%;background:var(--bg-surface-2);border:1px solid var(--border);border-radius:var(--r-sm);overflow:hidden;min-height:40px}
+.geo-svg{display:block;width:100%;height:auto}
+.geo-svg path{transition:fill .1s,stroke .1s;cursor:pointer}
+.geo-svg path:hover{stroke:var(--accent);stroke-width:1.2}
+.geo-tip{position:absolute;z-index:50;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:6px 9px;font-size:var(--fs-xs);color:var(--text-1);pointer-events:none;box-shadow:var(--shadow-md);white-space:nowrap}
+
+/* Floating Ask-AI widget */
+.ai-fab{position:fixed;right:20px;bottom:20px;z-index:300;background:var(--accent);color:var(--accent-contrast);border:none;border-radius:var(--r-full);padding:11px 16px;font-weight:700;font-size:var(--fs-base);cursor:pointer;box-shadow:var(--shadow-md);display:flex;align-items:center;gap:7px}
+.ai-fab:hover{background:var(--accent-hover)}
+.ai-dock{position:fixed;right:20px;bottom:74px;z-index:300;width:min(380px,calc(100vw - 40px));max-height:min(560px,calc(100vh - 120px));background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);display:none;flex-direction:column;overflow:hidden}
+.ai-dock.open{display:flex}
+.ai-dock-head{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border-bottom:1px solid var(--border);font-weight:700;font-size:var(--fs-base)}
+.ai-dock-body{padding:12px 14px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:10px}
+.ai-dock-msg{font-size:var(--fs-sm);line-height:var(--lh-base);white-space:pre-wrap;background:var(--bg-surface-2);border:1px solid var(--border);border-radius:var(--r-sm);padding:10px 12px}
+.ai-dock-msg.me{background:var(--accent-soft);border-color:transparent}
+.ai-chip{font-size:var(--fs-xs);color:var(--accent-ink);border:1px solid var(--accent);border-radius:var(--r-full);padding:4px 10px;cursor:pointer;background:transparent}
+.ai-dock-foot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--border)}
+.ai-dock-foot input{flex:1;background:var(--bg-surface-2);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text-1);padding:8px 11px;font-size:var(--fs-base);font-family:inherit}
+.ai-response{margin-top:12px;padding:14px;background:var(--bg-surface-2);border-radius:var(--r-sm);border:1px solid var(--border);font-size:var(--fs-base);line-height:var(--lh-relaxed);white-space:pre-wrap}
 
 /* Efficiency */
 .calc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .calc-card{padding:10px 12px}
-.calc-card .lbl{font-size:9px}
-.calc-card .val{font-size:15px;font-weight:700;margin-top:2px}
+.calc-card .lbl{font-size:var(--fs-2xs)}
+.calc-card .val{font-size:var(--fs-md);font-weight:700;margin-top:2px}
 
 /* Tables */
 .table-tools{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
-.table-wrap{overflow:auto;border-radius:var(--radius);border:1px solid var(--card-border);max-height:520px}
-table{width:100%;border-collapse:collapse;font-size:11.5px}
-thead th{position:sticky;top:0;background:var(--card);font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--label);font-weight:600;padding:9px 10px;text-align:right;white-space:nowrap;z-index:10;border-bottom:1px solid var(--card-border);cursor:pointer;user-select:none}
+.table-wrap{overflow:auto;border-radius:var(--r-md);border:1px solid var(--border);max-height:520px;background:var(--bg-surface)}
+table{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
+thead th{position:sticky;top:0;background:var(--bg-surface);font-size:var(--fs-2xs);text-transform:uppercase;letter-spacing:.05em;color:var(--text-3);font-weight:600;padding:9px 10px;text-align:right;white-space:nowrap;z-index:10;border-bottom:1px solid var(--border);cursor:pointer;user-select:none}
 thead th.txt{text-align:left}
-thead th:hover{color:var(--text)}
-tbody td{padding:7px 10px;border-bottom:1px solid var(--grid);white-space:nowrap;text-align:right}
+thead th:hover{color:var(--text-1)}
+tbody td{padding:7px 10px;border-bottom:1px solid var(--grid-line);white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
 tbody td.txt{text-align:left;max-width:280px;overflow:hidden;text-overflow:ellipsis}
 tbody tr:hover{background:var(--accent-soft)}
-.sort-ind{font-size:9px;margin-left:3px}
+tbody tr:last-child td{border-bottom:none}
+.sort-ind{display:inline-flex;vertical-align:middle;margin-left:3px}
+.sort-ind .icon{width:12px;height:12px}
+.mini-table .table-wrap{max-height:330px}
 
-/* AI */
-.ai-input-row{display:flex;gap:8px}
-.ai-input{flex:1;background:var(--input-bg);border:1px solid var(--card-border);border-radius:8px;color:var(--text);padding:8px 12px;font-size:13px}
-.ai-response{margin-top:12px;padding:14px;background:var(--input-bg);border-radius:8px;border:1px solid var(--card-border);font-size:13px;line-height:1.6;white-space:pre-wrap}
+/* Data entry */
+.entry-wrap{display:grid;grid-template-columns:minmax(300px,380px) minmax(320px,1fr);gap:12px;align-items:start}
+.entry-form .field{margin-bottom:12px}
+.entry-form label{display:block;margin-bottom:4px}
+.entry-form input,.entry-form select{width:100%;background:var(--bg-surface-2);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text-1);padding:8px 11px;font-size:var(--fs-base);font-family:inherit}
+.entry-form input:disabled{opacity:.45;cursor:not-allowed}
+.entry-form .field-note{font-size:var(--fs-2xs);color:var(--text-3);margin-top:3px}
+.entry-row2{display:flex;gap:8px}
+.entry-row2>.field{flex:1;min-width:0}
+.entry-status{font-size:var(--fs-sm);margin-top:10px;display:none}
+.entry-status.ok{display:block;color:var(--positive)}
+.entry-status.err{display:block;color:var(--negative)}
+
+/* Settings */
+.settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start}
+.settings-card h3{font-family:var(--font-display);font-size:var(--fs-base);font-weight:700;margin-bottom:10px}
+.check-row{display:flex;align-items:center;gap:7px;padding:3px 0;font-size:var(--fs-sm)}
+.check-row input[type="checkbox"]{accent-color:var(--accent);width:14px;height:14px;cursor:pointer;flex-shrink:0}
+.settings-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.color-row{display:flex;gap:8px;align-items:center}
+.color-row input[type="color"]{width:38px;height:32px;padding:2px;border-radius:var(--r-sm);border:1px solid var(--border);background:var(--bg-surface-2);cursor:pointer}
+.color-row input[type="text"]{width:110px;background:var(--bg-surface-2);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text-1);padding:6px 9px;font-size:var(--fs-sm);font-family:var(--font-mono)}
 
 /* Loading / empty */
-.loading{display:flex;align-items:center;justify-content:center;height:60vh;color:var(--muted);font-size:14px;flex-direction:column;gap:14px}
-.spinner{width:26px;height:26px;border:3px solid var(--card-border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+.loading{display:flex;align-items:center;justify-content:center;height:60vh;color:var(--text-2);font-size:var(--fs-base);flex-direction:column;gap:14px}
+.spinner{width:26px;height:26px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.empty-note{color:var(--muted);padding:12px;font-size:12px}
+@media (prefers-reduced-motion:reduce){.spinner{animation-duration:1.6s}*{transition-duration:0s!important}}
+.empty-note{color:var(--text-2);padding:12px;font-size:var(--fs-sm)}
 
 /* Aggregation badges */
-.agg-badge{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border-radius:50%;border:1px solid var(--label);color:var(--label);font-size:9px;font-weight:700;font-style:normal;cursor:help;vertical-align:1px;margin-left:2px}
-.agg-badge.warn{border-color:var(--amber);color:var(--amber)}
+.agg-badge{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border-radius:50%;border:1px solid var(--text-3);color:var(--text-3);font-size:var(--fs-2xs);font-weight:700;font-style:normal;cursor:help;vertical-align:1px;margin-left:2px}
+.agg-badge.warn{border-color:var(--warning);color:var(--warning)}
 
-/* Notices (setup checklist, license, update) */
+/* Notices */
 .notice{border-left:3px solid var(--accent);padding:12px 16px}
+.notice-body{font-size:var(--fs-sm);line-height:var(--lh-base)}
+.ai-insight-controls{margin-top:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ai-insight-controls .sub{font-size:var(--fs-xs);color:var(--text-2)}
 .notice .lbl{margin-bottom:6px;display:block}
-.notice ol{margin:4px 0 8px 18px;font-size:12.5px;line-height:1.8}
+.notice ol{margin:4px 0 8px 18px;font-size:var(--fs-sm);line-height:var(--lh-relaxed)}
 .notice-dismiss{float:right}
 
 /* Footer */
-.footer-note{text-align:center;font-size:10.5px;color:var(--label);padding:18px 0 4px}
+.footer-note{text-align:center;font-size:var(--fs-xs);color:var(--text-3);padding:14px 0 2px}
 
 /* Keyboard focus */
-.pill:focus-visible,.btn:focus-visible,.icon-btn:focus-visible,.chart-select:focus-visible,.date-input:focus-visible,thead th:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pill:focus-visible,.btn:focus-visible,.icon-btn:focus-visible,.nav-item:focus-visible,.chart-select:focus-visible,.date-input:focus-visible,thead th:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-::-webkit-scrollbar{width:8px;height:8px}
-::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:var(--card-border);border-radius:4px}
+/* Narrow dialog fallback: rail folds into a horizontal bar */
+@media (max-width:880px){
+  body{overflow:auto}
+  .shell{flex-direction:column;height:auto}
+  .rail{width:100%;flex-direction:row;align-items:center;border-right:none;border-bottom:1px solid var(--rail-border)}
+  .rail-brand{padding:10px 12px}
+  .rail-nav{flex-direction:row;overflow-x:auto;padding:6px;gap:4px}
+  .nav-item{white-space:nowrap;padding:7px 10px;width:auto}
+  .rail-foot{display:none}
+  .main{height:auto}
+  .content{overflow:visible}
+  .entry-wrap{grid-template-columns:1fr}
+  .kpi-card.hero{grid-column:span 1}
+}
 </style>
 </head>
 <body>
 
-<div class="header">
-  <div class="header-left">
-    <div class="accent-bar"></div>
-    <div>
-      <div class="brand" id="brandName">Dashboard</div>
-      <div class="brand-sub" id="brandSub">Multi-Channel Performance</div>
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-brand">
+      <!-- Bridge + data wave: two piers spanned by a rising curve, drawn in
+           the guideline's line style rather than as solid bars. -->
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <path d="M3 21c4.6 0 6.4-9 11-9s6.4 9 11 9" fill="none" stroke="var(--accent)"
+              stroke-width="2.4" stroke-linecap="round"></path>
+        <path d="M6.5 21v6M25.5 21v6" fill="none" stroke="var(--rail-text-dim)"
+              stroke-width="2" stroke-linecap="round" opacity=".7"></path>
+        <circle cx="14" cy="12" r="2.6" fill="var(--accent)"></circle>
+      </svg>
+      <div>
+        <div class="brand-name">Databridge<em>.id</em></div>
+        <div class="brand-sub">Dash console</div>
+      </div>
     </div>
-  </div>
-  <div class="header-right">
-    <div class="status-chip" id="statusChip">Loading…</div>
-    <button class="icon-btn" id="themeBtn" title="Toggle theme">Dark</button>
-    <button class="btn" onclick="loadData()">Refresh</button>
-  </div>
-</div>
-
-<div class="content" id="app">
-  <div class="loading" id="loadingState"><div class="spinner"></div>Loading data…</div>
+    <nav class="rail-nav" id="railNav" aria-label="Dashboard views"></nav>
+    <div class="rail-foot"><span class="version-chip" id="versionChip" hidden></span></div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <span class="view-title" id="viewTitle">Overview</span><span class="workspace-chip" id="brandName"></span>
+        <div class="view-sub" id="viewSub">Performance summary for the selected period</div>
+      </div>
+      <div class="topbar-right" id="topbarControls">
+        <div class="date-row" id="dateControls" style="display:none">
+          <input type="date" class="date-input" id="dateFrom" aria-label="From date">
+          <span class="lbl">to</span>
+          <input type="date" class="date-input" id="dateTo" aria-label="To date">
+          <div class="pills" id="presetPills"></div>
+          <label class="compare-toggle"><input type="checkbox" id="comparePrevToggle"> Compare</label>
+          <button class="icon-btn filters-btn" id="filtersBtn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16l-6.2 7.3V19l-3.6-2v-3.7Z"/></svg><span>Filters</span><span class="count" id="filterCount" style="display:none">0</span></button>
+        </div>
+        <button class="icon-btn" id="themeBtn" type="button" title="Toggle theme"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4a8 8 0 1 0 8 8 6.2 6.2 0 0 1-8-8Z"/></svg><span id="themeLabel">Theme</span></button>
+        <button class="btn" type="button" onclick="loadData()"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/></svg><span>Refresh</span></button>
+        <div class="status-chip" id="statusChip">Loading&#8230;</div>
+      </div>
+    </header>
+    <div class="filter-drawer" id="filterDrawer"></div>
+    <div class="content" id="app">
+      <div class="loading" id="loadingState"><div class="spinner"></div>Loading data&#8230;</div>
+    </div>
+  </main>
 </div>
 
 <script>
@@ -219,21 +366,38 @@ var G = {
     groups: {},
     dims: {},           // dimName -> {value:1}
     theme: localStorage.getItem('bd_theme') || 'dark',
+    view: 'overview',
     trend1: 'cost', trend2: 'impressions',
-    sort: {campaign: {col: 'cost', dir: -1}, adset: {col: 'cost', dir: -1}, daily: {col: 'date', dir: 1}, product: {col: 'revenue', dir: -1}},
-    showAll: {campaign: false, adset: false, product: false},
-    categories: {}
+    sort: {campaign: {col: 'cost', dir: -1}, adset: {col: 'cost', dir: -1}, daily: {col: 'date', dir: 1},
+           product: {col: 'revenue', dir: -1}, creative: {col: 'cost', dir: -1}},
+    showAll: {campaign: false, adset: false, product: false, creative: false},
+    categories: {},
+    comparePrev: true,          // vs previous period (default on; toggle in filters)
+    campText: '', campMode: 'contains'  // free-text campaign filter: contains / notcontains
   },
-  minDate: '', maxDate: ''
+  minDate: '', maxDate: '',
+  dirtyViews: {}, cur: null, renderErrors: [], alerts: []
 };
 
-document.documentElement.dataset.theme = G.state.theme;
-document.getElementById('themeBtn').textContent = G.state.theme === 'dark' ? 'Dark' : 'Light';
+// The button names the theme you would switch TO, not the current one.
+function applyTheme(t, persist) {
+  G.state.theme = t;
+  BD.applyTheme(t);
+  // The accent steps are theme-dependent, so re-derive them after a switch.
+  if (G.display && G.display.accentColor) BD.applyAccent(G.display.accentColor);
+  var btn = document.getElementById('themeBtn');
+  if (btn) {
+    var target = t === 'dark' ? 'light' : 'dark';
+    var lbl = document.getElementById('themeLabel');
+    if (lbl) lbl.textContent = target === 'light' ? 'Light' : 'Dark';
+    btn.title = 'Switch to ' + target + ' theme';
+    btn.setAttribute('aria-label', 'Switch to ' + target + ' theme');
+  }
+  if (persist) localStorage.setItem('bd_theme', t);
+}
+applyTheme(G.state.theme, false);
 document.getElementById('themeBtn').addEventListener('click', function() {
-  G.state.theme = G.state.theme === 'dark' ? 'light' : 'dark';
-  localStorage.setItem('bd_theme', G.state.theme);
-  document.documentElement.dataset.theme = G.state.theme;
-  this.textContent = G.state.theme === 'dark' ? 'Dark' : 'Light';
+  applyTheme(G.state.theme === 'dark' ? 'light' : 'dark', true);
   update();
 });
 
@@ -247,8 +411,8 @@ function loadData() {
       chip.textContent = 'Error';
       document.getElementById('app').innerHTML =
         '<div class="card" style="margin:40px auto;max-width:520px;text-align:center">' +
-        '<p style="color:var(--red);font-weight:600">Failed to load data</p>' +
-        '<p style="color:var(--muted);font-size:12px;margin-top:8px">' + BD.esc(e.message || e) + '</p></div>';
+        '<p style="color:var(--negative);font-weight:600">Failed to load data</p>' +
+        '<p style="color:var(--text-2);font-size:var(--fs-sm);margin-top:8px">' + BD.esc(e.message || e) + '</p></div>';
     })
     .getDashboardData();
 }
@@ -268,6 +432,7 @@ function initDashboard(data) {
   G.config = data.config || {};
   G.display = G.config.display || {};
   G.fmts = BD.makeFormatters(G.display);
+  G.state.comparePrev = G.display.comparePrevious !== false; // default on unless saved off
   var naming = G.config.naming || {delimiter: '_', dimensions: [], goalRules: []};
   G.goalRules = naming.goalRules && naming.goalRules.length ? naming.goalRules : [
     {pattern: 'Purchase', goal: 'Purchase'}, {pattern: 'Log In|Login', goal: 'Login'},
@@ -285,6 +450,11 @@ function initDashboard(data) {
     if (G.display.labels[k]) G.labels[k] = G.display.labels[k];
   });
   G.benchmarks = G.vertical.benchmarks || BD.VERTICALS.custom.benchmarks;
+
+  // Section visibility: user overrides (display.sections) win over the vertical
+  // defaults (vertical.sections); a section still needs its data to render.
+  G.sectionOverrides = G.display.sections || {};
+  G.breakdown = G.vertical.breakdown || {dim: 'objective', metric: 'cost', title: 'Spend by Campaign Objective'};
 
   // Source tags for labels (e.g. Appsflyer -> AF)
   var sources = G.config.sources || [];
@@ -317,14 +487,19 @@ function initDashboard(data) {
       r.dims = {};
       G.dims.forEach(function(d) { r.dims[d.name] = BD.dimValue(r.campaign, d.position, G.delimiter); });
     }
-    // Route generic "Conversions" (e.g. Google Ads) into install/purchase buckets by goal.
+    // Route generic "Conversions" (e.g. Google Ads) into install/purchase
+    // buckets by goal. The generic column is cleared on the branch that
+    // consumed it: leaving it populated made every downstream consumer that
+    // sums buckets AND the raw column count the same conversion twice.
     if (r.conversions) {
-      var srcCfg = sources.filter(function(s) { return s.platform === r.platform && s.sourceType === 'ads'; })[0];
+      var srcCfg = sources.filter(function(s) { return s.sheet === r.sheet && s.sourceType === 'ads'; })[0] ||
+                   sources.filter(function(s) { return s.platform === r.platform && s.sourceType === 'ads'; })[0];
       if (!srcCfg || srcCfg.conversionRouting !== false) {
-        if (r.goal === 'Install') r.installs += r.conversions;
+        if (r.goal === 'Install') { r.installs += r.conversions; r.conversions = 0; }
         else if (r.goal === 'Purchase') {
           if (/app|uac/i.test(r.campaign)) r.purchases += r.conversions;
           else r.webPurchases += r.conversions;
+          r.conversions = 0;
         }
       }
     }
@@ -355,6 +530,18 @@ function initDashboard(data) {
     return r;
   });
 
+  // Breakdown records (age, gender, geo, device, placement, creative). One flat
+  // list carrying kind + platform; split by kind so each section reads its own.
+  G.breakdownRows = rowsToObjects(data.breakdown || {cols: [], rows: []}).map(function(r) {
+    r.key = BD.campaignKey(r.campaign);
+    return r;
+  });
+  G.bd = {geo: [], age: [], gender: [], device: [], placement: [], creative: [], other: []};
+  G.breakdownRows.forEach(function(r) {
+    var k = r.kind || 'other';
+    (G.bd[k] || (G.bd[k] = [])).push(r);
+  });
+
   // Groupings
   G.groupMap = {};
   var groupSet = {};
@@ -377,7 +564,9 @@ function initDashboard(data) {
   G.maxDate = dates[dates.length - 1] || '';
   if (!G.state.from) applyPreset(G.display.defaultDatePreset || 'all', true);
 
-  document.getElementById('brandName').innerHTML = BD.esc(G.display.brandName || 'Ad Performance');
+  var wc = document.getElementById('brandName');
+  wc.textContent = G.display.brandName || '';
+  wc.classList.toggle('on', !!G.display.brandName);
   var m = G.raw.meta || {};
   document.getElementById('statusChip').textContent =
     'Loaded ' + G.fmts.int(m.adRows || 0) + ' ad rows + ' + G.fmts.int(m.webRows || 0) + ' ' + G.webTag +
@@ -386,22 +575,23 @@ function initDashboard(data) {
   if (m.errors && m.errors.length) {
     document.getElementById('statusChip').textContent += ' | Warning: ' + m.errors.join('; ');
   }
-  if (G.display.accentColor) {
-    document.documentElement.style.setProperty('--accent', G.display.accentColor);
-    var c = G.display.accentColor;
-    var rgb = parseInt(c.slice(1), 16);
-    document.documentElement.style.setProperty('--accent-soft',
-      'rgba(' + ((rgb >> 16) & 255) + ',' + ((rgb >> 8) & 255) + ',' + (rgb & 255) + ',.12)');
+  // Seller-set default theme applies only until the user picks one themselves.
+  if (!localStorage.getItem('bd_theme') && G.display.darkDefault === false) {
+    applyTheme('light', false);
   }
+  applyAccentColor();
 
   buildLayout();
   renderNotices();
   update();
+  setupAIWidget();
 
   // AI availability decides whether the insights section offers the dynamic
-  // analysis layer. The key itself never reaches the client.
+  // analysis layer and whether the floating Ask-AI widget appears. The key
+  // itself never reaches the client.
   google.script.run.withSuccessHandler(function(ready) {
     if (!!ready !== !!G.aiReady) { G.aiReady = !!ready; update(); }
+    setupAIWidget();
   }).hasAISettings();
 }
 
@@ -413,25 +603,41 @@ function renderNotices() {
   if (G.config && G.config.autoConfigured && !localStorage.getItem('bd_checklist_done')) {
     html += '<div class="card notice" id="setupNotice" style="margin-bottom:14px">' +
       '<button class="btn btn-ghost btn-sm notice-dismiss" onclick="dismissChecklist()">Done, hide this</button>' +
-      '<span class="lbl">First run: BiutyDash configured itself from your tabs</span>' +
+      '<span class="lbl">First run: Databridge Dash configured itself from your tabs</span>' +
       '<ol>' +
       '<li>Check the numbers below against one of your source tabs.</li>' +
-      '<li>Open the sidebar (Biuty Dash menu) to adjust column mappings if anything looks off.</li>' +
+      '<li>Open the sidebar (Databridge Dash menu) to adjust column mappings if anything looks off.</li>' +
       '<li>Pick your industry preset and brand name in the Display tab, then save.</li>' +
       '</ol></div>';
   }
   area.innerHTML = html;
+
+  // These handlers run after buildLayout() may have replaced #app, which
+  // detaches the node captured above. Re-resolve on arrival or the notice is
+  // appended to an orphan and never appears.
+  function appendNotice(el) {
+    var live = document.getElementById('noticeArea');
+    if (live) live.appendChild(el);
+  }
 
   // License state (only active when the seller enabled a product id).
   google.script.run.withSuccessHandler(function(lic) {
     if (!lic || lic.skipped || lic.ok) return;
     var el = document.createElement('div');
     el.className = 'card notice';
-    el.style.cssText = 'margin-bottom:14px;border-left-color:var(--amber)';
+    el.style.cssText = 'margin-bottom:14px;border-left-color:var(--warning)';
     el.innerHTML = '<span class="lbl">License</span>' +
-      '<div style="font-size:12.5px">' + BD.esc(lic.message || 'No valid license key found.') +
+      '<div class="notice-body">' + BD.esc(lic.message || 'No valid license key found.') +
       ' Enter your key from the purchase receipt in the sidebar, under Actions.</div>';
-    area.appendChild(el);
+    appendNotice(el);
+  }).withFailureHandler(function(e) {
+    // A storage permission failure here used to be invisible.
+    var el = document.createElement('div');
+    el.className = 'card notice';
+    el.style.cssText = 'margin-bottom:14px;border-left-color:var(--warning)';
+    el.innerHTML = '<span class="lbl">License check unavailable</span>' +
+      '<div class="notice-body">' + BD.esc(e && e.message ? e.message : String(e)) + '</div>';
+    appendNotice(el);
   }).checkLicense();
 
   // Update notice (silent unless a newer version is published) + footer version.
@@ -439,16 +645,18 @@ function renderNotices() {
     if (!info) return;
     var foot = document.getElementById('footerNote');
     if (foot && info.current) {
-      foot.textContent = 'BiutyDash v' + info.current + ' · Licensed for a single user. Please do not redistribute or resell.';
+      foot.textContent = 'Databridge Dash v' + info.current + ' · Licensed for a single user. Please do not redistribute or resell.';
     }
+    var vchip = document.getElementById('versionChip');
+    if (vchip && info.current) { vchip.textContent = 'v' + info.current; vchip.hidden = false; }
     if (!info.updateAvailable) return;
     var el = document.createElement('div');
     el.className = 'card notice';
     el.style.marginBottom = '14px';
     el.innerHTML = '<span class="lbl">Update available</span>' +
-      '<div style="font-size:12.5px">Version ' + BD.esc(info.latest) + ' is out (you run ' + BD.esc(info.current) +
+      '<div class="notice-body">Version ' + BD.esc(info.latest) + ' is out (you run ' + BD.esc(info.current) +
       '). Re-download from your purchase link to get it.</div>';
-    area.appendChild(el);
+    appendNotice(el);
   }).getUpdateInfo();
 }
 function dismissChecklist() {
@@ -464,37 +672,11 @@ function label(key, fallback) {
 }
 
 function metricList() {
-  var mt = G.mmpTag, wt = G.webTag;
-  var base = [
-    {key: 'cost', label: 'Spend (Cost)', format: 'currency', agg: 'sum'},
-    {key: 'impressions', label: 'Impressions', format: 'number', agg: 'sum'},
-    {key: 'clicks', label: 'Clicks', format: 'number', agg: 'sum'},
-    {key: 'views', label: 'Views / ThruPlay', format: 'number', agg: 'sum'},
-    {key: 'engagements', label: 'Engagements', format: 'number', agg: 'sum'},
-    {key: 'installs', label: 'Installs (Ads)', format: 'number', agg: 'sum'},
-    {key: 'purchases', label: 'Purchases (Ads)', format: 'number', agg: 'sum'},
-    {key: 'webPurchases', label: 'Web Purchases (Ads)', format: 'number', agg: 'sum'},
-    {key: 'revenue', label: 'Revenue (Ads)', format: 'currency', agg: 'sum'},
-    {key: 'mmp_sessions', label: 'In-App Sessions (' + mt + ')', format: 'number', agg: 'sum'},
-    {key: 'mmp_installs', label: 'In-App Installs (' + mt + ')', format: 'number', agg: 'sum'},
-    {key: 'mmp_purchases', label: 'In-App Purchases (' + mt + ')', format: 'number', agg: 'sum'},
-    {key: 'mmp_revenue', label: 'Revenue (' + mt + ')', format: 'currency', agg: 'sum'},
-    {key: 'mmp_arpu', label: 'ARPU (' + mt + ')', format: 'currency', agg: 'avg'},
-    {key: 'mmp_dauMau', label: 'DAU/MAU (' + mt + ')', format: 'percent', agg: 'avg'},
-    {key: 'mmp_totalAttr', label: 'Total Attributions (' + mt + ')', format: 'number', agg: 'sum'},
-    {key: 'mmp_uninstalls', label: 'Uninstalls (' + mt + ')', format: 'number', agg: 'sum'},
-    {key: 'roas', ratio: 1, label: 'ROAS (' + mt + ')', format: 'percent', agg: 'ratio'},
-    {key: 'web_sessions', label: 'Web Sessions (' + wt + ')', format: 'number', agg: 'sum'},
-    {key: 'web_newUsers', label: 'New Users (' + wt + ')', format: 'number', agg: 'sum'},
-    {key: 'web_purchases', label: 'Web Purchases (' + wt + ')', format: 'number', agg: 'sum'},
-    {key: 'store_orders', label: 'Store Orders', format: 'number', agg: 'sum'},
-    {key: 'store_units', label: 'Units Sold', format: 'number', agg: 'sum'},
-    {key: 'store_revenue', label: 'Store Revenue', format: 'currency', agg: 'sum'},
-    {key: 'store_aov', label: 'Average Order Value', format: 'currency', agg: 'ratio'},
-    {key: 'store_roas', label: 'Store ROAS', format: 'percent', agg: 'ratio'}
-  ];
-  var list = base.map(function(m) {
-    return {key: m.key, label: label(m.key, m.label), format: m.format, agg: m.agg};
+  // Registry lives in js_shared so the sidebar's KPI and label editors build
+  // from the same list; see BD.METRICS.
+  var list = BD.METRICS.map(function(m) {
+    return {key: m.key, label: label(m.key, BD.metricLabel(m, G.mmpTag, G.webTag)),
+            format: m.format, agg: m.agg};
   });
   // Extra metrics from config
   (G.config.sources || []).forEach(function(src) {
@@ -548,6 +730,14 @@ function inDate(r, from, to) {
   return true;
 }
 
+// Free-text campaign filter: contains / does not contain a substring.
+function campTextPass(name) {
+  var t = (G.state.campText || '').trim().toLowerCase();
+  if (!t) return true;
+  var has = String(name || '').toLowerCase().indexOf(t) !== -1;
+  return G.state.campMode === 'notcontains' ? !has : has;
+}
+
 function filterAds(from, to, campKeys) {
   var pf = anyKeys(G.state.platforms), gf = anyKeys(G.state.goals);
   return G.records.filter(function(r) {
@@ -555,6 +745,7 @@ function filterAds(from, to, campKeys) {
     if (pf && !G.state.platforms[r.platform]) return false;
     if (gf && !G.state.goals[r.goal]) return false;
     if (campKeys && !campKeys[r.key]) return false;
+    if (!campTextPass(r.campaign)) return false;
     for (var d in G.state.dims) {
       if (anyKeys(G.state.dims[d]) && !(r.dims && G.state.dims[d][r.dims[d]])) return false;
     }
@@ -569,8 +760,26 @@ function filterJoined(rows, from, to, campKeys, adsKeySet) {
   return rows.filter(function(r) {
     if (!inDate(r, from, to)) return false;
     if (gf && !G.state.goals[r.goal]) return false;
+    // Unattributed rows (no campaign, e.g. organic store orders) stay in the
+    // totals: campaign-scoped filters cannot apply to them by definition.
+    if (r.key) {
+      if (campKeys && !campKeys[r.key]) return false;
+      if (adsKeySet && !adsKeySet[r.key]) return false;
+      if (G.state.campText && !campTextPass(r.campaign)) return false;
+    }
+    return true;
+  });
+}
+
+// Breakdown rows carry their own platform, so filter them like ads (date +
+// platform + campaign), not via the joined-key restriction.
+function filterBreakdown(from, to, campKeys) {
+  var pf = anyKeys(G.state.platforms);
+  return (G.breakdownRows || []).filter(function(r) {
+    if (!inDate(r, from, to)) return false;
+    if (pf && !G.state.platforms[r.platform]) return false;
     if (campKeys && !campKeys[r.key]) return false;
-    if (adsKeySet && !adsKeySet[r.key]) return false;
+    if (G.state.campText && r.campaign && !campTextPass(r.campaign)) return false;
     return true;
   });
 }
@@ -593,9 +802,52 @@ function currentSets(from, to) {
     ads: ads,
     mmp: filterJoined(G.mmpRows, from, to, campKeys, adsKeySet),
     web: filterJoined(G.webRows, from, to, campKeys, adsKeySet),
-    store: store
+    store: store,
+    bd: filterBreakdown(from, to, campKeys)
   };
 }
+
+// Rows of one breakdown kind from a filtered set.
+function bdOf(sets, kind) {
+  return (sets.bd || []).filter(function(r) { return (r.kind || 'other') === kind; });
+}
+
+// Aggregate breakdown rows by their dimension value -> array of {dimension, cost,
+// impressions, clicks, conversions, revenue, ctr, cpc, cpm, roas}, sorted by the
+// chosen sort metric (default cost). Ratios recomputed from summed components.
+function breakdownAggRows(rows) {
+  var g = {};
+  rows.forEach(function(r) {
+    var d = r.dimension || '(none)';
+    var o = g[d] || (g[d] = {dimension: d, cost: 0, impressions: 0, clicks: 0, conversions: 0, revenue: 0});
+    o.cost += r.cost || 0; o.impressions += r.impressions || 0; o.clicks += r.clicks || 0;
+    o.conversions += r.conversions || 0; o.revenue += r.revenue || 0;
+  });
+  return Object.keys(g).map(function(k) {
+    var o = g[k];
+    o.ctr = BD.safeDiv(o.clicks, o.impressions) * 100;
+    o.cpc = BD.safeDiv(o.cost, o.clicks);
+    o.cpm = BD.safeDiv(o.cost, o.impressions) * 1000;
+    o.cpa = BD.safeDiv(o.cost, o.conversions);
+    o.roas = BD.safeDiv(o.revenue, o.cost) * 100;
+    return o;
+  });
+}
+
+// Metric options offered by the breakdown metric switchers.
+var BD_METRICS = [
+  {key: 'cost', label: 'Spend', fmt: 'currency'},
+  {key: 'impressions', label: 'Impressions', fmt: 'number'},
+  {key: 'clicks', label: 'Clicks', fmt: 'number'},
+  {key: 'conversions', label: 'Conversions', fmt: 'number'},
+  {key: 'revenue', label: 'Revenue', fmt: 'currency'},
+  {key: 'ctr', label: 'CTR %', fmt: 'percent'},
+  {key: 'cpc', label: 'CPC', fmt: 'currency'},
+  {key: 'cpm', label: 'CPM', fmt: 'currency'},
+  {key: 'cpa', label: 'Cost / Conv.', fmt: 'currency'},
+  {key: 'roas', label: 'ROAS %', fmt: 'percent'}
+];
+function bdMetric(key) { for (var i = 0; i < BD_METRICS.length; i++) if (BD_METRICS[i].key === key) return BD_METRICS[i]; return BD_METRICS[0]; }
 
 /* ---------- Aggregation ---------- */
 var ADS_SUM = ['cost', 'impressions', 'clicks', 'views', 'engagements', 'installs',
@@ -630,10 +882,18 @@ function finalizeExtras_(a, keys) {
   });
 }
 
+// Extra-metric column names start where the payload's fixed columns end. The
+// server sends that count as .fixed; the literals are a fallback for a stale
+// payload produced by a pre-2.0 DataService.
+function extraCols_(block, fallback) {
+  block = block || {};
+  return (block.cols || []).slice(block.fixed || fallback);
+}
+
 function aggregate(sets) {
   var a = {_avg: {}};
   ADS_SUM.forEach(function(k) { a[k] = 0; });
-  var adsExtras = (G.raw.ads.cols || []).slice(1 + 13); // after platform + fixed roles
+  var adsExtras = extraCols_(G.raw.ads, 15); // after platform + sheet + fixed roles
   sets.ads.forEach(function(r) {
     ADS_SUM.forEach(function(k) { a[k] += r[k] || 0; });
     adsExtras.forEach(function(k) { accumulateExtra_(a, k, r[k]); });
@@ -641,7 +901,7 @@ function aggregate(sets) {
   finalizeExtras_(a, adsExtras);
 
   MMP_SUM.forEach(function(k) { a['mmp_' + (k === 'purchasesTotal' ? 'purchases' : k)] = 0; });
-  var mmpExtras = (G.raw.mmp.cols || []).slice(16).map(function(k) { return 'mmp_' + k; });
+  var mmpExtras = extraCols_(G.raw.mmp, 16).map(function(k) { return 'mmp_' + k; });
   var arpuVals = [], dmVals = [];
   sets.mmp.forEach(function(r) {
     MMP_SUM.forEach(function(k) { a['mmp_' + (k === 'purchasesTotal' ? 'purchases' : k)] += r[k] || 0; });
@@ -654,7 +914,7 @@ function aggregate(sets) {
   a.mmp_dauMau = dmVals.length ? dmVals.reduce(function(s, x) { return s + x; }, 0) / dmVals.length : 0;
 
   WEB_SUM.forEach(function(k) { a['web_' + k] = 0; });
-  var webExtras = (G.raw.web.cols || []).slice(6).map(function(k) { return 'web_' + k; });
+  var webExtras = extraCols_(G.raw.web, 6).map(function(k) { return 'web_' + k; });
   sets.web.forEach(function(r) {
     WEB_SUM.forEach(function(k) { a['web_' + k] += r[k] || 0; });
     webExtras.forEach(function(k) { accumulateExtra_(a, k, r[k.slice(4)]); });
@@ -662,7 +922,7 @@ function aggregate(sets) {
   finalizeExtras_(a, webExtras);
 
   STORE_SUM.forEach(function(k) { a['store_' + k] = 0; });
-  var storeExtras = ((G.raw.store || {}).cols || []).slice(7).map(function(k) { return 'store_' + k; });
+  var storeExtras = extraCols_(G.raw.store, 7).map(function(k) { return 'store_' + k; });
   (sets.store || []).forEach(function(r) {
     STORE_SUM.forEach(function(k) { a['store_' + k] += r[k] || 0; });
     storeExtras.forEach(function(k) { accumulateExtra_(a, k, r[k.slice(6)]); });
@@ -679,7 +939,7 @@ function aggregate(sets) {
   return a;
 }
 
-/* ---------- Layout (static skeleton, built once) ---------- */
+/* ---------- Layout: collapsible sections ---------- */
 function collapsible(id, title, sub, inner, startOpen) {
   return '<div>' +
     '<button class="section-title' + (startOpen ? ' open' : '') + '" data-collapse="' + id + '" onclick="toggleSection(\'' + id + '\')">' +
@@ -692,115 +952,168 @@ function toggleSection(id) {
   document.getElementById(id).classList.toggle('open');
 }
 
-function buildLayout() {
-  var html = '';
+// A section shows when the buyer has not hidden it (display.sections), the
+// active vertical does not hide it (vertical.sections), and its data is present.
+// The per-section dataGate() in the registry covers the data-presence half.
+// An explicit buyer choice in either direction beats the vertical default.
+function sectionEnabled(id) {
+  if (G.sectionOverrides[id] === false) return false;
+  if (G.sectionOverrides[id] === true) return true;
+  if (G.vertical.sections && G.vertical.sections[id] === false) return false;
+  return true;
+}
 
-  // Notices: setup checklist (auto-configured first run), license, update.
-  html += '<div id="noticeArea"></div>';
+/* ---------- Icons ---------- */
+// Minimal stroked line icons per the brand guideline, inlined rather than
+// pulled from an icon font: the whole set is a handful of paths and a Sheets
+// dialog should not fetch a webfont for them. Geometry only; .icon in
+// styles_shared sets stroke, width, caps and joins.
+var ICON_PATHS = {
+  overview:  '<path d="M3 12h3l2.5-6 3 12 2.5-6H21"/>',
+  campaigns: '<path d="M4 19V9m5 10V4m5 15v-7m5 7V7"/>',
+  platforms: '<circle cx="6" cy="7" r="2.4"/><circle cx="18" cy="7" r="2.4"/><circle cx="12" cy="17" r="2.4"/><path d="M7.7 8.7 10.6 15m5.7-6.3L13.4 15M8.4 7h7.2"/>',
+  alerts:    '<path d="M12 4a5 5 0 0 0-5 5c0 4-2 5-2 6h14c0-1-2-2-2-6a5 5 0 0 0-5-5Z"/><path d="M10.5 19a1.8 1.8 0 0 0 3 0"/>',
+  dataEntry: '<path d="M4 6h16M4 12h9M4 18h6"/><path d="M17 14v7m-3.5-3.5h7"/>',
+  settings:  '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.2M12 18.8V21M4.2 7.5l1.9 1.1M17.9 15.4l1.9 1.1M4.2 16.5l1.9-1.1M17.9 8.6l1.9-1.1"/>',
+  filter:    '<path d="M4 6h16l-6.2 7.3V19l-3.6-2v-3.7Z"/>',
+  theme:     '<path d="M12 4a8 8 0 1 0 8 8 6.2 6.2 0 0 1-8-8Z"/>',
+  refresh:   '<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/>',
+  close:     '<path d="M6 6l12 12M18 6 6 18"/>',
+  sortUp:    '<path d="M12 18V6m-4.5 4.5L12 6l4.5 4.5"/>',
+  sortDown:  '<path d="M12 6v12m4.5-4.5L12 18l-4.5-4.5"/>',
+  dot:       '<circle cx="12" cy="12" r="3.2"/>',
+  down:      '<path d="M12 5v14m5-5-5 5-5-5"/>',
+  chevron:   '<path d="M9 5l7 7-7 7"/>'
+};
+function icon(name, cls) {
+  var p = ICON_PATHS[name];
+  if (!p) return '';
+  return '<svg class="icon' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" ' +
+    'aria-hidden="true" focusable="false">' + p + '</svg>';
+}
 
-  // Filters
-  var presets = [['all', 'All'], ['last7', 'Last 7d'], ['last14', 'Last 14d'], ['last30', 'Last 30d'], ['thisMonth', 'This month']];
-  var presetBtns = presets.map(function(p) {
-    return '<button class="pill preset-pill" data-preset="' + p[0] + '">' + p[1] + '</button>';
+/* ---------- Views: console shell ---------- */
+var VIEWS = [
+  {id: 'overview', label: 'Overview', icon: 'overview', sub: 'Performance summary for the selected period'},
+  {id: 'campaigns', label: 'Campaigns', icon: 'campaigns', sub: 'Campaign, adset, creative, product and daily detail'},
+  {id: 'platforms', label: 'Platforms', icon: 'platforms', sub: 'Channel comparison and audience breakdowns'},
+  {id: 'alerts', label: 'Alerts', icon: 'alerts', sub: 'Rule-based checks on the data behind your filters'},
+  {id: 'dataEntry', label: 'Data Entry', icon: 'dataEntry', sub: 'Add rows to a configured ads tab'},
+  {id: 'settings', label: 'Settings', icon: 'settings', sub: 'Display options and configuration'}
+];
+var FILTERABLE_VIEWS = {overview: 1, campaigns: 1, platforms: 1, alerts: 1};
+function viewById(id) {
+  for (var i = 0; i < VIEWS.length; i++) if (VIEWS[i].id === id) return VIEWS[i];
+  return VIEWS[0];
+}
+
+function showView(id, skipRender) {
+  var v = viewById(id);
+  G.state.view = v.id;
+  document.querySelectorAll('.view').forEach(function(el) { el.classList.toggle('active', el.dataset.view === v.id); });
+  document.querySelectorAll('.nav-item').forEach(function(el) { el.classList.toggle('active', el.dataset.view === v.id); });
+  var t = document.getElementById('viewTitle'), su = document.getElementById('viewSub');
+  if (t) t.textContent = v.label;
+  if (su) su.textContent = v.sub;
+  var filterable = !!FILTERABLE_VIEWS[v.id];
+  var dc = document.getElementById('dateControls');
+  if (dc && G.raw) dc.style.display = filterable ? '' : 'none';
+  if (!filterable) {
+    var drawer = document.getElementById('filterDrawer');
+    if (drawer) drawer.classList.remove('open');
+  }
+  var content = document.querySelector('.content');
+  if (content) content.scrollTop = 0;
+  if (!skipRender && G.dirtyViews[v.id]) renderView(v.id);
+}
+
+function buildRailNav() {
+  var nav = document.getElementById('railNav');
+  nav.innerHTML = VIEWS.map(function(v) {
+    return '<button type="button" class="nav-item" data-view="' + v.id + '" id="nav_' + v.id + '">' +
+      icon(v.icon) + '<span class="nav-label">' + v.label + '</span>' +
+      (v.id === 'alerts' ? '<span class="nav-badge" id="alertsBadge" style="display:none">0</span>' : '') + '</button>';
   }).join('');
+  nav.querySelectorAll('.nav-item').forEach(function(b) {
+    b.addEventListener('click', function() { showView(this.dataset.view); });
+  });
+}
+
+// A nav item hides when its whole view is config-hidden or has nothing to show.
+function refreshRailNav() {
+  function usable(id) {
+    if (!sectionEnabled(id)) return false;
+    var gate = G.sectionGates[id];
+    return !gate || gate();
+  }
+  var vis = {
+    overview: true,
+    campaigns: ['campaignTable', 'adsetTable', 'creativeTable', 'productTable', 'dailyTable'].some(usable),
+    platforms: sectionEnabled('platformCards') || ['geo', 'gender', 'age', 'device', 'placement'].some(usable),
+    alerts: sectionEnabled('alerts') || sectionEnabled('insights'),
+    dataEntry: sectionEnabled('dataEntry') && entrySources().length > 0,
+    settings: true
+  };
+  VIEWS.forEach(function(v) {
+    var b = document.getElementById('nav_' + v.id);
+    if (b) b.style.display = vis[v.id] ? '' : 'none';
+  });
+  if (!vis[G.state.view]) G.state.view = 'overview';
+}
+
+function buildTopbarControls() {
+  document.getElementById('dateControls').style.display = '';
+  var df = document.getElementById('dateFrom'), dt = document.getElementById('dateTo');
+  df.min = G.minDate; df.max = G.maxDate; dt.min = G.minDate; dt.max = G.maxDate;
+  df.value = G.state.from; dt.value = G.state.to;
+  // Direct assignment (not addEventListener): these elements are static and
+  // buildTopbarControls runs again on every data refresh.
+  df.onchange = function() { G.state.from = this.value; update(); };
+  dt.onchange = function() { G.state.to = this.value; update(); };
+  var presets = [['all', 'All'], ['last7', '7d'], ['last14', '14d'], ['last30', '30d'], ['thisMonth', 'Month']];
+  var pp = document.getElementById('presetPills');
+  pp.innerHTML = presets.map(function(p) {
+    return '<button type="button" class="pill preset-pill" data-preset="' + p[0] + '">' + p[1] + '</button>';
+  }).join('');
+  pp.querySelectorAll('.preset-pill').forEach(function(b) {
+    b.addEventListener('click', function() { applyPreset(this.dataset.preset); update(); });
+  });
+  var cmp = document.getElementById('comparePrevToggle');
+  cmp.checked = !!G.state.comparePrev;
+  // Mirror the property to the attribute so a serialized DOM shows the state.
+  if (G.state.comparePrev) cmp.setAttribute('checked', 'checked');
+  else cmp.removeAttribute('checked');
+  cmp.onchange = function() { G.state.comparePrev = this.checked; update(); };
+  document.getElementById('filtersBtn').onclick = function() {
+    document.getElementById('filterDrawer').classList.toggle('open');
+  };
+}
+
+function buildFilterDrawer() {
+  var drawer = document.getElementById('filterDrawer');
   var dimCards = G.dims.map(function(d, i) {
     return '<div class="card filter-card"><span class="lbl">' + BD.esc(d.name) + '</span>' +
       '<div class="pills" id="dimPills_' + i + '"></div></div>';
   }).join('');
-  html += '<div class="filter-grid">' +
-    '<div class="card filter-card"><span class="lbl">Date Range</span>' +
-      '<div class="date-row">' +
-      '<input type="date" class="date-input" id="dateFrom"> <span class="lbl">to</span> ' +
-      '<input type="date" class="date-input" id="dateTo">' +
-      '</div><div class="pills" style="margin-top:8px">' + presetBtns + '</div></div>' +
+  drawer.innerHTML = '<div class="filter-grid">' +
     '<div class="card filter-card"><span class="lbl">Platform Grouping</span><div class="pills" id="platformPills"></div></div>' +
     '<div class="card filter-card"><span class="lbl">Objective / Goal Grouping</span><div class="pills" id="goalPills"></div></div>' +
     (G.allGroups.length ? '<div class="card filter-card"><span class="lbl">Campaign Grouping</span><div class="pills" id="groupPills"></div></div>' : '') +
     (G.storeRows.length ? '<div class="card filter-card"><span class="lbl">Product Category</span><div class="pills" id="categoryPills"></div></div>' : '') +
     dimCards +
-    '</div>';
-  html += '<div class="card filter-card">' +
-    '<button class="clear-link" id="clearCampaigns">Clear All</button>' +
+    '</div>' +
+    '<div class="card filter-card" style="margin-top:10px">' +
+    '<button class="clear-link" id="clearCampaigns" type="button">Clear All</button>' +
     '<span class="lbl">Campaign Filter</span>' +
-    '<select id="campaignSelect" multiple placeholder="Search and filter campaigns…"></select></div>';
-
-  html += '<div class="kpi-grid" id="kpiGrid"></div>';
-
-  // Trend
-  html += '<div class="card"><div class="chart-header">' +
-    '<span class="lbl">Performance Trend</span>' +
-    '<select class="chart-select" id="trendMetric1"></select>' +
-    '<span class="lbl">vs</span>' +
-    '<select class="chart-select" id="trendMetric2"></select>' +
-    '</div><div class="chart-box"><canvas id="trendChart"></canvas></div></div>';
-
-  // Funnels
-  html += collapsible('funnels', 'Conversion Funnels', 'from ad platforms to app and web outcomes',
-    '<div class="funnel-wrap">' +
-    '<div class="card"><div class="lbl" style="margin-bottom:10px">App Funnel</div><div id="appFunnel"></div></div>' +
-    '<div class="card"><div class="lbl" style="margin-bottom:10px">Web Funnel</div><div id="webFunnel"></div></div>' +
-    '</div>', true);
-
-  // Retention (hidden for verticals where install cohorts make no sense)
-  if (G.vertical.sections.retention !== false && G.mmpRows.length) {
-    html += collapsible('retention', 'User Retention (' + G.mmpTag + ')',
-      'share of install-cohort users still active after N days. Cohort sums, on-period data',
-      '<div class="retention-grid" id="retentionGrid"></div>', true);
-  }
-
-  // Insights
-  html += collapsible('insights', 'Campaign Insights', 'computed from the data behind your current filters',
-    '<div class="card" id="insightsBody"></div>', true);
-
-  // Doughnut
-  html += collapsible('objective', 'Spend by Campaign Objective', 'based on goal grouping',
-    '<div class="card"><div class="doughnut-wrap">' +
-    '<div class="doughnut-box"><canvas id="doughnutChart"></canvas></div>' +
-    '<div class="doughnut-legend" id="doughnutLegend"></div></div></div>', true);
-
-  // Efficiency
-  html += collapsible('efficiency', 'Calculated Efficiency Metrics', 'zero-value metrics hidden',
-    '<div class="calc-grid" id="calcGrid"></div>', true);
-
-  // Tables
-  html += collapsible('campaignTable', 'Campaign Breakdown', 'ads + ' + G.mmpTag + ' + ' + G.webTag + ' joined by campaign',
-    '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'campaign\')">Export CSV</button>' +
-    '<button class="btn btn-ghost btn-sm" id="campaignShowAll" onclick="toggleShowAll(\'campaign\')"></button></div>' +
-    '<div class="table-wrap" id="campaignTableWrap"></div>', true);
-  if (G.storeRows.length) {
-    html += collapsible('productTable', 'Product Breakdown', 'store data grouped by product',
-      '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'product\')">Export CSV</button>' +
-      '<button class="btn btn-ghost btn-sm" id="productShowAll" onclick="toggleShowAll(\'product\')"></button></div>' +
-      '<div class="table-wrap" id="productTableWrap"></div>', true);
-  }
-  html += collapsible('adsetTable', 'Adset / Ad Group Breakdown', 'ad-platform metrics only',
-    '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'adset\')">Export CSV</button>' +
-    '<button class="btn btn-ghost btn-sm" id="adsetShowAll" onclick="toggleShowAll(\'adset\')"></button></div>' +
-    '<div class="table-wrap" id="adsetTableWrap"></div>', false);
-  html += collapsible('dailyTable', 'Daily Breakdown', 'all sources by date',
-    '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'daily\')">Export CSV</button></div>' +
-    '<div class="table-wrap" id="dailyTableWrap"></div>', false);
-
-  // AI
-  html += collapsible('ai', 'Ask AI', 'answers come from your own API key, set in AI Settings',
-    '<div class="card"><div class="ai-input-row">' +
-    '<input class="ai-input" id="aiInput" placeholder="Example: which platform has the best cost per install this month?">' +
-    '<button class="btn" id="aiAskBtn" onclick="askAI()">Ask</button></div>' +
-    '<div class="ai-response" id="aiResponse" style="display:none"></div></div>', false);
-
-  html += '<div class="footer-note" id="footerNote">BiutyDash · Licensed for a single user. Please do not redistribute or resell.</div>';
-
-  document.getElementById('app').innerHTML = html;
-
-  // --- bind filters ---
-  var df = document.getElementById('dateFrom'), dt = document.getElementById('dateTo');
-  df.min = G.minDate; df.max = G.maxDate; dt.min = G.minDate; dt.max = G.maxDate;
-  df.value = G.state.from; dt.value = G.state.to;
-  df.addEventListener('change', function() { G.state.from = this.value; update(); });
-  dt.addEventListener('change', function() { G.state.to = this.value; update(); });
-  document.querySelectorAll('.preset-pill').forEach(function(b) {
-    b.addEventListener('click', function() { applyPreset(this.dataset.preset); update(); });
-  });
+    '<select id="campaignSelect" multiple placeholder="Search and filter campaigns..."></select>' +
+    '<div class="date-row" style="margin-top:8px">' +
+      '<select class="date-input" id="campMode">' +
+        '<option value="contains">Contains</option>' +
+        '<option value="notcontains">Does not contain</option>' +
+      '</select>' +
+      '<input type="text" class="date-input" id="campText" placeholder="text in campaign name" style="flex:1;min-width:140px">' +
+    '</div>' +
+    '</div>';
 
   buildPillGroup('platformPills', uniqueValues('platform'), G.state.platforms);
   buildPillGroup('goalPills', uniqueGoals(), G.state.goals);
@@ -815,36 +1128,218 @@ function buildLayout() {
     buildPillGroup('dimPills_' + i, uniqueDimValues(d.name), G.state.dims[d.name]);
   });
 
-  // Campaign multiselect
   var camps = {};
   G.records.forEach(function(r) { if (r.campaign) camps[r.campaign] = 1; });
   var sel = document.getElementById('campaignSelect');
   sel.innerHTML = Object.keys(camps).sort().map(function(c) {
     return '<option value="' + BD.esc(c) + '">' + BD.esc(c) + '</option>';
   }).join('');
-  if (G.tomSelect) G.tomSelect.destroy();
+  var prevSel = [];
+  if (G.tomSelect) {
+    prevSel = G.tomSelect.getValue() || [];
+    G.tomSelect.destroy();
+  }
   G.tomSelect = new TomSelect('#campaignSelect', {
     plugins: ['remove_button'],
     maxItems: null,
     maxOptions: 2000,
     onChange: function() { update(); }
   });
+  // Restore the previous selection silently so a rebuild keeps the filter.
+  if (prevSel.length && G.tomSelect.setValue) G.tomSelect.setValue(prevSel, true);
   document.getElementById('clearCampaigns').addEventListener('click', function() {
     G.tomSelect.clear();
   });
+  var campMode = document.getElementById('campMode'), campText = document.getElementById('campText');
+  if (campMode) { campMode.value = G.state.campMode; campMode.addEventListener('change', function() { G.state.campMode = this.value; update(); }); }
+  if (campText) {
+    campText.value = G.state.campText;
+    var _ct = null;
+    campText.addEventListener('input', function() { var v = this.value; clearTimeout(_ct); _ct = setTimeout(function() { G.state.campText = v; update(); }, 250); });
+  }
+}
 
+// Ordered section registry. Sections keep their pre-console ids (the sidebar's
+// visibility checkboxes point at them); view: decides which console view hosts
+// each one. KPI grid + trend live outside the registry and always render.
+function sectionDefs() {
+  var storeGate = function() { return G.storeRows.length > 0; };
+  var bdGate = function(kind) { return function() { return (G.bd[kind] || []).length > 0; }; };
+  var metricOpts = BD_METRICS.map(function(m) { return '<option value="' + m.key + '">' + m.label + '</option>'; }).join('');
+  function bdChartInner(kind, metricId, canvasId, tableId) {
+    return '<div class="chart-header"><span class="lbl">Metric</span>' +
+      '<select class="chart-select bd-metric" data-bd="' + kind + '" id="' + metricId + '">' + metricOpts + '</select>' +
+      '<button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="exportTable(\'' + kind + '\')">Export CSV</button></div>' +
+      '<div class="chart-box" style="height:280px"><canvas id="' + canvasId + '"></canvas></div>' +
+      '<div class="table-wrap" id="' + tableId + '" style="margin-top:12px"></div>';
+  }
+  return [
+    {id: 'objective', view: 'overview', title: G.breakdown.title || 'Spend by Campaign Objective', sub: 'based on the current filters', open: true,
+      inner: '<div class="card"><div class="doughnut-wrap">' +
+        '<div class="doughnut-box"><canvas id="doughnutChart"></canvas></div>' +
+        '<div class="doughnut-legend" id="doughnutLegend"></div></div></div>'},
+    {id: 'funnels', view: 'overview', title: 'Conversion Funnels', sub: 'from ad platforms to app and web outcomes', open: true,
+      inner: '<div class="funnel-wrap">' +
+        '<div class="card"><div class="lbl" style="margin-bottom:10px">App Funnel</div><div id="appFunnel"></div></div>' +
+        '<div class="card"><div class="lbl" style="margin-bottom:10px">Web Funnel</div><div id="webFunnel"></div></div>' +
+        '</div>'},
+    {id: 'retention', view: 'overview', title: 'User Retention (' + G.mmpTag + ')',
+      sub: 'share of install-cohort users still active after N days. Cohort sums, on-period data', open: true,
+      gate: function() { return G.mmpRows.length > 0; },
+      inner: '<div class="retention-grid" id="retentionGrid"></div>'},
+    {id: 'efficiency', view: 'overview', title: 'Calculated Efficiency Metrics', sub: 'zero-value metrics hidden', open: true,
+      inner: '<div class="calc-grid" id="calcGrid"></div>'},
+    {id: 'geo', view: 'platforms', title: 'Geolocation Performance', sub: 'shaded map where regions match, detail table always', open: true, gate: bdGate('geo'),
+      inner: '<div class="card"><div class="chart-header"><span class="lbl">Metric</span>' +
+        '<select class="chart-select bd-metric" data-bd="geo" id="geoMetric">' + metricOpts + '</select>' +
+        '<span class="sub" id="geoNote" style="margin-left:auto"></span></div>' +
+        '<div class="geo-map-wrap" id="geoMapWrap"></div>' +
+        '<div class="table-tools" style="margin-top:10px"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'geo\')">Export CSV</button></div>' +
+        '<div class="table-wrap" id="geoTableWrap"></div></div>'},
+    {id: 'gender', view: 'platforms', title: 'Gender Breakdown', sub: 'share by gender', open: true, gate: bdGate('gender'),
+      inner: '<div class="card"><div class="chart-header"><span class="lbl">Metric</span>' +
+        '<select class="chart-select bd-metric" data-bd="gender" id="genderMetric">' + metricOpts + '</select>' +
+        '<button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="exportTable(\'gender\')">Export CSV</button></div>' +
+        '<div class="doughnut-wrap"><div class="doughnut-box"><canvas id="genderChart"></canvas></div>' +
+        '<div class="doughnut-legend" id="genderLegend"></div></div>' +
+        '<div class="table-wrap" id="genderTableWrap" style="margin-top:12px"></div></div>'},
+    {id: 'age', view: 'platforms', title: 'Age Breakdown', sub: 'by age group', open: true, gate: bdGate('age'),
+      inner: '<div class="card">' + bdChartInner('age', 'ageMetric', 'ageChart', 'ageTableWrap') + '</div>'},
+    {id: 'device', view: 'platforms', title: 'Device / OS Breakdown', sub: 'by device or operating system', open: true, gate: bdGate('device'),
+      inner: '<div class="card">' + bdChartInner('device', 'deviceMetric', 'deviceChart', 'deviceTableWrap') + '</div>'},
+    {id: 'placement', view: 'platforms', title: 'Placement Breakdown', sub: 'by ad placement', open: true, gate: bdGate('placement'),
+      inner: '<div class="card">' + bdChartInner('placement', 'placementMetric', 'placementChart', 'placementTableWrap') + '</div>'},
+    {id: 'campaignTable', view: 'campaigns', title: 'Campaign Breakdown', sub: 'ads + ' + G.mmpTag + ' + ' + G.webTag + ' joined by campaign', open: true,
+      inner: '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'campaign\')">Export CSV</button>' +
+        '<button class="btn btn-ghost btn-sm" id="campaignShowAll" onclick="toggleShowAll(\'campaign\')"></button></div>' +
+        '<div class="table-wrap" id="campaignTableWrap"></div>'},
+    {id: 'adsetTable', view: 'campaigns', title: 'Adset / Ad Group Breakdown', sub: 'ad-platform metrics only', open: false,
+      inner: '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'adset\')">Export CSV</button>' +
+        '<button class="btn btn-ghost btn-sm" id="adsetShowAll" onclick="toggleShowAll(\'adset\')"></button></div>' +
+        '<div class="table-wrap" id="adsetTableWrap"></div>'},
+    {id: 'creativeTable', view: 'campaigns', title: 'Creative / Ad Breakdown', sub: 'ad-level report metrics', open: false, gate: bdGate('creative'),
+      inner: '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'creative\')">Export CSV</button>' +
+        '<button class="btn btn-ghost btn-sm" id="creativeShowAll" onclick="toggleShowAll(\'creative\')"></button></div>' +
+        '<div class="table-wrap" id="creativeTableWrap"></div>'},
+    {id: 'productTable', view: 'campaigns', title: 'Product Breakdown', sub: 'store data grouped by product; unattributed orders count toward totals', open: true, gate: storeGate,
+      inner: '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'product\')">Export CSV</button>' +
+        '<button class="btn btn-ghost btn-sm" id="productShowAll" onclick="toggleShowAll(\'product\')"></button></div>' +
+        '<div class="table-wrap" id="productTableWrap"></div>'},
+    {id: 'dailyTable', view: 'campaigns', title: 'Daily Breakdown', sub: 'all sources by date', open: false,
+      inner: '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'daily\')">Export CSV</button></div>' +
+        '<div class="table-wrap" id="dailyTableWrap"></div>'}
+  ];
+}
+
+function buildSectionsInto(viewId) {
+  var host = document.getElementById('view_' + viewId);
+  var html = '';
+  G.sectionDefs.forEach(function(s) {
+    if (s.view !== viewId) return;
+    if (!sectionEnabled(s.id)) return;
+    if (s.gate && !s.gate()) return;
+    html += collapsible(s.id, s.title, s.sub, s.inner, s.open);
+  });
+  host.innerHTML += html;
+}
+
+function buildOverviewView() {
+  var host = document.getElementById('view_overview');
+  var html = '<div class="kpi-grid" id="kpiGrid"></div>';
+  html += '<div class="card"><div class="chart-header">' +
+    '<span class="lbl">Performance Trend</span>' +
+    '<select class="chart-select" id="trendMetric1"></select>' +
+    '<span class="lbl">vs</span>' +
+    '<select class="chart-select" id="trendMetric2"></select>' +
+    '</div><div class="chart-box"><canvas id="trendChart"></canvas></div></div>';
+  host.innerHTML = html;
+  buildSectionsInto('overview');
+  if (sectionEnabled('insights')) {
+    host.innerHTML += '<div class="card" id="insightsPreview"></div>';
+  }
+  if (sectionEnabled('topCampaigns')) {
+    host.innerHTML += collapsible('topCampaigns', 'Top Campaigns', 'top 8 by spend in the selected period',
+      '<div class="mini-table"><div class="table-wrap" id="topCampaignsWrap"></div></div>' +
+      '<div style="margin-top:8px"><button class="btn btn-ghost btn-sm" onclick="showView(\'campaigns\')">Open Campaigns</button></div>', true);
+  }
+}
+
+function buildCampaignsView() { buildSectionsInto('campaigns'); }
+
+function buildPlatformsView() {
+  var host = document.getElementById('view_platforms');
+  if (sectionEnabled('platformCards')) {
+    host.innerHTML = collapsible('platformCards', 'Platform Comparison', 'per-channel totals with joined outcomes', '<div class="platform-grid" id="platformGrid"></div>', true);
+  }
+  buildSectionsInto('platforms');
+}
+
+function buildAlertsViewSkeleton() {
+  var host = document.getElementById('view_alerts');
+  var html = '';
+  if (sectionEnabled('alerts')) html += '<div class="card" id="alertsList"></div>';
+  if (sectionEnabled('insights')) {
+    html += collapsible('insights', 'Campaign Insights', 'computed from the data behind your current filters', '<div class="card" id="insightsBody"></div>', true);
+  }
+  host.innerHTML = html;
+}
+
+function bindChartControls() {
   // Trend selects. Unique-count metrics are excluded: they cannot be summed
   // per day without double-counting, so a trend line would mislead.
   var opts = metricList().filter(function(m) { return m.agg !== 'unique'; }).map(function(m) {
     return '<option value="' + m.key + '">' + BD.esc(m.label) + '</option>';
   }).join('');
   var t1 = document.getElementById('trendMetric1'), t2 = document.getElementById('trendMetric2');
-  t1.innerHTML = opts;
-  t2.innerHTML = opts + '<option value="">None</option>';
-  t1.value = G.state.trend1; t2.value = G.state.trend2;
-  t1.addEventListener('change', function() { G.state.trend1 = this.value; renderTrend(); });
-  t2.addEventListener('change', function() { G.state.trend2 = this.value; renderTrend(); });
+  if (t1 && t2) {
+    t1.innerHTML = opts;
+    t2.innerHTML = opts + '<option value="">None</option>';
+    t1.value = G.state.trend1; t2.value = G.state.trend2;
+    t1.addEventListener('change', function() { G.state.trend1 = this.value; renderTrend(); });
+    t2.addEventListener('change', function() { G.state.trend2 = this.value; renderTrend(); });
+  }
+  // Breakdown metric switchers: remember the choice per kind and re-render.
+  G.state.bdMetric = G.state.bdMetric || {};
+  document.querySelectorAll('.bd-metric').forEach(function(sel) {
+    var kind = sel.dataset.bd;
+    if (G.state.bdMetric[kind]) sel.value = G.state.bdMetric[kind];
+    sel.addEventListener('change', function() { G.state.bdMetric[kind] = this.value; update(); });
+  });
 }
+
+function buildLayout() {
+  // Old chart objects point at canvases that are about to be replaced.
+  Object.keys(G.charts).forEach(function(k) {
+    if (G.charts[k]) { try { G.charts[k].destroy(); } catch (e) {} G.charts[k] = null; }
+  });
+  G.sectionDefs = sectionDefs();
+  G.sectionGates = {};
+  G.sectionDefs.forEach(function(s) { if (s.gate) G.sectionGates[s.id] = s.gate; });
+
+  buildRailNav();
+  buildTopbarControls();
+  buildFilterDrawer();
+
+  var app = document.getElementById('app');
+  var html = '<div id="noticeArea"></div>';
+  VIEWS.forEach(function(v) {
+    html += '<section class="view" data-view="' + v.id + '" id="view_' + v.id + '"></section>';
+  });
+  html += '<div class="footer-note" id="footerNote">Databridge Dash · Licensed for a single user. Please do not redistribute or resell.</div>';
+  app.innerHTML = html;
+
+  buildOverviewView();
+  buildCampaignsView();
+  buildPlatformsView();
+  buildAlertsViewSkeleton();
+  buildDataEntryView();
+  buildSettingsView();
+  bindChartControls();
+  refreshRailNav();
+  showView(G.state.view, true);
+}
+
+function bdMetricKey(kind) { return (G.state.bdMetric && G.state.bdMetric[kind]) || 'cost'; }
 
 function uniqueValues(field) {
   var s = {};
@@ -870,10 +1365,12 @@ function uniqueDimValues(name) {
 function buildPillGroup(containerId, values, stateObj) {
   var el = document.getElementById(containerId);
   if (!el) return;
+  // Seed active states from the live filter state so a drawer rebuild (data
+  // refresh, settings save) never shows "All" while a filter still applies.
   var html = values.map(function(v) {
-    return '<button class="pill" data-v="' + BD.esc(v) + '">' + BD.esc(v) + '</button>';
+    return '<button class="pill' + (stateObj[v] ? ' active' : '') + '" data-v="' + BD.esc(v) + '">' + BD.esc(v) + '</button>';
   }).join('');
-  html += '<button class="pill active" data-v="__all__">All</button>';
+  html += '<button class="pill' + (anyKeys(stateObj) ? '' : ' active') + '" data-v="__all__">All</button>';
   el.innerHTML = html;
   el.querySelectorAll('.pill').forEach(function(p) {
     p.addEventListener('click', function() {
@@ -913,11 +1410,12 @@ function applyPreset(preset, silent) {
     G.state.to = G.maxDate;
   }
   if (G.state.from < G.minDate) G.state.from = G.minDate;
+  if (G.maxDate && G.state.to > G.maxDate) G.state.to = G.maxDate;
   var df = document.getElementById('dateFrom'), dt = document.getElementById('dateTo');
   if (df && !silent) { df.value = G.state.from; dt.value = G.state.to; }
 }
 
-/* ---------- Update (all dynamic sections) ---------- */
+/* ---------- Update: compute once, render only the active view ---------- */
 var _updTimer = null;
 function update() {
   // setTimeout (not rAF): rAF is throttled in backgrounded dialogs/iframes.
@@ -925,29 +1423,115 @@ function update() {
   _updTimer = setTimeout(function() {
     var sets = currentSets();
     var agg = aggregate(sets);
-    renderKPIs(agg);
-    renderTrend(sets);
-    renderFunnels(agg);
-    renderRetention(agg);
-    renderInsights(sets, agg);
-    renderDoughnut(sets);
-    renderCalc(agg);
-    renderCampaignTable(sets);
-    renderAdsetTable(sets);
-    renderDailyTable(sets);
-    renderProductTable(sets);
+    G.cur = {sets: sets, agg: agg, prev: G.state.comparePrev ? prevPeriod() : null, memo: {}};
+    G.alerts = computeAlerts(sets, agg, G.cur.prev);
+    updateAlertsBadge();
+    updateFilterCount();
+    VIEWS.forEach(function(v) { G.dirtyViews[v.id] = true; });
+    renderView(G.state.view);
   }, 60);
 }
 
+// One renderer group per view; only the active view renders now, the others
+// are marked dirty and render when entered. Each renderer runs isolated so a
+// single bad section can never blank the sections after it.
+function renderView(id) {
+  if (!G.cur) return;
+  var sets = G.cur.sets, agg = G.cur.agg;
+  G.renderErrors = [];
+  var R = {
+    overview: function() {
+      safeRender('kpis', function() { renderKPIs(agg, sets); });
+      safeRender('trend', function() { renderTrend(sets); });
+      safeRender('funnels', function() { renderFunnels(agg); });
+      safeRender('retention', function() { renderRetention(agg); });
+      safeRender('objective', function() { renderDoughnut(sets); });
+      safeRender('efficiency', function() { renderCalc(agg); });
+      safeRender('insightsPreview', function() { renderInsightsPreview(); });
+      safeRender('topCampaigns', function() { renderTopCampaigns(sets); });
+    },
+    campaigns: function() {
+      safeRender('campaignTable', function() { renderCampaignTable(sets); });
+      safeRender('adsetTable', function() { renderAdsetTable(sets); });
+      safeRender('creativeTable', function() { renderCreativeTable(sets); });
+      safeRender('dailyTable', function() { renderDailyTable(sets); });
+      safeRender('productTable', function() { renderProductTable(sets); });
+    },
+    platforms: function() {
+      safeRender('platformCards', function() { renderPlatformCards(sets); });
+      safeRender('geo', function() { renderGeo(sets); });
+      safeRender('gender', function() { renderGender(sets); });
+      safeRender('age', function() { renderBdBar('age', 'ageChart', 'age', sets); });
+      safeRender('device', function() { renderBdBar('device', 'deviceChart', 'device', sets); });
+      safeRender('placement', function() { renderBdBar('placement', 'placementChart', 'placement', sets); });
+    },
+    alerts: function() {
+      safeRender('alerts', function() { renderAlertsView(); });
+      safeRender('insights', function() { renderInsights(sets, agg); });
+    },
+    dataEntry: function() { safeRender('dataEntry', function() { renderDataEntry(); }); },
+    settings: function() { safeRender('settings', function() { renderSettings(); }); }
+  };
+  if (R[id]) R[id]();
+  G.dirtyViews[id] = false;
+  if (G.renderErrors.length) {
+    var chip = document.getElementById('statusChip');
+    if (chip) chip.textContent = 'Some sections failed to render: ' + G.renderErrors.join(', ');
+  }
+}
+
+function safeRender(name, fn) {
+  try { fn(); } catch (e) {
+    G.renderErrors.push(name);
+    if (window.console && console.error) console.error('Render failed [' + name + ']', e);
+  }
+}
+
+function updateAlertsBadge() {
+  var badge = document.getElementById('alertsBadge');
+  if (!badge) return;
+  var n = (G.alerts || []).filter(function(a) { return a.severity !== 'info'; }).length;
+  badge.textContent = n;
+  badge.style.display = n ? '' : 'none';
+}
+
+function updateFilterCount() {
+  var n = Object.keys(G.state.platforms).length + Object.keys(G.state.goals).length +
+    Object.keys(G.state.groups).length + Object.keys(G.state.categories).length;
+  Object.keys(G.state.dims).forEach(function(d) { n += Object.keys(G.state.dims[d]).length; });
+  n += (G.tomSelect ? (G.tomSelect.getValue() || []).length : 0) + (G.state.campText ? 1 : 0);
+  var c = document.getElementById('filterCount');
+  if (c) { c.textContent = n; c.style.display = n ? '' : 'none'; }
+}
+
+// Memoized per update cycle: campaign rows and daily aggregates are shared by
+// several renderers and the alerts engine.
+function campRowsOf(sets) {
+  var m = G.cur && G.cur.memo;
+  if (!m) return campaignTableRows(sets);
+  var k = sets === G.cur.sets ? 'cur' : (G.cur.prev && sets === G.cur.prev.sets ? 'prev' : null);
+  if (!k) return campaignTableRows(sets);
+  if (!m['camp_' + k]) m['camp_' + k] = campaignTableRows(sets);
+  return m['camp_' + k];
+}
+function dailyOf(sets) {
+  var m = G.cur && G.cur.memo;
+  if (!m || sets !== G.cur.sets) return dailyAggregates(sets);
+  if (!m.daily) m.daily = dailyAggregates(sets);
+  return m.daily;
+}
+
 /* ---------- KPI ---------- */
-function prevPeriodAgg() {
+// Previous period of equal length, ending the day before the current range.
+function prevPeriod() {
   var from = G.state.from, to = G.state.to;
   if (!from || !to) return null;
   var f = new Date(from + 'T00:00:00'), t = new Date(to + 'T00:00:00');
   var len = Math.round((t - f) / 86400000) + 1;
   var pf = new Date(f.getTime() - len * 86400000), pt = new Date(f.getTime() - 86400000);
   if (isoLocal(pt) < G.minDate) return null;
-  return aggregate(currentSets(isoLocal(pf), isoLocal(pt)));
+  var sets = currentSets(isoLocal(pf), isoLocal(pt));
+  return {sets: sets, agg: aggregate(sets)};
 }
 
 function deltaChip(cur, prev, key) {
@@ -957,52 +1541,83 @@ function deltaChip(cur, prev, key) {
   var badUp = {mmp_uninstalls: 1};
   var cls = Math.abs(pct) < 0.05 ? 'flat' : (pct > 0 ? (badUp[key] ? 'down' : 'up') : (badUp[key] ? 'up' : 'down'));
   if (key === 'cost') cls = 'flat';
-  var arrow = pct > 0 ? '▲' : pct < 0 ? '▼' : '•';
-  return '<span class="delta ' + cls + '" title="vs previous period">' + arrow + ' ' + Math.abs(pct).toFixed(1) + '%</span>';
+  var arrow = icon(pct > 0 ? 'sortUp' : pct < 0 ? 'sortDown' : 'dot');
+  return '<span class="delta ' + cls + '" title="vs previous period">' + arrow +
+    '<span>' + Math.abs(pct).toFixed(1) + '%</span></span>';
 }
 
-function renderKPIs(agg) {
+// Inline SVG polyline. No library: 96x26 viewBox, stretched by CSS.
+function sparkline(values, color) {
+  if (!values || values.length < 2) return '';
+  var max = Math.max.apply(null, values), min = Math.min.apply(null, values);
+  if (!max && !min) return '';
+  var W = 96, H = 26, span = (max - min) || Math.abs(max) || 1;
+  var pts = values.map(function(v, i) {
+    var x = (i / (values.length - 1)) * W;
+    var y = H - 3 - ((v - min) / span) * (H - 6);
+    return x.toFixed(1) + ',' + y.toFixed(1);
+  }).join(' ');
+  var style = color ? ' style="stroke:' + color + '"' : '';
+  return '<svg class="spark" viewBox="0 0 96 26" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + pts + '"' + style + '></polyline></svg>';
+}
+
+// KPI card order: vertical preset first (if it defines one), otherwise the
+// default multi-source order. Spend is always the hero card when shown.
+function kpiOrderKeys() {
+  if (G.vertical.kpis && G.vertical.kpis.length) return G.vertical.kpis.slice();
   var hasMmp = G.mmpRows.length > 0, hasWeb = G.webRows.length > 0;
-  var registry = metricList();
-  var byKey = {};
-  registry.forEach(function(m) { byKey[m.key] = m; });
-
-  // Card order: vertical preset first (if it defines one), otherwise the
-  // default multi-source order. Spend is always the hero card when shown.
-  var order;
-  if (G.vertical.kpis && G.vertical.kpis.length) {
-    order = G.vertical.kpis.slice();
+  var order = ['cost', 'impressions', 'engagements', 'views', 'clicks'];
+  if (hasMmp) {
+    order = order.concat(['mmp_sessions', 'mmp_installs', 'mmp_purchases', 'mmp_revenue',
+                          'roas', 'mmp_totalAttr', 'mmp_uninstalls', 'mmp_dauMau']);
   } else {
-    order = ['cost', 'impressions', 'engagements', 'views', 'clicks'];
-    if (hasMmp) {
-      order = order.concat(['mmp_sessions', 'mmp_installs', 'mmp_purchases', 'mmp_revenue',
-                            'roas', 'mmp_totalAttr', 'mmp_uninstalls', 'mmp_dauMau']);
-    } else {
-      order = order.concat(['installs', 'purchases', 'revenue']);
-    }
-    if (hasWeb) order = order.concat(['web_sessions', 'web_purchases']);
-    if (G.storeRows.length) order = order.concat(['store_orders', 'store_revenue', 'store_aov', 'store_roas']);
+    order = order.concat(['installs', 'purchases', 'revenue']);
   }
+  if (hasWeb) order = order.concat(['web_sessions', 'web_purchases']);
+  if (G.storeRows.length) order = order.concat(['store_orders', 'store_revenue', 'store_aov', 'store_roas']);
+  return order;
+}
 
+function renderKPIs(agg, sets) {
+  var grid = document.getElementById('kpiGrid');
+  if (!grid) return;
+  var byKey = {};
+  metricList().forEach(function(m) { byKey[m.key] = m; });
+  var totalRows = sets.ads.length + sets.mmp.length + sets.web.length + (sets.store || []).length;
+  if (!totalRows) {
+    grid.innerHTML = '<div class="card empty-note" style="grid-column:1/-1">No data for the selected filters.</div>';
+    return;
+  }
+  var order = kpiOrderKeys();
   var visible = G.display.visibleKpis || {};
-  var prev = prevPeriodAgg();
+  var prev = G.cur && G.cur.prev ? G.cur.prev.agg : null;
+  var daily = dailyOf(sets);
+  var pinned = {};
+  if (G.vertical.kpis && G.vertical.kpis.length) G.vertical.kpis.forEach(function(k) { pinned[k] = 1; });
   var html = '';
   order.forEach(function(key) {
     if (visible[key] === false) return;
     var m = byKey[key];
     if (!m || m.agg === 'unique') return;
     var v = agg[key] || 0;
-    if (!v) return;
+    // A zero stays visible for preset-pinned KPIs and the spend hero; other
+    // zero metrics are noise and stay hidden.
+    if (!v && !pinned[key] && key !== 'cost') return;
     var note = BD.AGG_NOTES[m.agg] || '';
     var badge = note ? ' <span class="agg-badge" title="' + BD.esc(note) + '">i</span>' : '';
     var kpiLabel = key === 'cost' ? label('cost_total', 'Total Spend') : m.label;
+    var spark = (v && m.agg === 'sum') ? sparkline(daily.aggs.map(function(a) { return a[key] || 0; })) : '';
+    var shown = v ? G.fmts.val(v, m.format) : '0';
+    // Long currency figures used to wrap mid-number across two or three lines.
+    // Step the size down by length instead so the figure stays on one line.
+    var lenCls = shown.length > 15 ? ' xlong' : shown.length > 11 ? ' long' : '';
     html += '<div class="card kpi-card' + (key === 'cost' ? ' hero' : '') + '">' +
       '<div class="lbl">' + BD.esc(kpiLabel) + badge + '</div>' +
-      '<div class="val">' + G.fmts.val(v, m.format) +
-      (prev ? deltaChip(v, prev[key], key) : '') + '</div></div>';
+      '<div class="val-row"><span class="val' + (v ? '' : ' zero') + lenCls + '" title="' + BD.esc(shown) + '">' +
+      shown + '</span>' + (prev ? deltaChip(v, prev[key], key) : '') + '</div>' + spark + '</div>';
   });
-  document.getElementById('kpiGrid').innerHTML = html ||
-    '<div class="card empty-note" style="grid-column:1/-1">No data for the selected filters.</div>';
+  grid.innerHTML = html ||
+    '<div class="card empty-note" style="grid-column:1/-1">All KPI cards are hidden. Enable them in Settings.</div>';
 }
 
 /* ---------- Trend ---------- */
@@ -1020,44 +1635,105 @@ function dailyAggregates(sets) {
   return {dates: dates, aggs: dates.map(function(d) { return aggregate(byDate[d]); })};
 }
 
+if (window.Chart && Chart.defaults && Chart.defaults.font) {
+  // Read the token rather than repeating the stack, so charts follow the
+  // design system instead of drifting from it.
+  Chart.defaults.font.family =
+    getComputedStyle(document.documentElement).getPropertyValue('--font-sans').trim() ||
+    "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+}
+
 function chartTheme() {
   var cs = getComputedStyle(document.documentElement);
+  function v(name) { return cs.getPropertyValue(name).trim(); }
   return {
-    text: cs.getPropertyValue('--muted').trim(),
-    grid: cs.getPropertyValue('--grid').trim(),
-    accent: cs.getPropertyValue('--accent').trim()
+    text: v('--text-3'), body: v('--text-2'), ink: v('--text-1'),
+    grid: v('--grid-line'), surface: v('--bg-surface'), border: v('--border'),
+    accent: v('--chart-accent') || v('--accent'),
+    dark: document.documentElement.dataset.theme !== 'light'
   };
+}
+// Shared Chart.js chrome so every chart looks like one system.
+function tooltipOpts(th) {
+  return {backgroundColor: th.surface, borderColor: th.border, borderWidth: 1,
+    titleColor: th.ink, bodyColor: th.body, padding: 10, cornerRadius: 6,
+    displayColors: false, titleFont: {size: 11}, bodyFont: {size: 11}};
+}
+// Categorical palette validated for adjacent-pair CVD separation in both
+// themes. Per slot: [light-surface step, dark-surface step].
+// Built out from the brand palette rather than an unrelated set: slot 0 is
+// Teal/Mint, slot 1 Electric Blue, and the rest are hues spaced far enough
+// apart that adjacent pairs stay separable under the common CVD types. Each
+// entry is [light-surface step, dark-surface step]; the light steps are
+// darkened because brand teal on ivory is close to unreadable.
+var SERIES_SLOTS = [
+  ['#00795b', '#00D9A3'],
+  ['#1d4ed8', '#3B82F6'],
+  ['#a4562a', '#e08a4e'],
+  ['#7b3fb8', '#b183e8'],
+  ['#0b6f7a', '#39c3d1'],
+  ['#9a5b00', '#f5b544'],
+  ['#b02a5b', '#f07aa5'],
+  ['#3d5a80', '#8fa9c9']
+];
+var SERIES_OTHER = ['#63718a', '#A5B1C2'];   // Slate Gray, the "other" bucket
+function slotColor(i, dark) {
+  return i >= 0 && i < SERIES_SLOTS.length ? SERIES_SLOTS[i][dark ? 1 : 0] : SERIES_OTHER[dark ? 1 : 0];
+}
+// Platforms keep their slot in every chart (color follows the entity, never
+// its rank). Unknown platforms take a free slot in order of first appearance.
+var PLATFORM_SLOT = {google: 0, shopee: 1, tiktok: 2, ga4: 3, linkedin: 4, appsflyer: 5, meta: 6, facebook: 6, youtube: 7};
+function platformColor(name) {
+  var dark = document.documentElement.dataset.theme !== 'light';
+  var k = String(name || '').toLowerCase();
+  for (var key in PLATFORM_SLOT) {
+    if (k.indexOf(key) !== -1) return slotColor(PLATFORM_SLOT[key], dark);
+  }
+  G._platSlots = G._platSlots || {};
+  if (G._platSlots[k] === undefined) {
+    var used = {};
+    Object.keys(PLATFORM_SLOT).forEach(function(kk) { used[PLATFORM_SLOT[kk]] = 1; });
+    Object.keys(G._platSlots).forEach(function(kk) { used[G._platSlots[kk]] = 1; });
+    var free = -1;
+    for (var i = 0; i < SERIES_SLOTS.length; i++) if (!used[i]) { free = i; break; }
+    G._platSlots[k] = free;
+  }
+  return slotColor(G._platSlots[k], dark);
 }
 
 var _lastSets = null;
 function renderTrend(sets) {
   if (sets) _lastSets = sets;
   if (!_lastSets) return;
-  var daily = dailyAggregates(_lastSets);
+  if (!document.getElementById('trendChart')) return;
+  var daily = dailyOf(_lastSets);
   var m1 = metricByKey(G.state.trend1);
   var m2 = G.state.trend2 ? metricByKey(G.state.trend2) : null;
   var th = chartTheme();
+  var second = slotColor(1, th.dark);
 
   var datasets = [{
     label: m1.label,
     data: daily.aggs.map(function(a) { return a[m1.key] || 0; }),
     borderColor: th.accent,
-    backgroundColor: th.accent + '22',
+    backgroundColor: hexA(th.accent, 0.08),
     fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2, yAxisID: 'y'
   }];
   if (m2) {
     datasets.push({
       label: m2.label,
       data: daily.aggs.map(function(a) { return a[m2.key] || 0; }),
-      borderColor: '#3b82f6', borderDash: [5, 3],
+      borderColor: second, borderDash: [5, 3],
       fill: false, tension: 0.3, pointRadius: 0, borderWidth: 2, yAxisID: 'y1'
     });
   }
+  // Each axis wears its own series color so ownership of the two scales stays
+  // unambiguous when two metrics are compared.
   var scales = {
-    x: {ticks: {color: th.text, font: {size: 10}, maxTicksLimit: 14}, grid: {color: th.grid}},
-    y: {ticks: {color: th.text, font: {size: 10}}, grid: {color: th.grid}}
+    x: {ticks: {color: th.text, font: {size: 10}, maxTicksLimit: 14}, grid: {display: false}, border: {color: th.grid}},
+    y: {ticks: {color: m2 ? th.accent : th.text, font: {size: 10}}, grid: {color: th.grid}, border: {display: false}}
   };
-  if (m2) scales.y1 = {position: 'right', ticks: {color: th.text, font: {size: 10}}, grid: {drawOnChartArea: false}};
+  if (m2) scales.y1 = {position: 'right', ticks: {color: second, font: {size: 10}}, grid: {drawOnChartArea: false}, border: {display: false}};
   if (G.charts.trend) G.charts.trend.destroy();
   G.charts.trend = new Chart(document.getElementById('trendChart'), {
     type: 'line',
@@ -1065,56 +1741,71 @@ function renderTrend(sets) {
     options: {
       responsive: true, maintainAspectRatio: false, animation: false,
       interaction: {mode: 'index', intersect: false},
-      plugins: {legend: {labels: {color: th.text, boxWidth: 12, font: {size: 11}}}},
+      plugins: {legend: {labels: {color: th.body, boxWidth: 12, font: {size: 11}}}, tooltip: tooltipOpts(th)},
       scales: scales
     }
   });
 }
 
 /* ---------- Funnels ---------- */
+// Stage labels only; colors come from the ordinal ramp below (one hue,
+// stepping darker down the funnel, so the sequence reads as a sequence).
 var FUNNEL_META = {
-  impressions:   {label: 'Impressions', icon: '', color: '#0d9488'},
-  views:         {label: 'Views', icon: '', color: '#0891b2'},
-  engagements:   {label: 'Engagements', icon: '', color: '#0284c7'},
-  clicks:        {label: 'Clicks', icon: '', color: '#3b82f6'},
-  mmp_installs:  {label: 'App Installs', icon: '', color: '#10b981'},
-  mmp_sessions:  {label: 'In-App Sessions', icon: '', color: '#f59e0b'},
-  mmp_purchases: {label: 'In-App Purchases', icon: '', color: '#ef4444'},
-  web_sessions:  {label: 'Web Sessions', icon: '', color: '#06b6d4'},
-  web_purchases: {label: 'Web Purchases', icon: '', color: '#ef4444'},
-  store_orders:  {label: 'Store Orders', icon: '', color: '#f97316'},
-  store_units:   {label: 'Units Sold', icon: '', color: '#f59e0b'},
-  installs:      {label: 'Installs (Ads)', icon: '', color: '#10b981'},
-  purchases:     {label: 'Purchases (Ads)', icon: '', color: '#ef4444'}
+  impressions: {label: 'Impressions'},
+  views: {label: 'Views'},
+  engagements: {label: 'Engagements'},
+  clicks: {label: 'Clicks'},
+  mmp_installs: {label: 'App Installs'},
+  mmp_sessions: {label: 'In-App Sessions'},
+  mmp_purchases: {label: 'In-App Purchases'},
+  web_sessions: {label: 'Web Sessions'},
+  web_purchases: {label: 'Web Purchases'},
+  store_orders: {label: 'Store Orders'},
+  store_units: {label: 'Units Sold'},
+  installs: {label: 'Installs (Ads)'},
+  purchases: {label: 'Purchases (Ads)'}
 };
+// Ordinal ramp: teal into navy, so a funnel reads as one brand gradient
+// rather than a second blue scale unrelated to the palette.
+var FUNNEL_RAMP_LIGHT = ['#00a37b', '#0b8a74', '#12706b', '#17555c', '#193c4a'];
+var FUNNEL_RAMP_DARK = ['#5cead0', '#00D9A3', '#00b489', '#0d8a75', '#136456'];
+function funnelColor(i, n, dark) {
+  var ramp = dark ? FUNNEL_RAMP_DARK : FUNNEL_RAMP_LIGHT;
+  if (n <= 1) return ramp[2];
+  return ramp[Math.round(i * (ramp.length - 1) / (n - 1))];
+}
 
 function renderFunnelInto(elId, stageKeys, agg) {
   var el = document.getElementById(elId);
+  if (!el) return; // section hidden
   var stages = stageKeys
     .map(function(k) {
-      var meta = FUNNEL_META[k] || {label: metricByKey(k).label, icon: '•', color: '#64748b'};
-      return {key: k, meta: {label: label(k, meta.label), icon: meta.icon, color: meta.color}, v: agg[k] || 0};
+      var meta = FUNNEL_META[k] || {label: metricByKey(k).label};
+      return {key: k, label: label(k, meta.label), v: agg[k] || 0};
     })
     .filter(function(s) { return s.v > 0; });
   if (stages.length < 2) {
     el.innerHTML = '<div class="empty-note">Not enough funnel data.</div>';
     return;
   }
+  var dark = document.documentElement.dataset.theme !== 'light';
   var top = stages[0].v;
   var html = '';
   stages.forEach(function(s, i) {
-    // Full-width row; the colored bar behind it is proportional to the top stage
-    // (log-ish floor so tiny stages remain visible).
+    // Full-width row; the colored bar behind it is proportional to the top
+    // stage (floor so tiny stages remain visible).
+    var color = funnelColor(i, stages.length, dark);
     var barPct = Math.max(BD.safeDiv(s.v, top) * 100, 6);
     var pctOfTop = BD.safeDiv(s.v, top) * 100;
     var dropHtml = '';
     if (i > 0) {
       var cvr = BD.safeDiv(s.v, stages[i - 1].v) * 100;
-      dropHtml = '<span class="dropoff ' + (cvr >= 50 ? 'green' : cvr >= 3 ? 'amber' : 'red') + '">↓ ' + cvr.toFixed(1) + '% CVR</span>';
+      dropHtml = '<span class="dropoff ' + (cvr >= 50 ? 'green' : cvr >= 3 ? 'amber' : 'red') + '">' +
+        icon('down') + '<span>' + cvr.toFixed(1) + '% CVR</span></span>';
     }
-    html += '<div class="funnel-stage" style="border-color:' + s.meta.color + '55">' +
-      '<div class="funnel-bar" style="width:' + barPct + '%;background:linear-gradient(90deg,' + s.meta.color + '40,' + s.meta.color + '14)"></div>' +
-      '<span class="funnel-label">' + s.meta.icon + ' ' + s.meta.label + ': <b>' + G.fmts.int(s.v) + '</b>' + dropHtml + '</span>' +
+    html += '<div class="funnel-stage" style="border-color:' + hexA(color, 0.35) + '">' +
+      '<div class="funnel-bar" style="width:' + barPct + '%;background:linear-gradient(90deg,' + hexA(color, 0.30) + ',' + hexA(color, 0.10) + ')"></div>' +
+      '<span class="funnel-label">' + s.label + ': <b>' + G.fmts.int(s.v) + '</b>' + dropHtml + '</span>' +
       '<span class="funnel-pct">' + (pctOfTop < 0.1 && pctOfTop > 0 ? pctOfTop.toFixed(3) : pctOfTop.toFixed(1)) + '% of top</span></div>';
   });
   el.innerHTML = html;
@@ -1155,6 +1846,7 @@ function renderRetention(agg) {
 
 /* ---------- Insights (rule-based, English) ---------- */
 function renderInsights(sets, agg) {
+  if (!document.getElementById('insightsBody')) return; // section hidden
   // Static layer: rule-based and intentionally limited. Anomaly alerts,
   // best highlights, and a short list of next steps. The AI layer below it
   // (when the user configured an API key) goes deeper and is dynamic.
@@ -1245,99 +1937,202 @@ function renderInsights(sets, agg) {
     block('Best highlights', highlights, 'Not enough data for highlights yet.') +
     block('Suggested next steps', steps, 'Nothing urgent. Keep the current setup running.');
 
-  // AI layer: static rules above are limited by design. With an API key
-  // configured, the analysis becomes dynamic and the next steps specific.
+  // AI layer: the rule-based blocks above are the instant, no-key baseline. With
+  // a key set, one click replaces them with an analysis grounded in the same
+  // numbers (structured into the same three headings), not a generic essay.
   if (G.aiReady) {
-    html += '<div style="margin-top:12px">' +
-      '<button class="btn btn-sm" id="aiInsightBtn" onclick="generateAIInsights()">Generate detailed AI analysis</button>' +
-      '<div class="ai-response" id="aiInsightBody" style="display:' + (G.lastAIInsight ? 'block' : 'none') + ';margin-top:10px">' +
-      BD.esc(G.lastAIInsight || '') + '</div></div>';
+    html += aiInsightControls(!!G.lastAIInsight, false);
   } else {
     html += '<div class="empty-note" style="margin-top:10px">These insights are rule-based and limited on purpose. ' +
-      'Add an API key under Biuty Dash, AI Settings, and this section can generate a detailed, data-specific analysis with prioritized next steps.</div>';
+      'Add an API key under the Databridge Dash menu, AI Settings, and this section generates a data-specific analysis with prioritized next steps.</div>';
   }
   document.getElementById('insightsBody').innerHTML = html;
+  if (G.aiReady && G.lastAIInsight) renderInsightsAI(G.lastAIInsight);
+}
+
+// The AI button appears in two mutually exclusive renderings of #insightsBody.
+// One builder so the id, handler and label cannot drift apart, and so only one
+// #aiInsightBtn is ever emitted.
+function aiInsightControls(hasResult, showRuleBasedToggle) {
+  return '<div class="ai-insight-controls" id="aiInsightArea">' +
+    '<button class="btn btn-sm" id="aiInsightBtn" onclick="generateAIInsights()">' +
+    (hasResult ? 'Regenerate AI analysis' : 'Generate AI analysis') + '</button> ' +
+    (showRuleBasedToggle ? '<button class="btn btn-ghost btn-sm" onclick="update()">Show rule-based</button> ' : '') +
+    '<span class="sub">' +
+    (showRuleBasedToggle ? 'AI-generated from your filtered data.' : 'Grounded in your filtered data.') +
+    '</span></div>';
+}
+
+// One insight line group, shared by the rule-based and AI renderers.
+function insightBlock(title, arr, icon) {
+  var body = (arr && arr.length)
+    ? arr.map(function(t) {
+        return '<div class="insight-line"><span class="insight-icon ' + icon + '">' +
+          (icon === 'warn' ? '!' : icon === 'good' ? '+' : '>') + '</span><span>' + BD.esc(String(t)) + '</span></div>';
+      }).join('')
+    : '<div class="insight-line"><span class="insight-icon good">+</span><span>Nothing notable in this view.</span></div>';
+  return '<div class="insight-group-title">' + title + '</div>' + body;
+}
+function renderInsightsAI(parsed) {
+  var body = document.getElementById('insightsBody');
+  if (!body) return;
+  body.innerHTML = insightBlock('Anomaly alerts', parsed.anomalies, 'warn') +
+    insightBlock('Best highlights', parsed.highlights, 'good') +
+    insightBlock('Suggested next steps', parsed.nextSteps, '') +
+    aiInsightControls(true, true);
+}
+function parseAIJson(s) {
+  if (!s) return null;
+  var t = String(s).replace(/```json/gi, '').replace(/```/g, '').trim();
+  var i = t.indexOf('{'), j = t.lastIndexOf('}');
+  if (i < 0 || j < 0) return null;
+  try {
+    var o = JSON.parse(t.slice(i, j + 1));
+    if (o && (o.anomalies || o.highlights || o.nextSteps)) {
+      return {anomalies: o.anomalies || [], highlights: o.highlights || [], nextSteps: o.nextSteps || []};
+    }
+  } catch (e) { /* not JSON */ }
+  return null;
+}
+
+function round1(n) { return Math.round((n || 0) * 10) / 10; }
+// Compact, all-real-number context shared by the insights and the Ask-AI widget.
+// Only non-zero totals plus the highest-signal breakdowns, so the model has facts
+// to cite and little noise to hallucinate from.
+function buildAIContext(sets, agg) {
+  sets = sets || currentSets();
+  agg = agg || aggregate(sets);
+  var prev = G.cur && G.cur.prev ? G.cur.prev.agg : null;
+  var totalKeys = ['cost', 'impressions', 'clicks', 'views', 'engagements', 'installs', 'purchases',
+    'webPurchases', 'revenue', 'mmp_installs', 'mmp_sessions', 'mmp_purchases', 'mmp_revenue', 'roas',
+    'mmp_uninstalls', 'web_sessions', 'web_purchases', 'store_orders', 'store_revenue', 'store_aov', 'store_roas'];
+  function nz(obj) { var o = {}; if (!obj) return o; totalKeys.forEach(function(k) { if (obj[k]) o[k] = Math.round(obj[k] * 100) / 100; }); return o; }
+  var camp = campaignTableRows(sets);
+  function packC(r) { return {platform: r.platform, campaign: String(r.campaign).slice(0, 60), goal: r.goal, spend: Math.round(r.cost), ctr: round1(r.ctr), roas: Math.round(r.roas || 0)}; }
+  var plat = {};
+  sets.ads.forEach(function(r) { var p = plat[r.platform] || (plat[r.platform] = {platform: r.platform, spend: 0, clicks: 0, impressions: 0}); p.spend += r.cost || 0; p.clicks += r.clicks || 0; p.impressions += r.impressions || 0; });
+  var bd = {};
+  ['geo', 'age', 'gender', 'device', 'placement'].forEach(function(kind) {
+    var rows = breakdownAggRows(bdOf(sets, kind));
+    if (!rows.length) return;
+    rows.sort(function(a, b) { return b.cost - a.cost; });
+    bd[kind] = rows.slice(0, 6).map(function(r) { return {name: r.dimension, spend: Math.round(r.cost), ctr: round1(r.ctr), conv: Math.round(r.conversions), roas: Math.round(r.roas || 0)}; });
+  });
+  return {
+    vertical: G.vertical.name,
+    dateRange: [G.state.from, G.state.to],
+    currency: (G.display && G.display.currency) || 'Rp',
+    benchmarks: G.benchmarks,
+    totals: nz(agg),
+    previousPeriodTotals: prev ? nz(prev) : null,
+    topSpendCampaigns: camp.slice().sort(function(a, b) { return b.cost - a.cost; }).slice(0, 6).map(packC),
+    worstRoasCampaigns: camp.filter(function(r) { return r.cost > 0 && r.mmp_revenue > 0; }).sort(function(a, b) { return a.roas - b.roas; }).slice(0, 5).map(packC),
+    platformSplit: Object.keys(plat).map(function(k) { var p = plat[k]; return {platform: k, spend: Math.round(p.spend), ctr: round1(BD.safeDiv(p.clicks, p.impressions) * 100)}; }),
+    breakdowns: bd
+  };
 }
 
 function generateAIInsights() {
   var btn = document.getElementById('aiInsightBtn');
-  var out = document.getElementById('aiInsightBody');
-  btn.disabled = true;
-  btn.textContent = 'Analyzing...';
-  out.style.display = 'block';
-  out.textContent = 'Reading the filtered data...';
-
-  var sets = currentSets();
-  var agg = aggregate(sets);
-  var prev = prevPeriodAgg();
-  var campRows = campaignTableRows(sets);
-  var bySpend = campRows.slice().sort(function(a, b) { return b.cost - a.cost; });
-  function packRow(r) {
-    return {platform: r.platform, campaign: r.campaign, goal: r.goal, spend: r.cost,
-            impressions: r.impressions, clicks: r.clicks, ctr: r.ctr,
-            installs: r.mmp_installs, purchases: r.mmp_purchases, revenue: r.mmp_revenue, roas: r.roas};
-  }
-  var context = {
-    vertical: G.vertical.name,
-    dateRange: [G.state.from, G.state.to],
-    totals: agg,
-    previousPeriodTotals: prev || null,
-    topSpendCampaigns: bySpend.slice(0, 5).map(packRow),
-    worstRoasCampaigns: campRows.filter(function(r) { return r.cost > 0 && r.mmp_revenue > 0; })
-      .sort(function(a, b) { return a.roas - b.roas; }).slice(0, 5).map(packRow),
-    currency: (G.display && G.display.currency) || 'Rp'
-  };
-  var question = 'Act as a senior performance marketing analyst reviewing this ' + G.vertical.name +
-    ' account. Using only the numbers in the context, write three short sections: ' +
-    '1) Anomaly alerts: what looks wrong or unusual, with the numbers that prove it. ' +
-    '2) Best highlights: what is working and deserves more budget. ' +
-    '3) Next steps: 3 to 6 prioritized, concrete actions with the specific campaign or metric each one targets and the expected effect. ' +
-    'Reference campaigns by name. No generic advice, no filler, plain text only.';
-
+  if (btn) { btn.disabled = true; btn.textContent = 'Analyzing...'; }
+  var q = 'Analyze this ' + G.vertical.name + ' account. Return STRICT JSON ' +
+    '{"anomalies":[],"highlights":[],"nextSteps":[]} where each array holds 2 to 5 short, specific ' +
+    'strings. Cite the numbers (spend, CTR, ROAS, conversions) and name the campaigns, platforms or ' +
+    'segments each point refers to. Compare with previousPeriodTotals and benchmarks when relevant. ' +
+    'Include a point only if the numbers support it.';
   google.script.run
-    .withSuccessHandler(function(answer) {
-      G.lastAIInsight = answer || 'No response received.';
-      out.textContent = G.lastAIInsight;
-      btn.disabled = false;
-      btn.textContent = 'Regenerate analysis';
+    .withSuccessHandler(function(ans) {
+      var parsed = parseAIJson(ans);
+      if (parsed) { G.lastAIInsight = parsed; renderInsightsAI(parsed); return; }
+      var b = document.getElementById('aiInsightBtn');
+      if (b) { b.disabled = false; b.textContent = 'Regenerate AI analysis'; }
+      var area = document.getElementById('aiInsightArea') || document.getElementById('insightsBody');
+      var note = document.createElement('div');
+      note.className = 'ai-response'; note.style.marginTop = '10px';
+      note.textContent = (ans && String(ans).indexOf('Error:') === 0) ? ans : ('AI reply (unstructured):\n\n' + (ans || 'No response.'));
+      area.appendChild(note);
     })
     .withFailureHandler(function(e) {
-      out.textContent = 'Error: ' + (e.message || e);
-      btn.disabled = false;
-      btn.textContent = 'Generate detailed AI analysis';
+      var b = document.getElementById('aiInsightBtn');
+      if (b) { b.disabled = false; b.textContent = 'Generate AI analysis'; }
+      var area = document.getElementById('aiInsightArea') || document.getElementById('insightsBody');
+      var note = document.createElement('div');
+      note.className = 'ai-response'; note.style.marginTop = '10px';
+      note.textContent = 'Error: ' + (e.message || e);
+      area.appendChild(note);
     })
-    .askAI(question, context);
+    .askAI(q, buildAIContext(), 'json');
 }
 
 /* ---------- Doughnut ---------- */
-var GOAL_COLORS = {Purchase: '#ef4444', Login: '#06b6d4', Install: '#10b981', Clicks: '#3b82f6', Views: '#f59e0b', Reach: '#0d9488', Other: '#64748b'};
+// Goals ride fixed categorical slots so the objective chart stays consistent;
+// platform slices reuse the entity-keyed platform colors; anything else takes
+// slots in display order.
+var GOAL_SLOT = {Clicks: 0, Reach: 1, Install: 2, Views: 3, Login: 6, Purchase: 7};
+function breakdownSliceColor(key, i) {
+  var dark = document.documentElement.dataset.theme !== 'light';
+  if (G.breakdown && G.breakdown.dim === 'platform') return platformColor(key);
+  if (GOAL_SLOT[key] !== undefined) return slotColor(GOAL_SLOT[key], dark);
+  return slotColor(i, dark);
+}
+
+// Aggregate the active breakdown (G.breakdown: {dim, metric}) into {group: value}.
+// dim 'category'/'product' reads store rows; 'objective'/'platform' read ads rows.
+// The metric is mapped to the matching raw row field so summing is always valid.
+function breakdownAgg(sets) {
+  var b = G.breakdown || {dim: 'objective', metric: 'cost'};
+  var dim = b.dim || 'objective', metric = b.metric || 'cost';
+  var agg = {}, fmtType = 'number', rows, valOf, groupOf;
+  if (dim === 'category' || dim === 'product') {
+    rows = sets.store || [];
+    var storeField = metric.replace(/^store_/, ''); // revenue | orders | units
+    valOf = function(r) { return r[storeField] || 0; };
+    groupOf = function(r) { return (dim === 'category' ? r.category : r.product) || '(none)'; };
+    fmtType = storeField === 'revenue' ? 'currency' : 'number';
+  } else {
+    rows = sets.ads || [];
+    var adsField = {cost: 'cost', impressions: 'impressions', clicks: 'clicks', views: 'views',
+      engagements: 'engagements', web_purchases: 'webPurchases', purchases: 'purchases',
+      installs: 'installs', revenue: 'revenue'}[metric] || 'cost';
+    valOf = function(r) { return r[adsField] || 0; };
+    groupOf = function(r) { return dim === 'platform' ? (r.platform || '(none)') : (r.goal || 'Other'); };
+    fmtType = (adsField === 'cost' || adsField === 'revenue') ? 'currency' : 'number';
+  }
+  rows.forEach(function(r) { var g = groupOf(r); agg[g] = (agg[g] || 0) + valOf(r); });
+  return {agg: agg, fmtType: fmtType};
+}
+
 function renderDoughnut(sets) {
-  var spend = {};
-  sets.ads.forEach(function(r) { spend[r.goal] = (spend[r.goal] || 0) + (r.cost || 0); });
-  var keys = Object.keys(spend).filter(function(k) { return spend[k] > 0; })
-    .sort(function(a, b) { return spend[b] - spend[a]; });
   var legend = document.getElementById('doughnutLegend');
+  if (!legend) return; // section hidden
+  var bd = breakdownAgg(sets);
+  var vals = bd.agg;
+  var keys = Object.keys(vals).filter(function(k) { return vals[k] > 0; })
+    .sort(function(a, b) { return vals[b] - vals[a]; });
   if (!keys.length) {
     if (G.charts.doughnut) { G.charts.doughnut.destroy(); G.charts.doughnut = null; }
-    legend.innerHTML = '<div class="empty-note">No spend data.</div>';
+    legend.innerHTML = '<div class="empty-note">No data for this breakdown.</div>';
     return;
   }
-  var colors = keys.map(function(k) { return GOAL_COLORS[k] || '#64748b'; });
+  var colors = keys.map(function(k, i) { return breakdownSliceColor(k, i); });
+  var th = chartTheme();
   if (G.charts.doughnut) G.charts.doughnut.destroy();
   G.charts.doughnut = new Chart(document.getElementById('doughnutChart'), {
     type: 'doughnut',
-    data: {labels: keys, datasets: [{data: keys.map(function(k) { return spend[k]; }), backgroundColor: colors, borderWidth: 0}]},
-    options: {responsive: true, maintainAspectRatio: false, animation: false, cutout: '58%', plugins: {legend: {display: false}}}
+    data: {labels: keys, datasets: [{data: keys.map(function(k) { return vals[k]; }), backgroundColor: colors, borderWidth: 2, borderColor: th.surface}]},
+    options: {responsive: true, maintainAspectRatio: false, animation: false, cutout: '68%', plugins: {legend: {display: false}, tooltip: tooltipOpts(th)}}
   });
-  var total = keys.reduce(function(s, k) { return s + spend[k]; }, 0);
+  var total = keys.reduce(function(s, k) { return s + vals[k]; }, 0);
+  var fmt = bd.fmtType === 'currency' ? G.fmts.cur : G.fmts.int;
   legend.innerHTML = keys.map(function(k, i) {
     return '<div class="legend-item"><div class="legend-dot" style="background:' + colors[i] + '"></div>' +
-      '<span><b>' + k + '</b>: ' + G.fmts.cur(spend[k]) + ' (' + (spend[k] / total * 100).toFixed(1) + '%)</span></div>';
+      '<span><b>' + BD.esc(k) + '</b>: ' + fmt(vals[k]) + ' (' + (BD.safeDiv(vals[k], total) * 100).toFixed(1) + '%)</span></div>';
   }).join('');
 }
 
 /* ---------- Efficiency metrics ---------- */
 function renderCalc(agg) {
+  if (!document.getElementById('calcGrid')) return; // section hidden
   var f = G.fmts, mt = G.mmpTag, wt = G.webTag;
   var items = [
     {label: 'CPM', v: BD.safeDiv(agg.cost, agg.impressions) * 1000, fmt: 'currency'},
@@ -1375,7 +2170,7 @@ function renderCalc(agg) {
 }
 
 /* ---------- Tables ---------- */
-var _tableData = {campaign: null, adset: null, daily: null};
+var _tableData = {};
 
 function joinLookups(sets) {
   var mmpBy = {}, webBy = {};
@@ -1397,9 +2192,12 @@ function campaignTableRows(sets) {
   sets.ads.forEach(function(r) {
     var k = r.platform + '|||' + r.campaign;
     var g = groups[k] || (groups[k] = {platform: r.platform, campaign: r.campaign, key: r.key, goal: r.goal,
-      cost: 0, impressions: 0, clicks: 0, views: 0, engagements: 0});
+      cost: 0, impressions: 0, clicks: 0, views: 0, engagements: 0,
+      installs: 0, purchases: 0, webPurchases: 0, conversions: 0});
     g.cost += r.cost || 0; g.impressions += r.impressions || 0; g.clicks += r.clicks || 0;
     g.views += r.views || 0; g.engagements += r.engagements || 0;
+    g.installs += r.installs || 0; g.purchases += r.purchases || 0;
+    g.webPurchases += r.webPurchases || 0; g.conversions += r.conversions || 0;
   });
   return Object.keys(groups).map(function(k) {
     var g = groups[k];
@@ -1512,7 +2310,14 @@ var DAILY_COLS = [
 ];
 
 function renderGenericTable(name, wrapId, cols, rows, topN) {
+  if (!document.getElementById(wrapId)) return; // section hidden
   _tableData[name] = {cols: cols, rows: rows};
+  // Default a sort for tables not pre-seeded in G.state.sort (breakdowns): first
+  // numeric column descending, or the first column.
+  if (!G.state.sort[name]) {
+    var firstNum = cols.filter(function(c) { return !c.txt; })[0];
+    G.state.sort[name] = {col: firstNum ? firstNum.key : cols[0].key, dir: -1};
+  }
   var sort = G.state.sort[name];
   rows = rows.slice().sort(function(a, b) {
     var av = a[sort.col], bv = b[sort.col];
@@ -1531,7 +2336,8 @@ function renderGenericTable(name, wrapId, cols, rows, topN) {
   });
 
   var html = '<table><thead><tr>' + active.map(function(c) {
-    var ind = sort.col === c.key ? '<span class="sort-ind">' + (sort.dir === 1 ? '▲' : '▼') + '</span>' : '';
+    var ind = sort.col === c.key
+      ? '<span class="sort-ind">' + icon(sort.dir === 1 ? 'sortUp' : 'sortDown') + '</span>' : '';
     var title = c.ratio ? ' title="' + BD.esc(BD.AGG_NOTES.ratio) + '"' : '';
     return '<th class="' + (c.txt ? 'txt' : '') + '" tabindex="0" data-sort="' + c.key + '" data-table="' + name + '"' + title + '>' + c.label + ind + '</th>';
   }).join('') + '</tr></thead><tbody>';
@@ -1599,6 +2405,234 @@ function renderCampaignTable(sets) { renderGenericTable('campaign', 'campaignTab
 function renderAdsetTable(sets) { renderGenericTable('adset', 'adsetTableWrap', ADSET_COLS, adsetTableRows(sets), 200); }
 function renderDailyTable(sets) { renderGenericTable('daily', 'dailyTableWrap', DAILY_COLS, dailyTableRows(sets)); }
 
+/* ---------- Breakdown sections (creative, geo, gender, age, device, placement) ---------- */
+var BD_DIM_LABEL = {geo: 'Region', age: 'Age group', gender: 'Gender', device: 'Device / OS', placement: 'Placement'};
+function bdTableCols(dimLabel) {
+  return [
+    {key: 'dimension', label: dimLabel, txt: 1},
+    {key: 'cost', label: 'Spend', fmt: 'currency'},
+    {key: 'impressions', label: 'Impr.', fmt: 'number'},
+    {key: 'clicks', label: 'Clicks', fmt: 'number'},
+    {key: 'conversions', label: 'Conv.', fmt: 'number'},
+    {key: 'revenue', label: 'Revenue', fmt: 'currency'},
+    {key: 'ctr', ratio: 1, label: 'CTR %', fmt: 'percent'},
+    {key: 'cpc', ratio: 1, label: 'CPC', fmt: 'currency'},
+    {key: 'cpm', ratio: 1, label: 'CPM', fmt: 'currency'},
+    {key: 'cpa', ratio: 1, label: 'Cost / Conv.', fmt: 'currency'},
+    {key: 'roas', ratio: 1, label: 'ROAS %', fmt: 'percent'}
+  ];
+}
+
+// Creative / ad-level table (ad-level report rows: platform + campaign + ad name).
+function creativeTableRows(sets) {
+  var g = {};
+  bdOf(sets, 'creative').forEach(function(r) {
+    var k = (r.platform || '') + '|||' + (r.campaign || '') + '|||' + (r.dimension || '(none)');
+    var o = g[k] || (g[k] = {platform: r.platform || '-', campaign: r.campaign || '-', creative: r.dimension || '(none)',
+      cost: 0, impressions: 0, clicks: 0, conversions: 0, revenue: 0});
+    o.cost += r.cost || 0; o.impressions += r.impressions || 0; o.clicks += r.clicks || 0;
+    o.conversions += r.conversions || 0; o.revenue += r.revenue || 0;
+  });
+  return Object.keys(g).map(function(k) {
+    var o = g[k];
+    o.ctr = BD.safeDiv(o.clicks, o.impressions) * 100;
+    o.cpc = BD.safeDiv(o.cost, o.clicks);
+    o.cpa = BD.safeDiv(o.cost, o.conversions);
+    o.roas = BD.safeDiv(o.revenue, o.cost) * 100;
+    return o;
+  });
+}
+var CREATIVE_COLS = [
+  {key: 'platform', label: 'Platform', txt: 1}, {key: 'campaign', label: 'Campaign', txt: 1},
+  {key: 'creative', label: 'Creative / Ad', txt: 1},
+  {key: 'cost', label: 'Spend', fmt: 'currency'}, {key: 'impressions', label: 'Impr.', fmt: 'number'},
+  {key: 'clicks', label: 'Clicks', fmt: 'number'}, {key: 'conversions', label: 'Conv.', fmt: 'number'},
+  {key: 'revenue', label: 'Revenue', fmt: 'currency'},
+  {key: 'ctr', ratio: 1, label: 'CTR %', fmt: 'percent'}, {key: 'cpc', ratio: 1, label: 'CPC', fmt: 'currency'},
+  {key: 'cpa', ratio: 1, label: 'Cost / Conv.', fmt: 'currency'}, {key: 'roas', ratio: 1, label: 'ROAS %', fmt: 'percent'}
+];
+function renderCreativeTable(sets) { renderGenericTable('creative', 'creativeTableWrap', CREATIVE_COLS, creativeTableRows(sets), 200); }
+
+// Horizontal bar + table for age / device / placement.
+function renderBdBar(kind, canvasId, tableName, sets) {
+  var canvas = document.getElementById(canvasId);
+  var rows = breakdownAggRows(bdOf(sets, kind));
+  var mk = bdMetric(bdMetricKey(kind));
+  rows.sort(function(a, b) { return (b[mk.key] || 0) - (a[mk.key] || 0); });
+  if (canvas) {
+    var top = rows.filter(function(r) { return (r[mk.key] || 0) > 0; }).slice(0, 12);
+    if (G.charts[kind]) { G.charts[kind].destroy(); G.charts[kind] = null; }
+    if (top.length) {
+      var th = chartTheme();
+      G.charts[kind] = new Chart(canvas, {
+        type: 'bar',
+        data: {labels: top.map(function(r) { return r.dimension; }),
+          datasets: [{label: mk.label, data: top.map(function(r) { return r[mk.key] || 0; }),
+            backgroundColor: th.accent, borderWidth: 0, borderRadius: 4}]},
+        options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false, animation: false,
+          plugins: {legend: {display: false}, tooltip: tooltipOpts(th)},
+          scales: {x: {ticks: {color: th.text, font: {size: 10}}, grid: {color: th.grid}, border: {display: false}},
+                   y: {ticks: {color: th.text, font: {size: 10}}, grid: {display: false}, border: {display: false}}}}
+      });
+    }
+  }
+  renderGenericTable(tableName, tableName + 'TableWrap', bdTableCols(BD_DIM_LABEL[kind] || 'Value'), rows, 100);
+}
+
+// Gender doughnut + table.
+function renderGender(sets) {
+  var legend = document.getElementById('genderLegend');
+  if (!legend) return;
+  var rows = breakdownAggRows(bdOf(sets, 'gender'));
+  var mk = bdMetric(bdMetricKey('gender'));
+  rows.sort(function(a, b) { return (b[mk.key] || 0) - (a[mk.key] || 0); });
+  var keys = rows.filter(function(r) { return (r[mk.key] || 0) > 0; });
+  var canvas = document.getElementById('genderChart');
+  if (!keys.length) {
+    if (G.charts.gender) { G.charts.gender.destroy(); G.charts.gender = null; }
+    legend.innerHTML = '<div class="empty-note">No gender data for this metric.</div>';
+    renderGenericTable('gender', 'genderTableWrap', bdTableCols('Gender'), rows, 50);
+    return;
+  }
+  var dark = document.documentElement.dataset.theme !== 'light';
+  var GEN_SLOT = {male: 0, men: 0, female: 4, women: 4};
+  var colors = keys.map(function(r, i) {
+    var g = String(r.dimension).toLowerCase();
+    if (GEN_SLOT[g] !== undefined) return slotColor(GEN_SLOT[g], dark);
+    if (g === 'unknown') return SERIES_OTHER[dark ? 1 : 0];
+    return slotColor(i, dark);
+  });
+  var th = chartTheme();
+  if (G.charts.gender) G.charts.gender.destroy();
+  G.charts.gender = new Chart(canvas, {
+    type: 'doughnut',
+    data: {labels: keys.map(function(r) { return r.dimension; }), datasets: [{data: keys.map(function(r) { return r[mk.key]; }), backgroundColor: colors, borderWidth: 2, borderColor: th.surface}]},
+    options: {responsive: true, maintainAspectRatio: false, animation: false, cutout: '68%', plugins: {legend: {display: false}, tooltip: tooltipOpts(th)}}
+  });
+  var total = keys.reduce(function(s, r) { return s + r[mk.key]; }, 0);
+  var fmt = mk.fmt === 'currency' ? G.fmts.cur : mk.fmt === 'percent' ? G.fmts.pct : G.fmts.int;
+  legend.innerHTML = keys.map(function(r, i) {
+    return '<div class="legend-item"><div class="legend-dot" style="background:' + colors[i] + '"></div>' +
+      '<span><b>' + BD.esc(r.dimension) + '</b>: ' + fmt(r[mk.key]) + ' (' + (BD.safeDiv(r[mk.key], total) * 100).toFixed(1) + '%)</span></div>';
+  }).join('');
+  renderGenericTable('gender', 'genderTableWrap', bdTableCols('Gender'), rows, 50);
+}
+
+/* ---------- Geolocation choropleth (self-contained SVG) ---------- */
+function geoNorm(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+}
+// Build a lookup: normalized region name / alias / iso -> feature, for a set.
+function geoIndex(fc) {
+  var idx = {};
+  (fc.features || []).forEach(function(f) {
+    var p = f.properties || {};
+    [p.name, p.iso2, p.iso3].concat(p.aliases || []).forEach(function(a) {
+      if (a) idx[geoNorm(a)] = f;
+    });
+  });
+  return idx;
+}
+// Pick the feature set that best matches the data's region names.
+function geoPickSet(rows) {
+  var g = (typeof window !== 'undefined' && window.BD_GEO) ? window.BD_GEO : null;
+  if (!g) return null;
+  var sets = [];
+  if (g.idn) sets.push({fc: g.idn, idx: geoIndex(g.idn)});
+  if (g.world) sets.push({fc: g.world, idx: geoIndex(g.world)});
+  var best = null, bestHits = 0;
+  sets.forEach(function(s) {
+    var hits = 0;
+    rows.forEach(function(r) { if (s.idx[geoNorm(r.dimension)]) hits++; });
+    if (hits > bestHits) { bestHits = hits; best = s; }
+  });
+  return best && bestHits ? best : null;
+}
+function geoProject(features, w, h, pad) {
+  var minx = 180, maxx = -180, miny = 90, maxy = -90;
+  function scan(coords) {
+    coords.forEach(function(c) {
+      if (typeof c[0] === 'number') {
+        if (c[0] < minx) minx = c[0]; if (c[0] > maxx) maxx = c[0];
+        if (c[1] < miny) miny = c[1]; if (c[1] > maxy) maxy = c[1];
+      } else scan(c);
+    });
+  }
+  features.forEach(function(f) { scan(f.geometry.coordinates); });
+  var sx = (w - 2 * pad) / Math.max(0.0001, maxx - minx);
+  var sy = (h - 2 * pad) / Math.max(0.0001, maxy - miny);
+  var s = Math.min(sx, sy);
+  var ox = pad + ((w - 2 * pad) - (maxx - minx) * s) / 2;
+  var oy = pad + ((h - 2 * pad) - (maxy - miny) * s) / 2;
+  return function(lon, lat) { return [ox + (lon - minx) * s, h - oy - (lat - miny) * s]; };
+}
+function geoPath(geometry, proj) {
+  var polys = geometry.type === 'MultiPolygon' ? geometry.coordinates : [geometry.coordinates];
+  var d = '';
+  polys.forEach(function(poly) {
+    poly.forEach(function(ring) {
+      ring.forEach(function(pt, i) {
+        var xy = proj(pt[0], pt[1]);
+        d += (i === 0 ? 'M' : 'L') + xy[0].toFixed(1) + ' ' + xy[1].toFixed(1);
+      });
+      d += 'Z';
+    });
+  });
+  return d;
+}
+function renderGeo(sets) {
+  var wrap = document.getElementById('geoMapWrap');
+  var rows = breakdownAggRows(bdOf(sets, 'geo'));
+  var mk = bdMetric(bdMetricKey('geo'));
+  rows.sort(function(a, b) { return (b[mk.key] || 0) - (a[mk.key] || 0); });
+  // Table always renders (level- and naming-agnostic).
+  renderGenericTable('geo', 'geoTableWrap', bdTableCols('Region'), rows, 200);
+  if (!wrap) return;
+  var note = document.getElementById('geoNote');
+  var picked = geoPickSet(rows);
+  if (!picked) {
+    wrap.innerHTML = '';
+    if (note) note.textContent = rows.length ? 'Ranked table below (regions not on the bundled maps).' : '';
+    return;
+  }
+  var byRegion = {}, matched = 0;
+  rows.forEach(function(r) {
+    var f = picked.idx[geoNorm(r.dimension)];
+    if (f) { byRegion[(f.properties.name)] = r[mk.key] || 0; matched++; }
+  });
+  var vals = Object.keys(byRegion).map(function(k) { return byRegion[k]; });
+  var max = vals.length ? Math.max.apply(null, vals) : 0;
+  var W = 720, H = 380, pad = 8;
+  var proj = geoProject(picked.fc.features, W, H, pad);
+  var accent = chartTheme().accent || '#00D9A3';
+  var paths = picked.fc.features.map(function(f) {
+    var name = f.properties.name;
+    var v = byRegion[name];
+    var op = (v && max) ? (0.15 + 0.85 * (v / max)) : 0;
+    var fill = op ? hexA(accent, op) : 'var(--bg-surface-2)';
+    return '<path d="' + geoPath(f.geometry, proj) + '" fill="' + fill + '" stroke="var(--border)" stroke-width="0.5" ' +
+      'data-geo="' + BD.esc(name) + '" data-val="' + (v || 0) + '"></path>';
+  }).join('');
+  wrap.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="geo-svg" preserveAspectRatio="xMidYMid meet">' + paths + '</svg>' +
+    '<div class="geo-tip" id="geoTip" style="display:none"></div>';
+  if (note) note.textContent = matched + ' of ' + rows.length + ' regions shown on map';
+  var fmt = mk.fmt === 'currency' ? G.fmts.cur : mk.fmt === 'percent' ? G.fmts.pct : G.fmts.int;
+  var tip = document.getElementById('geoTip');
+  wrap.querySelectorAll('path[data-geo]').forEach(function(p) {
+    p.addEventListener('mousemove', function(e) {
+      var r = wrap.getBoundingClientRect();
+      tip.style.display = 'block';
+      tip.style.left = (e.clientX - r.left + 12) + 'px';
+      tip.style.top = (e.clientY - r.top + 12) + 'px';
+      tip.innerHTML = '<b>' + BD.esc(this.dataset.geo) + '</b><br>' + mk.label + ': ' + fmt(+this.dataset.val);
+    });
+    p.addEventListener('mouseleave', function() { tip.style.display = 'none'; });
+  });
+}
+// accent hex + alpha -> rgba().
+function hexA(hex, a) { return BD.hexAlpha(hex, a); }
+
 function toggleShowAll(name) {
   G.state.showAll[name] = !G.state.showAll[name];
   update();
@@ -1618,41 +2652,533 @@ function exportTable(name) {
   var blob = new Blob([head + '\n' + lines.join('\n')], {type: 'text/csv;charset=utf-8'});
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'biutydash_' + name + '_' + (G.state.from || 'all') + '_' + (G.state.to || 'all') + '.csv';
+  a.download = 'databridge_' + name + '_' + (G.state.from || 'all') + '_' + (G.state.to || 'all') + '.csv';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(a.href);
 }
 
-/* ---------- AI ---------- */
-function askAI() {
-  var q = document.getElementById('aiInput').value.trim();
-  if (!q) return;
-  var resp = document.getElementById('aiResponse');
-  resp.style.display = 'block';
-  resp.textContent = 'Thinking…';
-  var sets = currentSets();
-  var agg = aggregate(sets);
-  var context = {
-    dateRange: [G.state.from, G.state.to],
-    totals: agg,
-    topCampaignsBySpend: campaignTableRows(sets)
-      .sort(function(a, b) { return b.cost - a.cost; }).slice(0, 15)
-      .map(function(r) {
-        return {platform: r.platform, campaign: r.campaign, goal: r.goal, spend: r.cost,
-                impressions: r.impressions, clicks: r.clicks, installs: r.mmp_installs,
-                purchases: r.mmp_purchases, revenue: r.mmp_revenue, roas: r.roas};
-      })
-  };
-  google.script.run
-    .withSuccessHandler(function(answer) { resp.textContent = answer || 'No response received.'; })
-    .withFailureHandler(function(e) { resp.textContent = 'Error: ' + (e.message || e); })
-    .askAI(q, context);
+/* ---------- Alerts engine ---------- */
+// Severity ladder: critical (losing money now), warning (under benchmark),
+// info (worth a look). Everything is client-side, from the filtered data.
+function computeAlerts(sets, agg, prev) {
+  var alerts = [];
+  var B = G.benchmarks || {};
+  var f = G.fmts;
+  function push(sev, id, title, detail, scope, action) {
+    alerts.push({id: id, severity: sev, title: title, detail: detail, scope: scope || 'Account', action: action || ''});
+  }
+  var ctr = BD.safeDiv(agg.clicks, agg.impressions) * 100;
+  if (agg.impressions && B.ctrGood && ctr < B.ctrGood) {
+    push(ctr < B.ctrGood / 2 ? 'critical' : 'warning', 'ctr', 'CTR below benchmark',
+      'CTR is ' + ctr.toFixed(2) + '% against the ' + B.ctrGood + '-' + B.ctrGreat + '% range typical for this vertical.',
+      'Account', 'Refresh creatives and test new hooks or headlines.');
+  }
+  var vtr = BD.safeDiv(agg.views, agg.impressions) * 100;
+  if (agg.views && agg.impressions && vtr < 15) {
+    push('warning', 'vtr', 'Low view-through rate',
+      'Only ' + vtr.toFixed(1) + '% of impressions become counted views.',
+      'Account', 'Strengthen the first 3 seconds or shorten the cut.');
+  }
+  var mmpInstalls = agg.mmp_installs || agg.installs;
+  var c2i = BD.safeDiv(mmpInstalls, agg.clicks) * 100;
+  if (mmpInstalls && agg.clicks && B.c2iGood && c2i < B.c2iGood) {
+    push(c2i < B.c2iGood / 2 ? 'critical' : 'warning', 'c2i', 'Clicks are not converting',
+      'Only ' + c2i.toFixed(1) + '% of clicks become ' + label('mmp_installs', 'installs').toLowerCase() + '.',
+      'Account', 'Rework the landing step before touching bids.');
+  }
+  var s2p = BD.safeDiv(agg.mmp_purchases, agg.mmp_sessions) * 100;
+  if (agg.mmp_sessions && agg.mmp_purchases && B.s2pGood && s2p < B.s2pGood) {
+    push('warning', 's2p', 'Session-to-purchase below benchmark',
+      s2p.toFixed(2) + '% of sessions end in a purchase.',
+      'Account', 'Review the conversion flow and offers inside the product.');
+  }
+  var uninstallRate = BD.safeDiv(agg.mmp_uninstalls, mmpInstalls) * 100;
+  if (agg.mmp_uninstalls && mmpInstalls && B.uninstallHigh && uninstallRate > B.uninstallHigh) {
+    push(uninstallRate > B.uninstallHigh * 2 ? 'critical' : 'warning', 'uninstalls', 'High uninstall rate',
+      uninstallRate.toFixed(1) + '% of installed users uninstall, above the ' + B.uninstallHigh + '% warning line.',
+      'Account', 'Audit crashes and onboarding; retention problems undo acquisition spend.');
+  }
+  if (agg.mmp_revenue && agg.cost && B.roasBreakEven && agg.roas < B.roasBreakEven) {
+    push(agg.roas < B.roasBreakEven / 2 ? 'critical' : 'warning', 'roas', 'ROAS below break-even',
+      'ROAS is ' + agg.roas.toFixed(0) + '%: ' + f.cur(agg.mmp_revenue) + ' revenue on ' + f.cur(agg.cost) + ' spend.',
+      'Account', 'Move budget toward campaigns with above-average ROAS.');
+  }
+
+  // Per-campaign checks: only campaigns carrying at least 5% of period spend.
+  var rows = campRowsOf(sets);
+  var totalSpend = agg.cost || 0;
+  var prevByKey = null;
+  if (prev) {
+    prevByKey = {};
+    campRowsOf(prev.sets).forEach(function(r) { prevByKey[r.platform + '|||' + r.campaign] = r; });
+  }
+  rows.forEach(function(r) {
+    var convs = campaignConvs(r);
+    var material = totalSpend && r.cost >= totalSpend * 0.05;
+    if (!material) return;
+    var shortName = r.campaign.length > 55 ? r.campaign.slice(0, 55) + '...' : r.campaign;
+    var scope = r.platform + ' / ' + shortName;
+    if (r.cost > 0 && !convs) {
+      push('critical', 'noconv:' + r.campaign, 'Spend without conversions',
+        f.cur(r.cost) + ' spent with no tracked conversions in this period.',
+        scope, 'Pause the campaign or fix conversion tracking before spending more.');
+    } else if (r.mmp_revenue > 0 && B.roasBreakEven && r.roas < B.roasBreakEven) {
+      push('warning', 'lowroas:' + r.campaign, 'Campaign ROAS below break-even',
+        'ROAS ' + r.roas.toFixed(0) + '% on ' + f.cur(r.cost) + ' spend.',
+        scope, 'Shift budget to campaigns above break-even.');
+    }
+    if (prevByKey && convs) {
+      var pr = prevByKey[r.platform + '|||' + r.campaign];
+      var prevConvs = pr ? campaignConvs(pr) : 0;
+      if (pr && pr.cost > 0 && prevConvs) {
+        var cpa = r.cost / convs, prevCpa = pr.cost / prevConvs;
+        var ratio = prevCpa ? cpa / prevCpa : 0;
+        if (ratio > 1.5) {
+          push(ratio > 2.5 ? 'critical' : 'warning', 'cpaspike:' + r.campaign, 'Cost per conversion spiked',
+            'CPA moved from ' + f.cur(prevCpa) + ' to ' + f.cur(cpa) + ' vs the previous period.',
+            scope, 'Check delivery changes, creative fatigue, and audience saturation.');
+        }
+      }
+    }
+  });
+  var sevRank = {critical: 0, warning: 1, info: 2};
+  alerts.sort(function(a, b) { return sevRank[a.severity] - sevRank[b.severity]; });
+  return alerts;
 }
-document.addEventListener('keydown', function(e) {
-  if (e.key === 'Enter' && document.activeElement && document.activeElement.id === 'aiInput') askAI();
-});
+
+// Conversions for one joined campaign row: attribution-tool outcomes when the
+// campaign has them, else the ad platform's own conversion columns (ads-only
+// setups have no mmp/web rows at all; never sum both or routing double-counts).
+// Safe to add the generic column to the buckets here: goal routing clears it on
+// the branch that consumed it, so a routed conversion appears in exactly one.
+function campaignConvs(r) {
+  var joined = (r.mmp_installs || 0) + (r.mmp_purchases || 0) + (r.web_purchases || 0);
+  if (joined) return joined;
+  return (r.installs || 0) + (r.purchases || 0) + (r.webPurchases || 0) + (r.conversions || 0);
+}
+
+function alertCardHtml(a, compact) {
+  return '<div class="alert-card"><span class="alert-sev ' + a.severity + '"></span><div>' +
+    '<div class="alert-title">' + BD.esc(a.title) + '</div>' +
+    '<div class="alert-detail">' + BD.esc(a.detail) + '</div>' +
+    (compact ? '' :
+      '<div class="alert-scope">' + BD.esc(a.scope) + '</div>' +
+      (a.action ? '<div class="alert-action">' + BD.esc(a.action) + '</div>' : '')) +
+    '</div></div>';
+}
+
+function renderAlertsView() {
+  var el = document.getElementById('alertsList');
+  if (!el) return;
+  var alerts = G.alerts || [];
+  if (!alerts.length) {
+    el.innerHTML = '<div class="alert-ok">All clear. Nothing tripped the benchmarks for this vertical and period.</div>';
+    return;
+  }
+  var html = '';
+  [['critical', 'Critical'], ['warning', 'Warning'], ['info', 'Watch']].forEach(function(gp) {
+    var list = alerts.filter(function(a) { return a.severity === gp[0]; });
+    if (!list.length) return;
+    html += '<div class="alert-group"><div class="alert-group-title ' + gp[0] + '">' + gp[1] + ' (' + list.length + ')</div>' +
+      list.map(function(a) { return alertCardHtml(a); }).join('') + '</div>';
+  });
+  el.innerHTML = html;
+}
+
+function renderInsightsPreview() {
+  var el = document.getElementById('insightsPreview');
+  if (!el) return;
+  var alerts = (G.alerts || []).slice(0, 3);
+  var html = '<div class="lbl" style="margin-bottom:8px">Alerts</div>';
+  if (!alerts.length) {
+    html += '<div class="alert-ok">All clear for the selected period.</div>';
+  } else {
+    html += alerts.map(function(a) { return alertCardHtml(a, true); }).join('');
+  }
+  html += '<div style="margin-top:8px"><button class="btn btn-ghost btn-sm" onclick="showView(\'alerts\')">Open Alerts</button></div>';
+  el.innerHTML = html;
+}
+
+/* ---------- Top campaigns (Overview) ---------- */
+var TOP_CAMPAIGN_COLS = [
+  {key: 'campaign', label: 'Campaign', txt: 1},
+  {key: 'platform', label: 'Platform', txt: 1},
+  {key: 'cost', label: 'Spend', fmt: 'currency'},
+  {key: 'ctr', ratio: 1, label: 'CTR %', fmt: 'percent'},
+  {key: 'roas', ratio: 1, label: 'ROAS %*', fmt: 'percent'}
+];
+function renderTopCampaigns(sets) {
+  if (!document.getElementById('topCampaignsWrap')) return;
+  var rows = campRowsOf(sets).slice().sort(function(a, b) { return b.cost - a.cost; }).slice(0, 8);
+  renderGenericTable('topCampaigns', 'topCampaignsWrap', TOP_CAMPAIGN_COLS, rows);
+}
+
+/* ---------- Platform comparison cards ---------- */
+function platformCardRows(sets) {
+  var by = {};
+  campRowsOf(sets).forEach(function(r) {
+    var p = by[r.platform] || (by[r.platform] = {platform: r.platform, campaigns: 0, cost: 0,
+      impressions: 0, clicks: 0, revenue: 0, conv: 0});
+    p.campaigns++;
+    p.cost += r.cost || 0; p.impressions += r.impressions || 0; p.clicks += r.clicks || 0;
+    p.revenue += r.mmp_revenue || 0;
+    p.conv += campaignConvs(r);
+  });
+  return Object.keys(by).map(function(k) {
+    var p = by[k];
+    p.ctr = BD.safeDiv(p.clicks, p.impressions) * 100;
+    p.cpc = BD.safeDiv(p.cost, p.clicks);
+    p.cpa = BD.safeDiv(p.cost, p.conv);
+    p.roas = BD.safeDiv(p.revenue, p.cost) * 100;
+    return p;
+  }).sort(function(a, b) { return b.cost - a.cost; });
+}
+
+function renderPlatformCards(sets) {
+  var grid = document.getElementById('platformGrid');
+  if (!grid) return;
+  var rows = platformCardRows(sets);
+  if (!rows.length) {
+    grid.innerHTML = '<div class="card empty-note">No ad data for the selected filters.</div>';
+    return;
+  }
+  var prevBy = {};
+  if (G.cur && G.cur.prev) {
+    platformCardRows(G.cur.prev.sets).forEach(function(r) { prevBy[r.platform] = r; });
+  }
+  var B = G.benchmarks || {};
+  var f = G.fmts;
+  grid.innerHTML = rows.map(function(p) {
+    var color = platformColor(p.platform);
+    var daily = {};
+    sets.ads.forEach(function(r) {
+      if (r.platform === p.platform && r.date) daily[r.date] = (daily[r.date] || 0) + (r.cost || 0);
+    });
+    var spark = sparkline(Object.keys(daily).sort().map(function(d) { return daily[d]; }), color);
+    var pr = prevBy[p.platform];
+    var roasCls = p.revenue ? (B.roasBreakEven && p.roas < B.roasBreakEven ? ' bad' : ' good') : '';
+    function row(k, v, cls) {
+      return '<div class="plat-row"><span class="k">' + k + '</span><span class="v' + (cls || '') + '">' + v + '</span></div>';
+    }
+    return '<div class="card platform-card">' +
+      '<div class="plat-head"><span class="legend-dot" style="background:' + color + '"></span>' +
+      '<span class="plat-name">' + BD.esc(p.platform) + '</span>' +
+      '<span class="plat-count">' + p.campaigns + (p.campaigns === 1 ? ' campaign' : ' campaigns') + '</span></div>' +
+      '<div class="plat-spend-lbl">Spend</div>' +
+      '<div class="plat-spend">' + f.cur(p.cost) + (pr ? deltaChip(p.cost, pr.cost, 'cost') : '') + '</div>' +
+      spark +
+      '<div class="plat-rows">' +
+      row('CTR', p.impressions ? p.ctr.toFixed(2) + '%' : '-') +
+      row('CPC', p.clicks ? f.cur(p.cpc) : '-') +
+      row('Conversions', p.conv ? f.int(p.conv) : '-') +
+      row('CPA', p.conv ? f.cur(p.cpa) : '-') +
+      row('ROAS', p.revenue ? p.roas.toFixed(0) + '%' : '-', roasCls) +
+      '</div></div>';
+  }).join('');
+}
+
+/* ---------- Data Entry ---------- */
+function entrySources() {
+  return (G.config.sources || []).filter(function(s) {
+    return (s.sourceType || 'ads') === 'ads' && s.columnMap && s.columnMap.date && s.columnMap.campaign;
+  });
+}
+var ENTRY_FIELDS = [
+  {key: 'impressions', label: 'Impressions'},
+  {key: 'clicks', label: 'Clicks'},
+  {key: 'cost', label: 'Spend'},
+  {key: 'conversions', label: 'Conversions'},
+  {key: 'revenue', label: 'Revenue'}
+];
+function buildDataEntryView() {
+  var host = document.getElementById('view_dataEntry');
+  if (!sectionEnabled('dataEntry') || !entrySources().length) { host.innerHTML = ''; return; }
+  var srcOpts = entrySources().map(function(s) {
+    return '<option value="' + BD.esc(s.name) + '">' + BD.esc((s.platform || 'Ads') + ' / ' + s.name) + '</option>';
+  }).join('');
+  var camps = {};
+  G.records.forEach(function(r) { if (r.campaign) camps[r.campaign] = 1; });
+  var dl = Object.keys(camps).sort().map(function(c) { return '<option value="' + BD.esc(c) + '"></option>'; }).join('');
+  var fieldHtml = '';
+  ENTRY_FIELDS.forEach(function(fd, i) {
+    if (i % 2 === 0) fieldHtml += '<div class="entry-row2">';
+    fieldHtml += '<div class="field"><label class="lbl" for="entry_' + fd.key + '">' + fd.label + '</label>' +
+      '<input type="number" min="0" step="any" id="entry_' + fd.key + '" placeholder="0">' +
+      '<div class="field-note" id="entryNote_' + fd.key + '" style="display:none">Not mapped in this tab</div></div>';
+    if (i % 2 === 1 || i === ENTRY_FIELDS.length - 1) fieldHtml += '</div>';
+  });
+  host.innerHTML = '<div class="entry-wrap">' +
+    '<div class="card entry-form" id="dataEntryForm">' +
+    '<div class="lbl" style="margin-bottom:10px">Add a data row</div>' +
+    '<div class="field"><label class="lbl" for="entrySheet">Destination tab</label><select id="entrySheet">' + srcOpts + '</select></div>' +
+    '<div class="entry-row2">' +
+    '<div class="field"><label class="lbl" for="entryDate">Date</label><input type="date" id="entryDate"></div>' +
+    '<div class="field"><label class="lbl" for="entryCampaign">Campaign</label><input type="text" id="entryCampaign" list="entryCampaignList" placeholder="Campaign name"><datalist id="entryCampaignList">' + dl + '</datalist></div>' +
+    '</div>' +
+    fieldHtml +
+    '<button class="btn" id="entrySubmit" type="button">Save Row</button>' +
+    '<div class="entry-status" id="entryStatus"></div>' +
+    '<div style="margin-top:10px;display:none" id="entryReloadWrap"><button class="btn btn-ghost btn-sm" onclick="loadData()">Reload dashboard data</button></div>' +
+    '</div>' +
+    '<div class="card"><div class="table-tools"><span class="lbl">Latest rows</span>' +
+    '<span id="recentRowsNote" style="margin-left:auto;font-size:var(--fs-xs);color:var(--text-2)"></span></div>' +
+    '<div class="table-wrap" id="recentRowsWrap"><div class="empty-note">Latest rows of the destination tab appear here.</div></div></div>' +
+    '</div>';
+  document.getElementById('entrySheet').addEventListener('change', entrySheetChanged);
+  document.getElementById('entrySubmit').addEventListener('click', submitEntry);
+  document.getElementById('entryDate').value = G.maxDate || '';
+}
+function entrySrcByName(name) {
+  return entrySources().filter(function(s) { return s.name === name; })[0] || null;
+}
+function entrySheetChanged() {
+  var sel = document.getElementById('entrySheet');
+  if (!sel) return;
+  var src = entrySrcByName(sel.value);
+  if (!src) return;
+  ENTRY_FIELDS.forEach(function(fd) {
+    var mapped = !!(src.columnMap && src.columnMap[fd.key]);
+    var input = document.getElementById('entry_' + fd.key);
+    var note = document.getElementById('entryNote_' + fd.key);
+    if (input) input.disabled = !mapped;
+    if (note) note.style.display = mapped ? 'none' : '';
+  });
+  loadRecentRows();
+}
+function loadRecentRows() {
+  var sel = document.getElementById('entrySheet');
+  var wrap = document.getElementById('recentRowsWrap');
+  if (!sel || !wrap || !sel.value) return;
+  wrap.innerHTML = '<div class="empty-note">Loading rows...</div>';
+  google.script.run.withSuccessHandler(function(res) {
+    if (!wrap.isConnected) return;
+    if (!res || !res.ok) {
+      wrap.innerHTML = '<div class="empty-note">' + BD.esc((res && res.error) || 'Could not read the tab.') + '</div>';
+      return;
+    }
+    if (!res.rows.length) {
+      wrap.innerHTML = '<div class="empty-note">No data rows yet in this tab.</div>';
+      return;
+    }
+    var html = '<table><thead><tr>' + res.headers.map(function(h) {
+      return '<th class="txt">' + BD.esc(h) + '</th>';
+    }).join('') + '</tr></thead><tbody>';
+    res.rows.forEach(function(r) {
+      html += '<tr>' + r.map(function(v) {
+        return '<td class="txt">' + BD.esc(v === '' ? '-' : String(v)) + '</td>';
+      }).join('') + '</tr>';
+    });
+    wrap.innerHTML = html + '</tbody></table>';
+    var note = document.getElementById('recentRowsNote');
+    if (note) note.textContent = 'newest first';
+  }).withFailureHandler(function(e) {
+    wrap.innerHTML = '<div class="empty-note">' + BD.esc(e.message || String(e)) + '</div>';
+  }).getRecentRows(sel.value, 15);
+}
+function submitEntry() {
+  var sel = document.getElementById('entrySheet');
+  var status = document.getElementById('entryStatus');
+  var btn = document.getElementById('entrySubmit');
+  var entry = {
+    sheetName: sel.value,
+    date: document.getElementById('entryDate').value,
+    campaign: document.getElementById('entryCampaign').value.trim()
+  };
+  var hasMetric = false;
+  ENTRY_FIELDS.forEach(function(fd) {
+    var input = document.getElementById('entry_' + fd.key);
+    if (input && !input.disabled && input.value !== '') { entry[fd.key] = input.value; hasMetric = true; }
+  });
+  function fail(msg) { status.className = 'entry-status err'; status.textContent = msg; }
+  if (!entry.date) return fail('Pick a date.');
+  if (!entry.campaign) return fail('Enter a campaign name.');
+  if (!hasMetric) return fail('Enter at least one metric value.');
+  btn.disabled = true; btn.textContent = 'Saving...';
+  status.className = 'entry-status'; status.textContent = '';
+  google.script.run.withSuccessHandler(function(res) {
+    btn.disabled = false; btn.textContent = 'Save Row';
+    if (!res || !res.ok) return fail((res && res.error) || 'Could not save the row.');
+    status.className = 'entry-status ok';
+    status.textContent = 'Saved to "' + res.sheet + '" (row ' + res.rowIndex + ').';
+    document.getElementById('entryReloadWrap').style.display = '';
+    ENTRY_FIELDS.forEach(function(fd) {
+      var i2 = document.getElementById('entry_' + fd.key);
+      if (i2) i2.value = '';
+    });
+    loadRecentRows();
+  }).withFailureHandler(function(e) {
+    btn.disabled = false; btn.textContent = 'Save Row';
+    fail(e.message || String(e));
+  }).appendManualRow(entry);
+}
+function renderDataEntry() {
+  // The form is static; refresh field states and the recent-rows table on entry.
+  if (!document.getElementById('entrySheet')) return;
+  entrySheetChanged();
+}
+
+/* ---------- Settings ---------- */
+var SECTION_LABELS = [
+  ['objective', 'Objective breakdown'], ['funnels', 'Conversion funnels'],
+  ['retention', 'Retention'], ['efficiency', 'Efficiency metrics'],
+  ['insights', 'Insights'], ['alerts', 'Alerts list'], ['topCampaigns', 'Top campaigns'],
+  ['platformCards', 'Platform cards'], ['geo', 'Geolocation'], ['gender', 'Gender'],
+  ['age', 'Age'], ['device', 'Device / OS'], ['placement', 'Placement'],
+  ['campaignTable', 'Campaign table'], ['adsetTable', 'Adset table'],
+  ['creativeTable', 'Creative table'], ['productTable', 'Product table'],
+  ['dailyTable', 'Daily table'], ['dataEntry', 'Data entry'], ['ai', 'Ask AI widget']
+];
+function buildSettingsView() {
+  var host = document.getElementById('view_settings');
+  host.innerHTML = '<div class="settings-grid">' +
+    '<div class="card settings-card"><h3>Appearance</h3>' +
+    '<label class="check-row"><input type="checkbox" id="setLightDefault"><span>Open in light theme by default</span></label>' +
+    '<div style="font-size:var(--fs-2xs);color:var(--text-3);margin:2px 0 12px">Your own Theme choice always wins on this device.</div>' +
+    '<span class="lbl" style="display:block;margin-bottom:6px">Accent color</span>' +
+    '<div class="color-row"><input type="color" id="setAccent"><input type="text" id="setAccentHex" maxlength="7"></div>' +
+    '</div>' +
+    '<div class="card settings-card"><h3>Visible sections</h3><div id="setSections"></div></div>' +
+    '<div class="card settings-card"><h3>Visible KPI cards</h3><div id="setKpis"></div></div>' +
+    '<div class="card settings-card"><h3>Configuration</h3>' +
+    '<p style="font-size:var(--fs-sm);color:var(--text-2);line-height:var(--lh-relaxed);margin-bottom:10px">Data sources, column mappings, naming rules, industry preset and funnel stages live in the configuration sidebar.</p>' +
+    '<div class="settings-actions">' +
+    '<button class="btn" type="button" onclick="google.script.run.showSidebar()">Open Configuration Sidebar</button>' +
+    '<button class="btn btn-ghost" type="button" onclick="google.script.run.showAISettings()">AI Settings</button>' +
+    '</div>' +
+    '<div style="margin-top:14px"><button class="btn btn-sm" id="setSave" type="button">Save display settings</button>' +
+    '<span id="setStatus" style="margin-left:8px;font-size:var(--fs-sm)"></span></div>' +
+    '</div></div>';
+}
+// Derives the hover, ink and contrast steps rather than reusing one flat hex:
+// setting --accent-hover to --accent removed the hover state entirely, and a
+// bright custom accent needs dark rather than white text on top of it.
+function applyAccentColor() {
+  if (!G.display.accentColor) return;
+  BD.applyAccent(G.display.accentColor);
+}
+function renderSettings() {
+  var light = document.getElementById('setLightDefault');
+  if (!light) return;
+  light.checked = G.display.darkDefault === false;
+  light.onchange = function() { G.display.darkDefault = !this.checked; };
+  var accent = G.display.accentColor || '#00D9A3';
+  var ap = document.getElementById('setAccent'), ah = document.getElementById('setAccentHex');
+  ap.value = /^#[0-9a-f]{6}$/i.test(accent) ? accent : '#00D9A3';
+  ah.value = accent;
+  ap.oninput = function() { ah.value = this.value; G.display.accentColor = this.value; applyAccentColor(); };
+  ah.onchange = function() {
+    if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(this.value)) {
+      G.display.accentColor = this.value;
+      if (this.value.length === 7) ap.value = this.value;
+      applyAccentColor();
+    }
+  };
+  var secs = document.getElementById('setSections');
+  secs.innerHTML = SECTION_LABELS.map(function(s) {
+    return '<label class="check-row"><input type="checkbox" data-section="' + s[0] + '"' +
+      (sectionEnabled(s[0]) ? ' checked' : '') + '><span>' + s[1] + '</span></label>';
+  }).join('');
+  var byKey = {};
+  metricList().forEach(function(m) { byKey[m.key] = m; });
+  var visible = G.display.visibleKpis || {};
+  document.getElementById('setKpis').innerHTML = kpiOrderKeys().filter(function(k) {
+    return byKey[k] && byKey[k].agg !== 'unique';
+  }).map(function(k) {
+    return '<label class="check-row"><input type="checkbox" data-kpi="' + k + '"' +
+      (visible[k] !== false ? ' checked' : '') + '><span>' + BD.esc(byKey[k].label) + '</span></label>';
+  }).join('');
+  document.getElementById('setSave').onclick = saveDisplaySettings;
+}
+function saveDisplaySettings() {
+  var status = document.getElementById('setStatus');
+  G.display.sections = G.display.sections || {};
+  document.querySelectorAll('#setSections input[data-section]').forEach(function(cb) {
+    G.display.sections[cb.dataset.section] = cb.checked;
+  });
+  G.display.visibleKpis = G.display.visibleKpis || {};
+  document.querySelectorAll('#setKpis input[data-kpi]').forEach(function(cb) {
+    G.display.visibleKpis[cb.dataset.kpi] = cb.checked;
+  });
+  G.sectionOverrides = G.display.sections;
+  status.style.color = 'var(--text-2)';
+  status.textContent = 'Saving...';
+  function fail(e) {
+    status.style.color = 'var(--negative)';
+    status.textContent = e && e.message ? e.message : String(e);
+  }
+  // Re-read before writing. G.config is a snapshot taken at page load, and the
+  // sidebar may have saved source edits since; posting the stale copy back
+  // reverted them without a word. Only the display block is ours to overwrite.
+  google.script.run.withSuccessHandler(function(fresh) {
+    var payload = (fresh && fresh.sources) ? fresh : G.config;
+    payload.display = G.display;
+    payload.savedAt = new Date().toISOString();
+    G.config = payload;
+    google.script.run.withSuccessHandler(function() {
+      status.style.color = 'var(--positive)';
+      status.textContent = 'Saved.';
+      buildLayout();
+      renderNotices();
+      setupAIWidget();
+      update();
+    }).withFailureHandler(fail).saveConfig(payload);
+  }).withFailureHandler(fail).getConfig();
+}
+
+/* ---------- Floating Ask-AI widget ---------- */
+// Built once when a key is present; removed if the key goes away. Grounded in the
+// same compact buildAIContext() the insights use, so it is fast and dataset-only.
+function setupAIWidget() {
+  var fab = document.getElementById('aiFab');
+  var dock = document.getElementById('aiDock');
+  var enabled = G.aiReady && G.sectionOverrides.ai !== false;
+  if (!enabled) { if (fab) fab.remove(); if (dock) dock.remove(); return; }
+  if (fab) return; // already built
+  fab = document.createElement('button');
+  fab.id = 'aiFab'; fab.className = 'ai-fab'; fab.type = 'button';
+  fab.textContent = 'Ask AI'; fab.onclick = toggleAIDock;
+  document.body.appendChild(fab);
+  dock = document.createElement('div');
+  dock.id = 'aiDock'; dock.className = 'ai-dock';
+  dock.innerHTML =
+    '<div class="ai-dock-head"><span>Ask AI</span><button class="icon-btn" type="button" onclick="toggleAIDock()">Close</button></div>' +
+    '<div class="ai-dock-body" id="aiDockBody">' +
+      '<div class="ai-dock-msg">Ask about the numbers on your dashboard right now. Answers use only your filtered data.</div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+        '<button class="ai-chip" type="button" onclick="askAIWidget(\'Which platform has the best ROAS right now?\')">Best ROAS platform</button>' +
+        '<button class="ai-chip" type="button" onclick="askAIWidget(\'What changed versus the previous period?\')">Vs last period</button>' +
+        '<button class="ai-chip" type="button" onclick="askAIWidget(\'Where should I move budget?\')">Budget moves</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="ai-dock-foot"><input id="aiInput" placeholder="Ask about your data..."><button class="btn" type="button" onclick="askAIWidget()">Send</button></div>';
+  document.body.appendChild(dock);
+  dock.querySelector('#aiInput').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') askAIWidget();
+  });
+}
+function toggleAIDock() {
+  var d = document.getElementById('aiDock');
+  if (!d) return;
+  d.classList.toggle('open');
+  if (d.classList.contains('open')) { var i = document.getElementById('aiInput'); if (i) i.focus(); }
+}
+function askAIWidget(preset) {
+  var input = document.getElementById('aiInput');
+  var q = preset || (input ? input.value.trim() : '');
+  if (!q) return;
+  if (input && !preset) input.value = '';
+  var body = document.getElementById('aiDockBody');
+  var me = document.createElement('div'); me.className = 'ai-dock-msg me'; me.textContent = q; body.appendChild(me);
+  var ans = document.createElement('div'); ans.className = 'ai-dock-msg'; ans.textContent = 'Thinking...'; body.appendChild(ans);
+  body.scrollTop = body.scrollHeight;
+  var q2 = q + '\n\nAnswer in 1 to 4 short sentences using only the data context. If the data does not contain the answer, say so.';
+  google.script.run
+    .withSuccessHandler(function(a) { ans.textContent = a || 'No response received.'; body.scrollTop = body.scrollHeight; })
+    .withFailureHandler(function(e) { ans.textContent = 'Error: ' + (e.message || e); })
+    .askAI(q2, buildAIContext());
+}
 </script>
 </body>
 </html>

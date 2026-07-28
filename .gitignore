@@ -3,5 +3,8 @@ dev/payload.json
 dev/real_headers.json
 *.log
 dist/
-product/BiutyDash-Sample-Data.xlsx
+product/DatabridgeDash-Sample-Data.xlsx
 package-lock.json
+.env
+dev/maton.env
+dev/*.key

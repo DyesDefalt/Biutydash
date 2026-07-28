@@ -1,4 +1,4 @@
-# Store copy, launch pricing (v1.0.0)
+# Store copy, launch pricing (v2.0.0)
 
 Pricing now: Gumroad $9.99 international. Indonesia Rp 99.000 on Mayar and
 Lynk.id, with a launch promo of 50% (Rp 49.500) for the first 10 buyers only.
@@ -9,7 +9,7 @@ instead of editing the base price, so the strikethrough shows.
 
 ## GUMROAD (English)
 
-**Name:** BiutyDash. Ads dashboard inside Google Sheets
+**Name:** Databridge Dash. Ads dashboard inside Google Sheets, by Databridge.id
 
 **Summary:** Turn your ad, analytics and store exports into one interactive dashboard. Google, Meta, TikTok, LinkedIn, X and more, joined with GA4, AppsFlyer and store data from Shopify, WooCommerce, TikTok Shop or Shopee. No subscription, no connectors, your data stays in your Sheet.
 
@@ -19,8 +19,8 @@ Every Friday the same ritual: export from Google Ads, export from Meta,
 export from TikTok, open GA4, open AppsFlyer, then an hour of copy-paste to
 build one report a client can read.
 
-BiutyDash removes the hour, not the exports. Paste each platform's daily
-export into its own tab in a Google Sheet. BiutyDash detects the platform,
+Databridge Dash removes the hour, not the exports. Paste each platform's daily
+export into its own tab in a Google Sheet. Databridge Dash detects the platform,
 maps the columns, joins the same campaign across sources by name, and opens a
 dashboard on top:
 
@@ -54,7 +54,7 @@ dataset. 14-day refund if it does not fit your workflow.
 
 ## MAYAR / LYNK.ID (Bahasa Indonesia)
 
-**Nama produk:** BiutyDash. Dashboard iklan interaktif di Google Sheets
+**Nama produk:** Databridge Dash. Dashboard iklan interaktif di Google Sheets
 
 **Deskripsi:**
 
@@ -62,8 +62,8 @@ Ritual tiap akhir minggu: ekspor dari Google Ads, ekspor dari Meta, ekspor
 dari TikTok, buka GA4, buka AppsFlyer, lalu satu jam copy-paste demi satu
 laporan yang bisa dibaca klien.
 
-BiutyDash menghapus satu jam itu. Tempel ekspor harian tiap platform ke tab
-masing-masing di Google Sheet. BiutyDash mendeteksi platformnya, memetakan
+Databridge Dash menghapus satu jam itu. Tempel ekspor harian tiap platform ke tab
+masing-masing di Google Sheet. Databridge Dash mendeteksi platformnya, memetakan
 kolomnya, menggabungkan campaign yang sama lintas platform berdasarkan nama,
 lalu membuka dashboard di atasnya:
 
@@ -112,7 +112,7 @@ tersedia. Ada pertanyaan? Balas email struk pembelian ini.
 
 **adkivo.my.id / databridge.id (halaman produk, ID):**
 
-Laporan iklan lintas platform tanpa langganan. BiutyDash mengubah ekspor
+Laporan iklan lintas platform tanpa langganan. Databridge Dash mengubah ekspor
 Google Ads, Meta, TikTok, GA4 dan AppsFlyer menjadi dashboard interaktif di
 Google Sheets Anda sendiri. Rp 99.000 sekali bayar, promo 50% untuk 10
 pembeli pertama.
@@ -120,7 +120,7 @@ pembeli pertama.
 **azzamadie.me (personal, EN):**
 
 I got tired of rebuilding the same ads report every week, so I built the
-report into Google Sheets itself. BiutyDash reads plain platform exports,
+report into Google Sheets itself. Databridge Dash reads plain platform exports,
 joins campaigns across Google, Meta, TikTok, GA4 and AppsFlyer by naming
 convention, and refuses to sum metrics that should never be summed. $9.99
 while it is new.

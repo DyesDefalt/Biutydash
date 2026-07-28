@@ -1,4 +1,8 @@
-# BiutyDash listing copy (Gumroad international, Mayar / Lynk.id for Indonesia)
+# Databridge Dash listing copy (Gumroad international, Mayar / Lynk.id for Indonesia)
+
+Databridge Dash is a Databridge.id product: the marketing-data platform for
+Indonesian SMEs. Keep the product name and the parent brand together in every
+listing title or byline.
 
 Current launch pricing and the ready-to-paste store texts live in
 store-copy.md (Gumroad USD 9.99, Indonesia Rp 99.000 with a first-10-buyers
@@ -13,7 +17,7 @@ instead, or skip activation entirely (the license check is optional).
 
 ## Title
 
-BiutyDash: interactive multi-platform ads dashboard inside Google Sheets. Google Ads, Meta, TikTok, GA4 and AppsFlyer in one view. No subscription, no connectors.
+Databridge Dash: interactive multi-platform ads dashboard inside Google Sheets. Google Ads, Meta, TikTok, GA4 and AppsFlyer in one view. No subscription, no connectors.
 
 ## Short description
 
@@ -23,11 +27,11 @@ Paste your daily ad exports into a Google Sheet and get a live, filterable dashb
 
 You already download the reports. Google Ads gives you a CSV. Meta gives you another. TikTok, GA4 and AppsFlyer each give you their own, with their own column names, date formats and campaign spellings. Then you spend Friday afternoon stitching them into something a client can read.
 
-BiutyDash is a dashboard that lives inside your Google Sheet and does the stitching for you.
+Databridge Dash is a dashboard that lives inside your Google Sheet and does the stitching for you.
 
-**It reads the exports you already have.** No API keys to ad platforms, no connector subscription, no token that expires the night before a client call. Paste each platform's daily export into its own tab. BiutyDash detects the platform, maps the columns, and builds the dashboard. If a mapping looks wrong you can fix it from a sidebar, the same way you would in Supermetrics, except there is nothing to renew.
+**It reads the exports you already have.** No API keys to ad platforms, no connector subscription, no token that expires the night before a client call. Paste each platform's daily export into its own tab. Databridge Dash detects the platform, maps the columns, and builds the dashboard. If a mapping looks wrong you can fix it from a sidebar, the same way you would in Supermetrics, except there is nothing to renew.
 
-**It joins campaigns across platforms by name.** The same campaign shows up as three different rows in three different exports. BiutyDash normalizes the names (case, trailing codes, encoding leftovers) and joins ad spend with AppsFlyer installs and GA4 sessions per campaign. If you use a structured naming convention like `2026_Brand_Product_Platform_Objective`, point BiutyDash at the token positions once and every campaign gets grouped, filtered and labeled automatically. This is the part Looker Studio makes you write regex for.
+**It joins campaigns across platforms by name.** The same campaign shows up as three different rows in three different exports. Databridge Dash normalizes the names (case, trailing codes, encoding leftovers) and joins ad spend with AppsFlyer installs and GA4 sessions per campaign. If you use a structured naming convention like `2026_Brand_Product_Platform_Objective`, point Databridge Dash at the token positions once and every campaign gets grouped, filtered and labeled automatically. This is the part Looker Studio makes you write regex for.
 
 **It refuses to lie with your numbers.** Rates and averages like CTR, ROAS, frequency and DAU/MAU are never summed. Every ratio on the dashboard is recomputed from base totals, averages are marked as averages, and unique counts show a dash instead of a wrong total. When you map a column that looks like a rate, the sidebar warns you and picks a safe aggregation.
 
@@ -46,12 +50,12 @@ What you get on screen:
 
 Works with exports from Google Ads, Meta Ads, TikTok Ads, GA4 and AppsFlyer out of the box. Any other platform (LinkedIn, X, DV360, anything with a date, a campaign and numbers) maps in through the sidebar in about a minute.
 
-**What this is not.** BiutyDash does not fetch data from ad platforms by itself; you bring the exports, on whatever schedule you like. It is a Google Sheets tool, so it needs a Google account. The one-click demo dataset shows you everything before you touch your own data.
+**What this is not.** Databridge Dash does not fetch data from ad platforms by itself; you bring the exports, on whatever schedule you like. It is a Google Sheets tool, so it needs a Google account. The one-click demo dataset shows you everything before you touch your own data.
 
 ## FAQ
 
 **Do I need Supermetrics or any connector?**
-No. BiutyDash reads tabs in your spreadsheet. How those tabs get filled is up to you: manual export, a connector you already pay for, or Apps Script pulls you write yourself.
+No. Databridge Dash reads tabs in your spreadsheet. How those tabs get filled is up to you: manual export, a connector you already pay for, or Apps Script pulls you write yourself.
 
 **Does my data leave my Google account?**
 No. Everything runs in Google Apps Script inside your own spreadsheet. The only outbound calls are the optional AI assistant (your own API key) and the optional license check.
@@ -75,7 +79,7 @@ Yes, one license covers one person and unlimited spreadsheets you operate. Resel
 
 - Data freshness equals your export freshness. There is no background sync.
 - Very large accounts: tested to roughly 50,000 rows per tab; beyond that, loading slows down.
-- Attribution differences between platforms do not disappear because the numbers sit in one table. BiutyDash shows sources side by side and labels them; reconciling attribution models is still your call.
+- Attribution differences between platforms do not disappear because the numbers sit in one table. Databridge Dash shows sources side by side and labels them; reconciling attribution models is still your call.
 
 ## Screenshot shot list (use the demo dataset, dark theme, then repeat 2 and 5 in light)
 

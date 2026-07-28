@@ -20,7 +20,8 @@ function makeSheet(name, tab) {
         return tab.rows.slice(row - 2, row - 2 + numRows)
           .map(r => r.slice(col - 1, col - 1 + numCols));
       }
-    })
+    }),
+    appendRow: row => { tab.rows.push(row); }
   };
 }
 const sandbox = {
@@ -43,10 +44,26 @@ const sandbox = {
     getUserProperties: () => ({getProperty: () => null, setProperty: () => {}})
   },
   Utilities: {
+    // Honours tz. The previous stub ignored it and formatted in Node local
+    // time, which is why the timezone behaviour of normalizeDate_ and
+    // appendManualRow had no coverage and one date assertion accepted two
+    // different answers.
     formatDate: (date, tz, fmt) => {
-      // fixture Dates are constructed in local time; yyyy-MM-dd only
-      const p = n => String(n).padStart(2, '0');
-      return date.getFullYear() + '-' + p(date.getMonth() + 1) + '-' + p(date.getDate());
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(date).reduce((o, p) => (o[p.type] = p.value, o), {});
+      return parts.year + '-' + parts.month + '-' + parts.day;
+    },
+    // Interpret the wall-clock date in tz, matching Apps Script.
+    parseDate: (s, tz, fmt) => {
+      const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return new Date(NaN);
+      const guess = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12));
+      const seen = new Intl.DateTimeFormat('en-CA', {
+        timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit'
+      }).format(guess);
+      const drift = (Date.parse(seen + 'T12:00:00Z') - guess.getTime());
+      return new Date(guess.getTime() - drift);
     }
   },
   HtmlService: {}, UrlFetchApp: {}
@@ -138,7 +155,10 @@ const adsObjs = payload.ads.rows.map(r => Object.fromEntries(payload.ads.cols.ma
 const mmpObjs = payload.mmp.rows.map(r => Object.fromEntries(payload.mmp.cols.map((c, i) => [c, r[i]])));
 
 const metaRow = adsObjs.find(r => r.platform === 'Meta');
-check('Meta Date object -> ISO', metaRow.date === '2026-06-01' || metaRow.date === '2026-06-02', metaRow.date);
+// Exact now that the formatDate stub honours the spreadsheet timezone; this
+// used to accept either day to paper over the stub formatting in Node local time.
+check('Meta Date object -> ISO', metaRow.date === '2026-06-01', metaRow.date);
+check('ads rows carry their source sheet', adsObjs.every(r => !!r.sheet), adsObjs[0]);
 const ttRow = adsObjs.find(r => r.platform === 'TikTok' && r.date === '2026-06-01');
 check('TikTok comma cost "125,000" -> 125000', ttRow.cost === 125000, ttRow.cost);
 check('TikTok comma views "3,500" -> 3500', ttRow.views === 3500, ttRow.views);
@@ -148,7 +168,53 @@ check('AF dd/mm/yyyy "01/06/2026" -> 2026-06-01', afRow.date === '2026-06-01', a
 check('AF "1,548" sessions -> 1548', afRow.sessions === 1548, afRow.sessions);
 check('AF "12.31%" dauMau -> 12.31', approx(afRow.dauMau, 12.31), afRow.dauMau);
 check('AF "-" dauMau -> 0', mmpObjs[2].dauMau === 0, mmpObjs[2].dauMau);
-check('AF blank cost -> 0', afRow.cost === undefined || afRow.cost === 0);
+// The old "AF blank cost -> 0" check here was tautological: cost is not an mmp
+// role, so afRow.cost is always undefined and the check could never fail.
+check('mmp payload has no ads-only cost column', payload.mmp.cols.indexOf('cost') === -1, payload.mmp.cols);
+
+// --- 3b. parseNum_ / normalizeDate_ directly ----------------------------------
+// Currency and separator handling had no direct coverage, so "$1,200" silently
+// reading as 0 went unnoticed.
+console.log('\n[3b] parseNum_ + normalizeDate_');
+const pn = s => vm.runInContext('parseNum_(' + JSON.stringify(s) + ')', sandbox);
+check('parseNum_ "$1,200" -> 1200', pn('$1,200') === 1200, pn('$1,200'));
+check('parseNum_ "Rp 1.500.000" -> 1500000', pn('Rp 1.500.000') === 1500000, pn('Rp 1.500.000'));
+check('parseNum_ "1.234,56" (EU) -> 1234.56', approx(pn('1.234,56'), 1234.56), pn('1.234,56'));
+check('parseNum_ "1,234.56" (US) -> 1234.56', approx(pn('1,234.56'), 1234.56), pn('1,234.56'));
+check('parseNum_ "1,5" -> 1.5 (not 15)', approx(pn('1,5'), 1.5), pn('1,5'));
+check('parseNum_ "125,000" -> 125000', pn('125,000') === 125000, pn('125,000'));
+check('parseNum_ "(1,200)" -> -1200', pn('(1,200)') === -1200, pn('(1,200)'));
+check('parseNum_ "1200 USD" -> 1200', pn('1200 USD') === 1200, pn('1200 USD'));
+check('parseNum_ "12.31%" -> 12.31', approx(pn('12.31%'), 12.31), pn('12.31%'));
+check('parseNum_ "-" -> 0', pn('-') === 0, pn('-'));
+check('parseNum_ "n/a" -> 0', pn('n/a') === 0, pn('n/a'));
+
+const nd = (v, dayFirst) =>
+  vm.runInContext('normalizeDate_(' + JSON.stringify(v) + ', "Asia/Jakarta", ' + !!dayFirst + ')', sandbox);
+check('normalizeDate_ trailing time "01/06/2026 00:00" -> 2026-06-01', nd('01/06/2026 00:00', true) === '2026-06-01', nd('01/06/2026 00:00', true));
+check('normalizeDate_ ISO with time -> date only', nd('2026-06-01T09:30:00Z') === '2026-06-01', nd('2026-06-01T09:30:00Z'));
+check('normalizeDate_ rejects impossible 2026-13-45', nd('2026-13-45') === '', nd('2026-13-45'));
+check('normalizeDate_ rejects 2026-02-30', nd('2026-02-30') === '', nd('2026-02-30'));
+check('normalizeDate_ two-digit year 98 -> 1998', nd('01/02/98', true) === '1998-02-01', nd('01/02/98', true));
+check('normalizeDate_ two-digit year 26 -> 2026', nd('01/02/26', true) === '2026-02-01', nd('01/02/26', true));
+
+// --- 3c. Detection must not route ads exports to breakdown --------------------
+// A "Campaign state" or "Network" column used to make a whole ads tab a
+// breakdown, which drops its spend out of every KPI.
+console.log('\n[3c] autoDetectSource does not swallow ads tabs');
+const det = headers => vm.runInContext('detectPlatform_(' + JSON.stringify(headers) + ')', sandbox);
+check('Google export with "Campaign state" stays ads',
+  det(['Date', 'Campaign name', 'Campaign state', 'Cost', 'Impressions', 'Clicks', 'Conversions']).sourceType === 'ads',
+  det(['Date', 'Campaign name', 'Campaign state', 'Cost', 'Impressions', 'Clicks', 'Conversions']));
+check('Meta export with "Ad name" + ad set stays ads',
+  det(['Date', 'Campaign name', 'Ad Set Name', 'Ad name', 'Amount spent', 'Impressions', 'Link clicks']).sourceType === 'ads',
+  det(['Date', 'Campaign name', 'Ad Set Name', 'Ad name', 'Amount spent', 'Impressions', 'Link clicks']));
+check('real Age breakdown still detected as breakdown',
+  det(['Date', 'Campaign name', 'Age', 'Cost', 'Impressions', 'Clicks', 'Conversions']).sourceType === 'breakdown',
+  det(['Date', 'Campaign name', 'Age', 'Cost', 'Impressions', 'Clicks', 'Conversions']));
+check('real Region breakdown detected as geo',
+  det(['Date', 'Campaign name', 'Region', 'Cost', 'Impressions', 'Clicks', 'Conversions']).breakdownKind === 'geo',
+  det(['Date', 'Campaign name', 'Region', 'Cost', 'Impressions', 'Clicks', 'Conversions']));
 
 const gTotalCost = F.Google.rows.reduce((s, r) => s + r[3], 0);
 const adsGoogleCost = adsObjs.filter(r => r.platform === 'Google').reduce((s, r) => s + r.cost, 0);
@@ -165,6 +231,50 @@ check('auto-config flagged', autoCfg.autoConfigured === true);
 check('auto-config loads ads rows', autoPayload.ads.rows.length === payload.ads.rows.length, autoPayload.meta);
 check('auto-config persisted for the sidebar', !!docProps['biutydash_cfg_meta']);
 // restore full fixture config for payload.json
+vm.runInContext('saveConfig(' + JSON.stringify(config) + ')', sandbox);
+
+// --- 4b. Duplicate sources and summary rows -----------------------------------
+// The same tab configured twice used to double every total it fed, and export
+// "Total" rows were summed into the account KPIs as if they were campaigns.
+console.log('\n[4b] duplicate sources + summary rows');
+const dupeCfg = JSON.parse(JSON.stringify(config));
+dupeCfg.sources.push(JSON.parse(JSON.stringify(dupeCfg.sources.find(s => s.name === 'Google'))));
+vm.runInContext('saveConfig(' + JSON.stringify(dupeCfg) + ')', sandbox);
+const dupePayload = vm.runInContext('getDashboardData()', sandbox);
+check('duplicate source does not double the rows',
+  dupePayload.ads.rows.length === payload.ads.rows.length,
+  {withDupe: dupePayload.ads.rows.length, expected: payload.ads.rows.length});
+check('duplicate source is reported in meta.errors',
+  dupePayload.meta.errors.some(e => /configured more than once/i.test(e)), dupePayload.meta.errors);
+
+// A Google-style export ending in a total row.
+FIXTURE_SHEETS['TotalsTab'] = {
+  headers: ['Date', 'Campaign name', 'Ad group name', 'Cost', 'Impressions', 'Clicks', 'Conversions'],
+  rows: [
+    ['2026-06-01', 'Real Campaign', 'AG-1', 1000, 100, 10, 1],
+    ['2026-06-01', 'Total Rewards Q3', 'AG-2', 500, 50, 5, 1],
+    ['2026-06-02', ' Total: campaigns', '', 1500, 150, 15, 2],
+    ['2026-06-02', 'Grand total', '', 1500, 150, 15, 2]
+  ]
+};
+const totalsCfg = JSON.parse(JSON.stringify(config));
+totalsCfg.sources = [{
+  name: 'TotalsTab', sourceType: 'ads', platform: 'Google', dateFormat: 'auto',
+  columnMap: {date: 'Date', campaign: 'Campaign name', adset: 'Ad group name',
+              cost: 'Cost', impressions: 'Impressions', clicks: 'Clicks', conversions: 'Conversions'},
+  extraMetrics: [], eventFilter: null, conversionRouting: true
+}];
+vm.runInContext('saveConfig(' + JSON.stringify(totalsCfg) + ')', sandbox);
+const totalsPayload = vm.runInContext('getDashboardData()', sandbox);
+const totalsCost = totalsPayload.ads.rows.reduce(
+  (s, r) => s + r[totalsPayload.ads.cols.indexOf('cost')], 0);
+check('summary rows excluded from totals', totalsCost === 1500, totalsCost);
+check('a campaign merely starting with "Total" is kept',
+  totalsPayload.ads.rows.some(r => r[totalsPayload.ads.cols.indexOf('campaign')] === 'Total Rewards Q3'),
+  totalsPayload.ads.rows.map(r => r[totalsPayload.ads.cols.indexOf('campaign')]));
+check('skipped summary rows are reported',
+  totalsPayload.meta.errors.some(e => /summary\/total row/i.test(e)), totalsPayload.meta.errors);
+delete FIXTURE_SHEETS['TotalsTab'];
 vm.runInContext('saveConfig(' + JSON.stringify(config) + ')', sandbox);
 
 // --- 5. Shared client library (js_shared.html) ---------------------------------
@@ -188,10 +298,78 @@ check('CTR trap: weighted 13.64%, not 30%',
   Math.abs(trap.eval({clicks: 150, impressions: 1100}) - 13.6363636) < 0.001,
   trap.eval({clicks: 150, impressions: 1100}));
 check('formula division by zero -> 0', trap.eval({clicks: 5, impressions: 0}) === 0);
-check('verticals: 7 presets incl. ecommerce/app', !!(BD.VERTICALS.ecommerce && BD.VERTICALS.app && Object.keys(BD.VERTICALS).length === 7), Object.keys(BD.VERTICALS));
+check('verticals: 11 presets incl. ecommerce/app/marketplace/b2b',
+  !!(BD.VERTICALS.ecommerce && BD.VERTICALS.app && BD.VERTICALS.marketplace && BD.VERTICALS.b2b &&
+     BD.VERTICALS.socialcommerce && BD.VERTICALS.creator && Object.keys(BD.VERTICALS).length === 11),
+  Object.keys(BD.VERTICALS));
 check('vertical leadgen relabels purchases', /lead/i.test(BD.VERTICALS.leadgen.labels.web_purchases || ''), BD.VERTICALS.leadgen.labels);
+check('every vertical has a breakdown spec',
+  Object.keys(BD.VERTICALS).every(function(k) { var b = BD.VERTICALS[k].breakdown; return b && b.dim && b.metric; }),
+  Object.keys(BD.VERTICALS).filter(function(k) { return !BD.VERTICALS[k].breakdown; }));
+check('recommendVertical: products + marketplace -> marketplace', BD.recommendVertical({sell: 'products', where: 'marketplace'}) === 'marketplace');
+check('recommendVertical: leads -> b2b', BD.recommendVertical({sell: 'leads'}) === 'b2b');
+check('recommendVertical: chat -> socialcommerce', BD.recommendVertical({sell: 'products', where: 'chat'}) === 'socialcommerce');
+check('recommendVertical: hasApp -> app', BD.recommendVertical({hasApp: true}) === 'app');
+check('recommendVertical: empty -> custom', BD.recommendVertical({}) === 'custom');
+
+// --- 5b. AI response parsing (Code.gs parseModelResponse_) ---------------------
+console.log('\n[5b] Code.gs parseModelResponse_ (plain JSON + SSE stream)');
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Code.gs'), 'utf8'), sandbox, {filename: 'Code.gs'});
+const plainJson = JSON.stringify({choices: [{message: {content: 'hello world'}}]});
+check('parse plain JSON body', vm.runInContext('parseModelResponse_(' + JSON.stringify(plainJson) + ')', sandbox) === 'hello world');
+const sse = 'data: {"choices":[{"delta":{"content":"Hel"}}]}\n\n' +
+  'data: {"choices":[{"delta":{"content":"lo"}}]}\n\n' +
+  'data: {"choices":[{"delta":{"content":" AI"}}]}\n\n' + 'data: [DONE]\n\n';
+check('parse SSE stream body -> concatenated', vm.runInContext('parseModelResponse_(' + JSON.stringify(sse) + ')', sandbox) === 'Hello AI');
+// Concatenated NDJSON with no "data:" prefix (auto-router providers do this).
+const ndjson = '{"choices":[{"delta":{"content":"Hel"}}]}\n{"choices":[{"delta":{"content":"lo"}}]}\n{"choices":[{"delta":{"content":"!"}}]}';
+check('parse NDJSON stream (no data: prefix)', vm.runInContext('parseModelResponse_(' + JSON.stringify(ndjson) + ')', sandbox) === 'Hello!');
+// Single JSON object followed by trailing text: the "Unexpected non-whitespace
+// character after JSON" case. Must still return the content, never throw.
+const trailing = '{"choices":[{"message":{"content":"final answer"}}]}\n[DONE]';
+check('parse JSON + trailing junk (no throw)', vm.runInContext('parseModelResponse_(' + JSON.stringify(trailing) + ')', sandbox) === 'final answer');
+check('parse garbage -> null', vm.runInContext('parseModelResponse_("not json and not sse")', sandbox) === null);
 
 // --- 6. License module (fail-open) ---------------------------------------------
+// --- 5b. Manual data entry (appendManualRow / getRecentRows) -----------------
+console.log('\n[5c] manual data entry');
+const adsSrc = (config.sources || []).find(s => (s.sourceType || 'ads') === 'ads' && s.columnMap && s.columnMap.date && s.columnMap.campaign);
+check('fixture has an eligible ads source', !!adsSrc, (config.sources || []).map(s => s.name + ':' + s.sourceType));
+if (adsSrc) {
+  const tab = FIXTURE_SHEETS[adsSrc.name];
+  const before = tab.rows.length;
+  const res = vm.runInContext('appendManualRow(' + JSON.stringify({
+    sheetName: adsSrc.name, date: '2026-06-03', campaign: 'Manual Entry Test',
+    impressions: 111, clicks: 9, cost: 5000
+  }) + ')', sandbox);
+  check('appendManualRow: ok result', res && res.ok === true, res);
+  check('appendManualRow: row appended', tab.rows.length === before + 1, {before, after: tab.rows.length});
+  const appended = tab.rows[tab.rows.length - 1];
+  check('appendManualRow: campaign lands in the mapped column',
+    appended[tab.headers.indexOf(adsSrc.columnMap.campaign)] === 'Manual Entry Test', appended);
+  check('appendManualRow: full-width row', appended.length === tab.headers.length,
+    {row: appended.length, headers: tab.headers.length});
+  const recent = vm.runInContext('getRecentRows(' + JSON.stringify(adsSrc.name) + ', 5)', sandbox);
+  check('getRecentRows: ok + newest first',
+    recent && recent.ok === true && recent.rows.length > 0 &&
+    String(recent.rows[0][tab.headers.indexOf(adsSrc.columnMap.campaign)]) === 'Manual Entry Test',
+    recent && recent.rows && recent.rows[0]);
+  tab.rows.pop(); // keep payload.json deterministic
+  const badDate = vm.runInContext('appendManualRow(' + JSON.stringify({
+    sheetName: adsSrc.name, date: '03/06/2026', campaign: 'x', clicks: 1
+  }) + ')', sandbox);
+  check('appendManualRow: non-ISO date rejected', badDate && badDate.ok === false, badDate);
+}
+const badSheet = vm.runInContext('appendManualRow({sheetName: "NoSuchTab", date: "2026-06-03", campaign: "x", clicks: 1})', sandbox);
+check('appendManualRow: unknown sheet rejected', badSheet && badSheet.ok === false, badSheet);
+const webSrc = (config.sources || []).find(s => s.sourceType === 'web');
+if (webSrc) {
+  const nonAds = vm.runInContext('appendManualRow(' + JSON.stringify({
+    sheetName: webSrc.name, date: '2026-06-03', campaign: 'x', clicks: 1
+  }) + ')', sandbox);
+  check('appendManualRow: non-ads source rejected', nonAds && nonAds.ok === false, nonAds);
+}
+
 console.log('\n[6] License.gs');
 sandbox.UrlFetchApp = {fetch: () => { throw new Error('network down'); }};
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'License.gs'), 'utf8'), sandbox, {filename: 'License.gs'});

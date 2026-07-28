@@ -1,4 +1,4 @@
-// Biuty Dash - demo data generator.
+// Databridge Dash - demo data generator.
 // Creates "Demo ..." tabs with 60 days of realistic, deterministic sample data
 // (seeded RNG, so screenshots are reproducible) and points the dashboard
 // config at them. Lets a new buyer see a working dashboard in one click.
@@ -9,12 +9,12 @@ var DEMO_PREFIX = 'Demo ';
 function insertDemoData() {
   var ui = SpreadsheetApp.getUi();
   var answer = ui.alert('Insert demo data',
-    'This adds 6 "Demo" tabs with sample data and points the dashboard at them. ' +
+    'This adds 7 "Demo" tabs with sample data and points the dashboard at them. ' +
     'Your own tabs are not touched. You can delete the Demo tabs any time. Continue?',
     ui.ButtonSet.OK_CANCEL);
   if (answer !== ui.Button.OK) return;
   buildDemoTabs_();
-  ui.alert('Demo data ready', 'Open Biuty Dash > Open Dashboard to see it. ' +
+  ui.alert('Demo data ready', 'Open Databridge Dash > Open Dashboard to see it. ' +
     'Reconfigure your own tabs from the sidebar whenever you are ready.', ui.ButtonSet.OK);
 }
 
@@ -174,7 +174,7 @@ function buildDemoTabs_() {
     groupingSheet: grouping,
     naming: defaultNaming(),
     customMetrics: [],
-    display: {brandName: 'Demo Brand', accentColor: '#0d9488', currency: 'Rp', locale: 'id-ID',
+    display: {brandName: 'Demo Brand', accentColor: '#00D9A3', currency: 'Rp', locale: 'id-ID',
               darkDefault: true, visibleKpis: {}, appFunnel: [], webFunnel: [],
               defaultDatePreset: 'last30', vertical: 'app', labels: {}},
     savedAt: new Date().toISOString()

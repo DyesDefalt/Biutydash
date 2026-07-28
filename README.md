@@ -1,6 +1,6 @@
-# BiutyDash
+# Databridge Dash
 
-Version 1.0.0
+Version 2.0.0. A [Databridge.id](https://databridge.id) product.
 
 An interactive, multi-platform ads dashboard that runs inside Google Sheets.
 Reads the daily exports you already download (Google, Meta, TikTok, LinkedIn,
@@ -21,8 +21,10 @@ Buyers: read `product/BUYER-GUIDE.md`. This file covers the codebase.
 | `DataService.gs` | yes | Sheet reading, normalization, auto-detection, zero-config first run |
 | `License.gs` | yes | Optional Gumroad license check (disabled until a product id is set) |
 | `Demo.gs` | yes | Seeded demo data generator plus demo configuration |
-| `js_shared.html` | yes | Shared client JS: campaign key join, goal parser, formula engine, aggregation safety, vertical presets |
-| `sidebar.html` | yes | Config wizard: Sources, Fields, Display, Actions |
+| `js_shared.html` | yes | Shared client JS: metric registry, theme/accent helpers, campaign key join, goal parser, formula engine, aggregation safety, vertical presets |
+| `styles_shared.html` | yes | Shared design system: Databridge.id palette and type tokens, dark and light themes |
+| `geo_data.html` | yes | Bundled low-resolution GeoJSON (world countries + Indonesia provinces) for the geolocation map |
+| `sidebar.html` | yes | Config wizard: Start, Sources, Fields, Display, Actions |
 | `dashboard.html` | yes | The dashboard (Chart.js, Tom Select, dark and light themes) |
 | `setApiKey.html` | yes | AI endpoint and key settings |
 | `appsscript.json` | yes | Manifest. Scopes stay sensitive-only: currentonly, container.ui, external_request |
@@ -50,19 +52,47 @@ Vertical presets (ecommerce, lead generation, mobile app, SaaS, local,
 awareness) seed KPI selection, metric labels, section layout and insight
 benchmarks. Everything a preset sets remains editable.
 
+## Brand
+
+Palette and type follow the Databridge.id guideline. `styles_shared.html` is the
+single source: Deep Navy `#0B1320` and Midnight Blue `#101A2E` carry the
+surfaces, Teal/Mint `#00D9A3` is the accent, Electric Blue `#3B82F6` is the
+secondary data hue, Ivory `#F6F4E9` is the light canvas and Slate Gray
+`#A5B1C2` is secondary text. Space Grotesk sets headings, Inter sets body copy.
+
+Two deliberate departures from the guideline, both because this is a dense data
+console inside a Sheets dialog rather than a marketing page:
+
+- The type scale keeps the guideline's hierarchy but not its absolute sizes
+  (body 14px, not 16; the largest step is 36px, not 56). `--fs-display` is
+  reserved for the wordmark and empty states.
+- A light theme exists. It is not in the guideline, which is dark-only, but it
+  ships and buyers use it, so it is re-toned onto Ivory and Slate rather than
+  dropped.
+
+Text on a teal fill is Deep Navy, never white: white on `#00D9A3` is about
+1.8:1 and fails WCAG AA. `--accent-contrast` carries this, and
+`BD.applyAccent` re-derives it for a buyer's custom accent rather than assuming
+white.
+
 ## Development
 
 ```
 node dev/test_dataservice.js   # runs the real .gs code against fixture tabs, writes dev/payload.json
+node dev/test_ui.js            # headless dashboard + sidebar checks per template (needs a Chromium binary)
 node dev/server.js             # serve repo, then open http://localhost:8787/dev/mock.html
 node dev/qa_scan.js            # ship gate: AI-writing tells, dashes, emoji in shipped files
-node dev/make_sample_xlsx.js   # build product/BiutyDash-Sample-Data.xlsx (needs: npm install)
-node dev/package.js            # build dist/BiutyDash-v<version>.zip (regenerates the sample workbook)
+node dev/make_sample_xlsx.js   # build product/DatabridgeDash-Sample-Data.xlsx (needs: npm install)
+node dev/package.js            # build dist/Databridge-Dash-v<version>.zip (regenerates the sample workbook)
 ```
 
 `dev/mock.html` runs the full dashboard in a browser against fixture data with
 `google.script.run` stubbed, so client changes are testable without touching
 Apps Script.
+
+Dev-only Maton helpers (never shipped) push the project into a test sheet and
+seed it with sample data; see `dev/README-DEV.md`. They need a `MATON_API_KEY`
+and are not part of the buyer's install path.
 
 ## Selling notes
 

@@ -1,4 +1,4 @@
-// Biuty Dash - optional license check (Gumroad).
+// Databridge Dash - optional license check (Gumroad).
 //
 // Honest scope: this is a nudge against casual re-sharing, not copy protection.
 // Buyers receive the full script and can remove this file. Leave
@@ -11,10 +11,17 @@ var LICENSE_CACHE_DAYS = 7;
 // Called by the dashboard on load. Never blocks: fails open on any error.
 function checkLicense() {
   if (!GUMROAD_PRODUCT_ID) return {ok: true, skipped: true};
-  var props = PropertiesService.getDocumentProperties();
-  var raw = props.getProperty(LICENSE_PROP);
+  var raw = null;
+  try {
+    // This sat outside the try: on a storage permission error it threw, and the
+    // dashboard's caller has no failure handler, so the failure was invisible.
+    raw = PropertiesService.getDocumentProperties().getProperty(LICENSE_PROP);
+  } catch (e) {
+    return {ok: true, skipped: true, message: 'License state unreadable; continuing. ' + (e.message || '')};
+  }
   var state = null;
-  try { state = raw ? JSON.parse(raw) : null; } catch (e) {}
+  // A corrupt value reads as "no key yet" on purpose: fail open, never lock out.
+  try { state = raw ? JSON.parse(raw) : null; } catch (e2) { state = null; }
 
   if (!state || !state.key) {
     return {ok: false, message: 'This copy has no license key yet.'};
@@ -32,8 +39,12 @@ function saveLicenseKey(key) {
   if (!key) return {ok: false, message: 'Enter the license key from your purchase receipt.'};
   var result = verifyLicenseKey(key);
   if (result.ok) {
-    PropertiesService.getDocumentProperties().setProperty(LICENSE_PROP,
-      JSON.stringify({key: key, verifiedAt: Date.now()}));
+    try {
+      PropertiesService.getDocumentProperties().setProperty(LICENSE_PROP,
+        JSON.stringify({key: key, verifiedAt: Date.now()}));
+    } catch (e) {
+      throw wrapStorageError_(e); // defined in ConfigService.gs
+    }
   }
   return result;
 }

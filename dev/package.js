@@ -1,6 +1,6 @@
 // Dev-only: builds the ready-to-ship buyer package.
 // Usage: node dev/package.js
-// Output: dist/BiutyDash-v<version>/ plus dist/BiutyDash-v<version>.zip
+// Output: dist/Databridge-Dash-v<version>/ plus dist/Databridge-Dash-v<version>.zip
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -8,22 +8,22 @@ const {execSync} = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const version = (fs.readFileSync(path.join(ROOT, 'Code.gs'), 'utf8')
-  .match(/BIUTYDASH_VERSION = '([^']+)'/) || [])[1] || '0.0.0';
+  .match(/DATABRIDGE_DASH_VERSION = '([^']+)'/) || [])[1] || '0.0.0';
 
 const APP_FILES = ['appsscript.json', 'Code.gs', 'ConfigService.gs', 'DataService.gs',
-  'License.gs', 'Demo.gs', 'js_shared.html', 'sidebar.html', 'dashboard.html', 'setApiKey.html'];
+  'License.gs', 'Demo.gs', 'js_shared.html', 'styles_shared.html', 'geo_data.html', 'sidebar.html', 'dashboard.html', 'setApiKey.html'];
 const DOC_FILES = [
   ['product/INSTALL.md', 'INSTALL.md'],
   ['product/BUYER-GUIDE.md', 'BUYER-GUIDE.md'],
   ['product/NOTICE.txt', 'NOTICE.txt'],
   ['product/LICENSE.txt', 'LICENSE.txt'],
-  ['product/BiutyDash-Sample-Data.xlsx', 'BiutyDash-Sample-Data.xlsx']
+  ['product/DatabridgeDash-Sample-Data.xlsx', 'DatabridgeDash-Sample-Data.xlsx']
 ];
 
 // Regenerate the sample workbook so the package never ships a stale binary.
 execSync('node ' + JSON.stringify(path.join(__dirname, 'make_sample_xlsx.js')), {stdio: 'inherit'});
 
-const distName = 'BiutyDash-v' + version;
+const distName = 'Databridge-Dash-v' + version;
 const distDir = path.join(ROOT, 'dist', distName);
 fs.rmSync(path.join(ROOT, 'dist'), {recursive: true, force: true});
 fs.mkdirSync(path.join(distDir, 'apps-script'), {recursive: true});
@@ -35,7 +35,7 @@ for (const [src, dst] of DOC_FILES) {
   fs.copyFileSync(path.join(ROOT, src), path.join(distDir, dst));
 }
 fs.writeFileSync(path.join(distDir, 'README-FIRST.txt'),
-  'BiutyDash v' + version + '\n' +
+  'Databridge Dash v' + version + '\n' +
   '\n' +
   'Start with INSTALL.md (installation, 15 minutes, English and Bahasa\n' +
   'Indonesia). Then BUYER-GUIDE.md for daily use. NOTICE.txt and LICENSE.txt\n' +
@@ -56,6 +56,10 @@ let count = 0;
 })(distDir);
 
 const zipPath = path.join(ROOT, 'dist', distName + '.zip');
-execSync('powershell -NoProfile -Command "Compress-Archive -Path \'' + distDir + '\' -DestinationPath \'' + zipPath + '\' -Force"');
+if (process.platform === 'win32') {
+  execSync('powershell -NoProfile -Command "Compress-Archive -Path \'' + distDir + '\' -DestinationPath \'' + zipPath + '\' -Force"');
+} else {
+  execSync('zip -qr ' + JSON.stringify(zipPath) + ' ' + JSON.stringify(distName), {cwd: path.join(ROOT, 'dist')});
+}
 const kb = Math.round(fs.statSync(zipPath).size / 1024);
 console.log('Packaged ' + count + ' files -> dist/' + distName + '/ and dist/' + distName + '.zip (' + kb + ' KB)');

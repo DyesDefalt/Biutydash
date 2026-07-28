@@ -1,11 +1,15 @@
-// Biuty Dash - Config storage.
+// Databridge Dash - Config storage.
 // Document Properties cap each value at ~9KB, so the config JSON is chunked
 // across biutydash_cfg_0..n with a chunk count in biutydash_cfg_meta.
+// The biutydash_* property keys predate the Databridge Dash rebrand and stay
+// unchanged on purpose: they are invisible to users, and renaming them would
+// orphan the saved config of every existing install.
 
 var CFG_PREFIX = 'biutydash_cfg_';
 var CFG_META = 'biutydash_cfg_meta';
 var CFG_LEGACY = 'biutydash_config';
 var CFG_CHUNK_SIZE = 8000;
+var CONFIG_CORRUPT_PREFIX = 'Config unreadable: ';
 
 // PropertiesService PERMISSION_DENIED almost always means the OAuth grant is
 // missing/stale or the browser is signed into multiple Google accounts.
@@ -74,7 +78,12 @@ function getConfig_() {
     try {
       return JSON.parse(parts.join(''));
     } catch (e) {
-      return null;
+      // Must not read as "no config": the caller would auto-configure and
+      // overwrite a saved config that is present but unreadable.
+      throw new Error(CONFIG_CORRUPT_PREFIX +
+        'Saved settings could not be read (' + count + ' chunk(s), ' +
+        parts.join('').length + ' characters). Nothing was changed. Re-save from the ' +
+        'sidebar to rebuild them, or contact support before reconfiguring.');
     }
   }
   // Legacy single-key config (v2 pre-rebuild): migrate shape on read.
@@ -83,8 +92,16 @@ function getConfig_() {
   try {
     return migrateLegacyConfig(JSON.parse(raw));
   } catch (e) {
-    return null;
+    throw new Error(CONFIG_CORRUPT_PREFIX +
+      'Saved settings from an earlier version could not be read. Nothing was changed. ' +
+      'Re-save from the sidebar to rebuild them.');
   }
+}
+
+// True when getConfig() failed because stored settings exist but are unreadable,
+// as opposed to there being no settings at all.
+function isConfigCorrupt_(e) {
+  return !!e && String(e.message || e).indexOf(CONFIG_CORRUPT_PREFIX) === 0;
 }
 
 // Old shape: {sheets:[{name,platform,columnMap}], display:{brandName,accentColor,metrics}}
@@ -110,11 +127,13 @@ function migrateLegacyConfig(old) {
     customMetrics: [],
     display: {
       brandName: display.brandName || old.brandName || 'Ad Performance',
-      accentColor: display.accentColor || old.accentColor || '#0d9488',
+      accentColor: display.accentColor || old.accentColor || '#00D9A3',
       currency: 'Rp',
       locale: 'id-ID',
       darkDefault: true,
       visibleKpis: {},
+      sections: {},
+      comparePrevious: true,
       defaultDatePreset: 'all'
     },
     savedAt: old.savedAt || null

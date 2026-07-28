@@ -4,93 +4,149 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <?!= include('js_shared') ?>
+<?!= include('styles_shared') ?>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-:root{--bg:#0f1117;--card:#1a1d27;--border:#2a2d3a;--input-bg:#12141c;--accent:#0d9488;--text:#e2e4e9;--text-dim:#8b8fa3;--green:#22c55e;--red:#ef4444;--amber:#f59e0b;--radius:8px}
-body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:13px;color:var(--text);background:var(--bg);line-height:1.5;overflow-x:hidden;padding-bottom:70px}
-label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dim);margin-bottom:3px;font-weight:600}
-h3{font-size:13px;font-weight:600;word-break:break-all}
+body{font-family:var(--font-sans);font-size:var(--fs-base);color:var(--text-1);background:var(--bg-canvas);line-height:var(--lh-base);overflow-x:hidden;padding-bottom:70px}
+label{display:block;font-size:var(--fs-2xs);text-transform:uppercase;letter-spacing:.05em;color:var(--text-2);margin-bottom:3px;font-weight:600}
+h3{font-family:var(--font-display);font-size:var(--fs-base);font-weight:700;word-break:break-all}
 input[type="text"],input[type="color"],select,textarea{
-  background:var(--input-bg);border:1px solid var(--border);border-radius:var(--radius);
-  color:var(--text);font-size:12px;padding:7px 9px;width:100%;outline:none;font-family:inherit}
+  background:var(--bg-surface-2);border:1px solid var(--border);border-radius:var(--r-md);
+  color:var(--text-1);font-size:var(--fs-sm);padding:7px 9px;width:100%;outline:none;font-family:inherit}
 input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%238b8fa3'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;padding-right:26px;cursor:pointer}
 select[multiple]{background-image:none;padding-right:9px}
-button{font-family:inherit;font-size:12px;cursor:pointer;border:none;outline:none}
+button{font-family:inherit;font-size:var(--fs-sm);cursor:pointer;border:none;outline:none}
 button:active{transform:scale(.98)}
-.btn-accent{background:var(--accent);color:#fff;border-radius:var(--radius);padding:8px 13px;font-weight:600}
-.btn-accent:hover{background:#0f766e}
-.btn-outline{background:transparent;color:var(--accent);border:1px solid var(--accent);border-radius:var(--radius);padding:8px 13px;font-weight:600}
-.btn-sm{padding:4px 9px;font-size:11px}
-.btn-lg{width:100%;padding:11px;font-size:13px}
-.btn-danger{background:transparent;color:var(--red);border:1px solid var(--red);border-radius:var(--radius)}
+.btn-accent{background:var(--accent);color:var(--accent-contrast);border-radius:var(--r-md);padding:8px 13px;font-weight:600}
+.btn-accent:hover{background:var(--accent-hover)}
+.btn-outline{background:transparent;color:var(--accent);border:1px solid var(--accent);border-radius:var(--r-md);padding:8px 13px;font-weight:600}
+.btn-sm{padding:4px 9px;font-size:var(--fs-xs)}
+.btn-lg{width:100%;padding:11px;font-size:var(--fs-base)}
+.btn-danger{background:transparent;color:var(--negative);border:1px solid var(--negative);border-radius:var(--r-md)}
 
-.tab-bar{display:flex;background:var(--card);border-radius:var(--radius);padding:3px;margin:10px;gap:2px;position:sticky;top:8px;z-index:20}
-.tab-btn{flex:1;padding:7px 0;border-radius:6px;background:transparent;color:var(--text-dim);font-size:11px;font-weight:600;text-align:center}
-.tab-btn.active{background:var(--accent);color:#fff}
+.tab-bar{display:flex;background:var(--bg-surface);border-radius:var(--r-md);padding:3px;margin:10px;gap:2px;position:sticky;top:8px;z-index:20}
+.tab-btn{flex:1;padding:7px 0;border-radius:6px;background:transparent;color:var(--text-2);font-size:var(--fs-xs);font-weight:600;text-align:center}
+.tab-btn.active{background:var(--accent);color:var(--accent-contrast)}
 .tab-panel{display:none;padding:0 10px 10px}
 .tab-panel.active{display:block}
 
-.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:11px;margin-bottom:10px}
+.card{background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);padding:11px;margin-bottom:10px}
 .card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;margin-bottom:8px}
-.badge{font-size:9px;padding:2px 7px;border-radius:4px;background:rgba(13,148,136,.15);color:var(--accent);font-weight:700;text-transform:uppercase;white-space:nowrap}
-.remove-btn{background:transparent;color:var(--text-dim);font-size:16px;line-height:1;padding:2px 6px;border-radius:4px;flex-shrink:0}
-.remove-btn:hover{color:var(--red)}
+.badge{font-size:var(--fs-2xs);padding:2px 7px;border-radius:4px;background:var(--accent-soft);color:var(--accent-ink);font-weight:700;text-transform:uppercase;white-space:nowrap}
+.remove-btn{background:transparent;color:var(--text-2);font-size:var(--fs-md);line-height:1;padding:2px 6px;border-radius:4px;flex-shrink:0}
+.remove-btn:hover{color:var(--negative)}
 .row2{display:flex;gap:6px}
 .row2>*{flex:1;min-width:0}
 .mb{margin-bottom:8px}
 .section{margin-bottom:14px}
-.hint{font-size:10.5px;color:var(--text-dim);margin-top:3px;line-height:1.4}
-.hint.warn{color:var(--amber)}
+.hint{font-size:var(--fs-xs);color:var(--text-2);margin-top:3px;line-height:var(--lh-base)}
+.hint.warn{color:var(--warning)}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 
-.collapse-toggle{background:transparent;color:var(--text-dim);font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding:6px 0;display:flex;align-items:center;gap:4px;font-weight:600;width:100%}
-.collapse-toggle:hover{color:var(--text)}
-.collapse-toggle .chev{transition:transform .15s;font-size:9px}
+.collapse-toggle{background:transparent;color:var(--text-2);font-size:var(--fs-2xs);text-transform:uppercase;letter-spacing:.05em;padding:6px 0;display:flex;align-items:center;gap:4px;font-weight:600;width:100%}
+.collapse-toggle:hover{color:var(--text-1)}
+.collapse-toggle .chev{transition:transform .15s;width:13px;height:13px}
 .collapse-toggle.open .chev{transform:rotate(90deg)}
 .collapse-body{display:none;padding-top:6px}
 .collapse-body.open{display:block}
 .map-row{display:flex;gap:6px;align-items:center;margin-bottom:5px}
-.map-row label{width:88px;flex-shrink:0;margin:0;font-size:10px}
-.map-row select,.map-row input{flex:1;min-width:0;padding:5px 8px;font-size:11px}
+.map-row label{width:88px;flex-shrink:0;margin:0;font-size:var(--fs-2xs)}
+.map-row select,.map-row input{flex:1;min-width:0;padding:5px 8px;font-size:var(--fs-xs)}
 
 .sheet-picker{position:relative;width:100%}
-.sheet-menu{display:none;position:absolute;top:100%;left:0;right:0;z-index:30;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);margin-top:4px;max-height:190px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.sheet-menu{display:none;position:absolute;top:100%;left:0;right:0;z-index:30;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-md);margin-top:4px;max-height:190px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 .sheet-menu.open{display:block}
-.sheet-menu-item{padding:8px 11px;cursor:pointer;font-size:12px}
-.sheet-menu-item:hover{background:rgba(13,148,136,.1)}
-.sheet-menu-item.disabled{color:var(--text-dim);pointer-events:none;opacity:.5}
+.sheet-menu-item{padding:8px 11px;cursor:pointer;font-size:var(--fs-sm)}
+.sheet-menu-item:hover{background:var(--accent-soft)}
+.sheet-menu-item.disabled{color:var(--text-2);pointer-events:none;opacity:.5}
 
 .check-row{display:flex;align-items:center;gap:7px;padding:3px 0}
 .check-row input[type="checkbox"]{accent-color:var(--accent);width:14px;height:14px;cursor:pointer;flex-shrink:0}
-.check-row span{font-size:12px}
+.check-row span{font-size:var(--fs-sm)}
 .color-row{display:flex;gap:8px;align-items:center}
-.color-row input[type="color"]{width:38px;height:34px;padding:2px;border-radius:var(--radius);border:1px solid var(--border);background:var(--input-bg);cursor:pointer;flex-shrink:0}
+.color-row input[type="color"]{width:38px;height:34px;padding:2px;border-radius:var(--r-md);border:1px solid var(--border);background:var(--bg-surface-2);cursor:pointer;flex-shrink:0}
 
 .token-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-.token-chip{background:var(--input-bg);border:1px solid var(--border);border-radius:5px;padding:3px 7px;font-size:10.5px;color:var(--text)}
+.token-chip{background:var(--bg-surface-2);border:1px solid var(--border);border-radius:5px;padding:3px 7px;font-size:var(--fs-xs);color:var(--text-1)}
 .token-chip b{color:var(--accent);margin-right:3px}
-.preview-box{background:var(--input-bg);border:1px solid var(--border);border-radius:var(--radius);padding:9px 11px;font-size:11px;color:var(--text-dim);line-height:1.7;max-height:180px;overflow-y:auto;white-space:pre-wrap}
-.ok{color:var(--green)} .err{color:var(--red)} .warn{color:var(--amber)}
-.status-box{background:var(--input-bg);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;font-size:12px;color:var(--text-dim);line-height:1.7;white-space:pre-wrap}
+.preview-box{background:var(--bg-surface-2);border:1px solid var(--border);border-radius:var(--r-md);padding:9px 11px;font-size:var(--fs-xs);color:var(--text-2);line-height:var(--lh-relaxed);max-height:180px;overflow-y:auto;white-space:pre-wrap}
+.ok{color:var(--positive)} .err{color:var(--negative)} .warn{color:var(--warning)}
+.status-box{background:var(--bg-surface-2);border:1px solid var(--border);border-radius:var(--r-md);padding:10px 12px;font-size:var(--fs-sm);color:var(--text-2);line-height:var(--lh-relaxed);white-space:pre-wrap}
 
-.save-bar{position:fixed;bottom:0;left:0;right:0;padding:10px;background:var(--bg);border-top:1px solid var(--border);z-index:40}
-.toast{position:fixed;bottom:60px;left:10px;right:10px;background:var(--green);color:#fff;padding:10px 14px;border-radius:var(--radius);font-size:12px;font-weight:600;text-align:center;transform:translateY(80px);opacity:0;transition:all .25s;z-index:100;pointer-events:none}
-.toast.error{background:var(--red)}
+.save-bar{position:fixed;bottom:0;left:0;right:0;padding:10px;background:var(--bg-canvas);border-top:1px solid var(--border);z-index:40}
+.toast{position:fixed;bottom:60px;left:10px;right:10px;background:var(--positive);color:var(--on-positive);padding:10px 14px;border-radius:var(--r-md);font-size:var(--fs-sm);font-weight:600;text-align:center;transform:translateY(80px);opacity:0;transition:all .25s;z-index:100;pointer-events:none}
+.toast.error{background:var(--negative)}
 .toast.show{transform:translateY(0);opacity:1}
 </style>
 </head>
 <body>
 
 <div class="tab-bar">
-  <button class="tab-btn active" data-tab="sources">Sources</button>
+  <button class="tab-btn active" data-tab="start">Start</button>
+  <button class="tab-btn" data-tab="sources">Sources</button>
   <button class="tab-btn" data-tab="fields">Fields</button>
   <button class="tab-btn" data-tab="display">Display</button>
   <button class="tab-btn" data-tab="actions">Actions</button>
 </div>
 
+<!-- START (guided setup wizard) -->
+<div id="tab-start" class="tab-panel active">
+  <div class="card">
+    <div class="card-header"><h3>Pick your dashboard template</h3><span class="badge">Wizard</span></div>
+    <p class="hint" style="margin-bottom:10px">Answer a few questions and Databridge Dash suggests the industry template that shows the right sections and metrics for your business. You can fine-tune everything afterward in the Display tab.</p>
+
+    <div class="section">
+      <label>What do you mainly sell or track?</label>
+      <select id="wizSell">
+        <option value="">Select one</option>
+        <option value="products">Physical products</option>
+        <option value="services">Services or appointments</option>
+        <option value="app">A mobile app or game</option>
+        <option value="saas">Software / SaaS subscription</option>
+        <option value="leads">Leads for a sales team (B2B)</option>
+        <option value="content">Content, affiliate or live-selling (GMV)</option>
+        <option value="awareness">Brand awareness or reach</option>
+      </select>
+    </div>
+
+    <div class="section">
+      <label>Where do most sales or conversions happen?</label>
+      <select id="wizWhere">
+        <option value="">Select one</option>
+        <option value="marketplace">A marketplace (Shopee, Tokopedia, Lazada, TikTok Shop)</option>
+        <option value="website">My own website or online store</option>
+        <option value="app">Inside a mobile app</option>
+        <option value="chat">Chat, WhatsApp or DM</option>
+        <option value="phone">Phone calls or in person</option>
+        <option value="none">Not selling directly yet</option>
+      </select>
+    </div>
+
+    <div class="section">
+      <label>Do you track app installs with an MMP (AppsFlyer, Adjust)?</label>
+      <select id="wizApp">
+        <option value="no">No</option>
+        <option value="yes">Yes</option>
+      </select>
+    </div>
+
+    <button class="btn-accent btn-sm" style="width:100%;margin-top:4px" onclick="runWizard()">Suggest my template</button>
+    <div class="preview-box" id="wizResult" style="margin-top:10px;display:none"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3>Prefer to choose yourself?</h3></div>
+    <p class="hint" style="margin-bottom:8px">Skip the questions and pick an industry template directly. This is the same list as the Display tab.</p>
+    <select id="wizVerticalSel" style="margin-bottom:6px"></select>
+    <button class="btn-outline btn-sm" style="width:100%" onclick="applyWizardVertical()">Apply this template</button>
+  </div>
+
+  <div class="section"><p class="hint">Next: open the <b>Sources</b> tab to add your data, then <b>Display</b> to adjust sections, labels and colors.</p></div>
+</div>
+
 <!-- SOURCES -->
-<div id="tab-sources" class="tab-panel active">
+<div id="tab-sources" class="tab-panel">
   <div class="section">
     <div class="sheet-picker">
       <button class="btn-accent btn-sm" id="addSheetBtn" style="width:100%">+ Add Sheet as Data Source</button>
@@ -145,14 +201,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <label>Industry Preset</label>
     <select id="verticalSel"></select>
     <p class="hint">Seeds KPI selection, labels and benchmarks for your industry. Applying a preset overwrites the KPI checkboxes and labels below; everything stays editable afterwards.</p>
-    <button class="btn-outline btn-sm" style="margin-top:6px" onclick="applyVertical()">Apply Preset</button>
+    <div class="preview-box" id="verticalDetails" style="margin-top:8px"></div>
+    <button class="btn-outline btn-sm" style="margin-top:8px" onclick="applyVertical()">Apply Preset</button>
   </div>
   <div class="section"><label>Brand Name</label><input type="text" id="brandName" value="Ad Performance"></div>
   <div class="section">
     <label>Accent Color</label>
     <div class="color-row">
-      <input type="color" id="accentPicker" value="#0d9488">
-      <input type="text" id="accentHex" value="#0d9488" maxlength="7">
+      <input type="color" id="accentPicker" value="#00D9A3">
+      <input type="text" id="accentHex" value="#00D9A3" maxlength="7">
     </div>
   </div>
   <div class="section row2">
@@ -172,6 +229,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   <div class="section">
     <label>Visible KPI Cards</label>
     <div id="kpiToggles"></div>
+  </div>
+  <div class="section">
+    <label>Dashboard Sections</label>
+    <p class="hint" style="margin-bottom:6px">Turn dashboard sections on or off. The template preset sets these for you; adjust here to taste. A section still needs its data present to appear.</p>
+    <div id="sectionToggles"></div>
+  </div>
+  <div class="section">
+    <div class="check-row"><input type="checkbox" id="comparePrevious" checked><span>Compare vs previous period by default</span></div>
+    <p class="hint">Shows change versus the previous equal-length period on the KPI cards. Buyers can flip this from the dashboard filters too.</p>
   </div>
   <div class="section">
     <label>Metric Labels</label>
@@ -209,14 +275,20 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 /* globals google, BD */
 'use strict';
 
-var SOURCE_TYPES = [['ads', 'Ad Platform / Organic'], ['mmp', 'MMP / Attribution'], ['web', 'Web Analytics'], ['store', 'Store / Commerce']];
+var SOURCE_TYPES = [['ads', 'Ad Platform / Organic'], ['mmp', 'MMP / Attribution'], ['web', 'Web Analytics'], ['store', 'Store / Commerce'], ['breakdown', 'Breakdown Report']];
 var PLATFORMS = ['Google', 'Meta', 'TikTok', 'LinkedIn', 'X', 'Microsoft Ads', 'Apple Search Ads', 'Line Ads', 'Yahoo', 'DV360', 'YouTube Organic', 'UGC', 'GA4', 'Appsflyer', 'Shopify', 'WooCommerce', 'TikTok Shop', 'Shopee', 'Custom'];
+// Must mirror DataService.gs SOURCE_ROLES. Drift guard: dev/test_ui.js Part A
+// asserts the payload's fixed-column counts against these exact lengths.
 var ROLES = {
   ads: ['date', 'campaign', 'adset', 'cost', 'impressions', 'clicks', 'views', 'engagements', 'installs', 'purchases', 'webPurchases', 'conversions', 'revenue'],
   mmp: ['date', 'campaign', 'sessions', 'installs', 'purchases', 'purchases2', 'revenue', 'arpu', 'dauMau', 'unique0', 'unique7', 'unique14', 'unique21', 'unique28', 'totalAttr', 'uninstalls'],
   web: ['date', 'campaign', 'event', 'sessions', 'newUsers', 'purchases'],
-  store: ['date', 'campaign', 'product', 'category', 'orders', 'units', 'revenue']
+  store: ['date', 'campaign', 'product', 'category', 'orders', 'units', 'revenue'],
+  breakdown: ['date', 'campaign', 'dimension', 'cost', 'impressions', 'clicks', 'conversions', 'revenue']
 };
+// Breakdown kinds -> label + the dashboard section id each one feeds.
+var BREAKDOWN_KINDS = [['geo', 'Geolocation'], ['age', 'Age / Age group'], ['gender', 'Gender'],
+  ['device', 'Device / OS'], ['placement', 'Placement'], ['creative', 'Creative / Ad'], ['other', 'Other']];
 var ROLE_LABELS = {
   date: 'Date', campaign: 'Campaign', adset: 'Adset / Ad Group', cost: 'Cost / Spend',
   impressions: 'Impressions', clicks: 'Clicks', views: 'Views / ThruPlay', engagements: 'Engagements',
@@ -225,17 +297,24 @@ var ROLE_LABELS = {
   arpu: 'ARPU', dauMau: 'DAU/MAU', unique0: 'Unique Users D0', unique7: 'Unique Users D7',
   unique14: 'Unique Users D14', unique21: 'Unique Users D21', unique28: 'Unique Users D28',
   totalAttr: 'Total Attributions', uninstalls: 'Uninstalls', event: 'Event Name', newUsers: 'New Users',
-  product: 'Product', category: 'Category', orders: 'Orders', units: 'Units Sold'
+  product: 'Product', category: 'Category', orders: 'Orders', units: 'Units Sold',
+  dimension: 'Breakdown Dimension'
 };
-var KPI_KEYS = [
-  ['cost', 'Total Spend'], ['impressions', 'Impressions'], ['engagements', 'Engagements'],
-  ['views', 'Views / ThruPlay'], ['clicks', 'Clicks'],
-  ['mmp_sessions', 'In-App Sessions'], ['mmp_installs', 'In-App Installs'], ['mmp_purchases', 'In-App Purchases'],
-  ['mmp_revenue', 'Revenue (MMP)'], ['roas', 'ROAS'], ['mmp_totalAttr', 'Total Attributions'],
-  ['mmp_uninstalls', 'Uninstalls'], ['mmp_dauMau', 'DAU/MAU'],
-  ['web_sessions', 'Web Sessions'], ['web_purchases', 'Web Purchases'],
-  ['store_orders', 'Store Orders'], ['store_revenue', 'Store Revenue'], ['store_aov', 'Average Order Value'], ['store_roas', 'Store ROAS'],
-  ['installs', 'Installs (Ads)'], ['purchases', 'Purchases (Ads)'], ['revenue', 'Revenue (Ads)']
+// Derived from the shared registry: a hand-maintained copy drifted from the
+// dashboard's, and any KPI missing here was wiped from visibleKpis on save.
+var KPI_KEYS = BD.METRICS.map(function(m) { return [m.key, BD.metricLabel(m, 'MMP', 'Web')]; });
+// Dashboard section ids mirror the registry in dashboard.html (sectionDefs
+// plus the console-only sections: alerts, platformCards, topCampaigns,
+// dataEntry). New ids are additive and default to visible.
+var SECTION_KEYS = [
+  ['funnels', 'Conversion Funnels'], ['retention', 'User Retention'], ['insights', 'Campaign Insights'],
+  ['alerts', 'Alerts'], ['objective', 'Breakdown Chart'], ['efficiency', 'Efficiency Metrics'],
+  ['platformCards', 'Platform Cards'], ['topCampaigns', 'Top Campaigns'],
+  ['geo', 'Geolocation Performance'], ['age', 'Age Breakdown'], ['gender', 'Gender Breakdown'],
+  ['device', 'Device / OS Breakdown'], ['placement', 'Placement Breakdown'],
+  ['campaignTable', 'Campaign Breakdown'], ['adsetTable', 'Adset / Ad Group Breakdown'],
+  ['creativeTable', 'Creative / Ad Breakdown'], ['productTable', 'Product Breakdown'],
+  ['dailyTable', 'Daily Breakdown'], ['dataEntry', 'Data Entry'], ['ai', 'AI Assistant']
 ];
 var FUNNEL_OPTIONS = [
   ['impressions', 'Impressions'], ['views', 'Views'], ['engagements', 'Engagements'], ['clicks', 'Clicks'],
@@ -331,6 +410,7 @@ function addSheet(name) {
     sources.push({
       name: name, sourceType: det.sourceType, platform: det.platform, dateFormat: det.dateFormat || 'auto',
       columnMap: det.columnMap || {}, extraMetrics: [], eventFilter: null,
+      breakdownKind: det.breakdownKind || 'other',
       headers: det.headers, collapsed: true
     });
     renderSourceCards();
@@ -389,8 +469,14 @@ function renderSourceCards() {
         (s.conversionRouting !== false ? ' checked' : '') + '><span>Route generic "Conversions" to installs/purchases by goal</span></div>';
     }
 
+    if (s.sourceType === 'breakdown') {
+      html += '<div class="mb"><label>Breakdown Type</label><select data-idx="' + idx + '" data-f="breakdownKind">' +
+        BREAKDOWN_KINDS.map(function(k) { return '<option value="' + k[0] + '"' + (s.breakdownKind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') +
+        '</select><p class="hint">One report tab, one dimension. Map the dimension column below (e.g. Age, Gender, Region, Device, Placement, Ad name) plus its metrics.</p></div>';
+    }
+
     // Column mapping
-    html += '<button class="collapse-toggle' + (s.collapsed ? '' : ' open') + '" data-col="' + idx + '"><span class="chev">▶</span> Column Mapping</button>';
+    html += '<button class="collapse-toggle' + (s.collapsed ? '' : ' open') + '" data-col="' + idx + '"><svg class="icon chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg> Column Mapping</button>';
     html += '<div class="collapse-body' + (s.collapsed ? '' : ' open') + '" data-colbody="' + idx + '">';
     (ROLES[s.sourceType] || ROLES.ads).forEach(function(role) {
       var opts = '<option value="">(none)</option>';
@@ -439,7 +525,7 @@ function extraMetricRow(idx, ei, em, headers) {
   var warn = '';
   if (em.header && (em.agg || 'sum') === 'sum' && BD.detectAgg(em.header) !== 'sum') {
     warn = '<div class="hint warn">"' + esc(em.header) + '" looks like a rate, average or unique count. ' +
-      'Summing it gives a wrong number. Pick Average or Unique count and BiutyDash aggregates it safely.</div>';
+      'Summing it gives a wrong number. Pick Average or Unique count and Databridge Dash aggregates it safely.</div>';
   } else if ((em.agg || 'sum') !== 'sum') {
     warn = '<div class="hint">' + ((em.agg === 'unique')
       ? 'Unique counts show per row only. Totals display a dash, because adding them would double-count people.'
@@ -530,7 +616,7 @@ function loadSamples() {
       ? campaignSamples.map(function(c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('')
       : '<option value="">No campaigns found. Configure and save Sources first</option>';
     renderTokenChips();
-  }).getCampaignSamples(300);
+  }).getCampaignSamples(2000);
 }
 
 function renderTokenChips() {
@@ -690,9 +776,13 @@ function renderCmRows() {
 /* ---------- Display ---------- */
 document.getElementById('accentPicker').addEventListener('input', function() {
   document.getElementById('accentHex').value = this.value;
+  BD.applyAccent(this.value);   // live preview in the sidebar itself
 });
 document.getElementById('accentHex').addEventListener('input', function() {
-  if (/^#[0-9a-fA-F]{6}$/.test(this.value)) document.getElementById('accentPicker').value = this.value;
+  if (/^#[0-9a-fA-F]{6}$/.test(this.value)) {
+    document.getElementById('accentPicker').value = this.value;
+    BD.applyAccent(this.value);
+  }
 });
 
 (function initKpiToggles() {
@@ -704,13 +794,49 @@ document.getElementById('accentHex').addEventListener('input', function() {
 /* ---------- Vertical preset + metric labels ---------- */
 var labelOverrides = {}; // metricKey -> custom label
 
-(function initVertical() {
-  var sel = document.getElementById('verticalSel');
-  sel.innerHTML = Object.keys(BD.VERTICALS).map(function(k) {
+(function initVerticalSelectors() {
+  var opts = Object.keys(BD.VERTICALS).map(function(k) {
     return '<option value="' + k + '">' + esc(BD.VERTICALS[k].name) + '</option>';
+  }).join('');
+  var sel = document.getElementById('verticalSel');
+  sel.innerHTML = opts;
+  var wiz = document.getElementById('wizVerticalSel');
+  if (wiz) wiz.innerHTML = opts;
+  sel.addEventListener('change', function() { showVerticalDetails(this.value); });
+  showVerticalDetails(sel.value);
+})();
+
+// Human-readable summary of what a preset shows, generated from the preset so it
+// always matches. Lets buyers compare templates before applying one.
+function verticalSummary(key) {
+  var v = BD.VERTICALS[key];
+  if (!v) return '';
+  var kpiMap = {}; KPI_KEYS.forEach(function(k) { kpiMap[k[0]] = k[1]; });
+  var secMap = {}; SECTION_KEYS.forEach(function(s) { secMap[s[0]] = s[1]; });
+  var kpis = (v.kpis || []).map(function(k) { return kpiMap[k] || k; });
+  var hidden = Object.keys(v.sections || {}).filter(function(s) { return v.sections[s] === false; })
+    .map(function(s) { return secMap[s] || s; });
+  var out = '<div style="font-weight:600;margin-bottom:4px">' + esc(v.name) + '</div>' +
+    '<div class="hint">' + esc(wizardWhy(key)) + '</div>';
+  if (kpis.length) out += '<div class="hint" style="margin-top:6px"><b>KPI cards:</b> ' + esc(kpis.slice(0, 8).join(', ')) + (kpis.length > 8 ? ', ...' : '') + '</div>';
+  else out += '<div class="hint" style="margin-top:6px"><b>KPI cards:</b> keeps your current selection</div>';
+  out += '<div class="hint" style="margin-top:4px"><b>Focus chart:</b> ' + esc((v.breakdown && v.breakdown.title) || 'Spend by objective') + '</div>';
+  out += '<div class="hint" style="margin-top:4px"><b>Sections hidden by default:</b> ' + (hidden.length ? esc(hidden.join(', ')) : 'none (all shown)') + '</div>';
+  return out;
+}
+function showVerticalDetails(key) {
+  var el = document.getElementById('verticalDetails');
+  if (el) el.innerHTML = verticalSummary(key);
+}
+
+(function initSectionToggles() {
+  document.getElementById('sectionToggles').innerHTML = SECTION_KEYS.map(function(s) {
+    return '<div class="check-row"><input type="checkbox" checked data-section="' + s[0] + '"><span>' + s[1] + '</span></div>';
   }).join('');
 })();
 
+// Apply a preset: seed KPI checkboxes, section toggles and metric labels. The
+// vertical select drives which preset; callers set it first.
 function applyVertical() {
   var key = document.getElementById('verticalSel').value;
   var preset = BD.VERTICALS[key];
@@ -721,14 +847,65 @@ function applyVertical() {
       cb.checked = preset.kpis.indexOf(cb.dataset.kpi) !== -1;
     });
   }
+  // Seed section visibility: shown unless the preset sets it false.
+  var ps = preset.sections || {};
+  document.querySelectorAll('[data-section]').forEach(function(cb) {
+    cb.checked = ps[cb.dataset.section] !== false;
+  });
   labelOverrides = {};
   Object.keys(preset.labels || {}).forEach(function(k) { labelOverrides[k] = preset.labels[k]; });
   renderLabelRows();
-  toast('Preset "' + preset.name + '" applied. Save to keep it.');
+  showVerticalDetails(key);
+  toast('Template "' + preset.name + '" applied. Save to keep it.');
 }
 
-var LABEL_KEYS = ['clicks', 'views', 'engagements', 'installs', 'purchases', 'webPurchases', 'revenue',
-                  'mmp_sessions', 'mmp_installs', 'mmp_purchases', 'mmp_revenue', 'web_sessions', 'web_purchases', 'store_orders', 'store_revenue'];
+/* ---------- Start wizard ---------- */
+function runWizard() {
+  var answers = {
+    sell: document.getElementById('wizSell').value,
+    where: document.getElementById('wizWhere').value,
+    hasApp: document.getElementById('wizApp').value === 'yes'
+  };
+  var key = BD.recommendVertical(answers);
+  var preset = BD.VERTICALS[key];
+  document.getElementById('verticalSel').value = key;
+  var wiz = document.getElementById('wizVerticalSel');
+  if (wiz) wiz.value = key;
+  var box = document.getElementById('wizResult');
+  box.style.display = 'block';
+  box.innerHTML = '<div style="margin-bottom:8px">Recommended template:</div>' +
+    verticalSummary(key) +
+    '<button class="btn-accent btn-sm" style="width:100%;margin-top:10px" onclick="applyVertical()">Apply ' + esc(preset.name) + '</button>';
+}
+
+function applyWizardVertical() {
+  var wiz = document.getElementById('wizVerticalSel');
+  if (wiz) document.getElementById('verticalSel').value = wiz.value;
+  applyVertical();
+}
+
+// One-line reason shown with the recommendation, per template.
+function wizardWhy(key) {
+  var why = {
+    marketplace: 'Foregrounds orders, units, revenue and product breakdown for marketplace sellers. Hides app-install and web-funnel sections you do not need.',
+    ecommerce: 'Foregrounds store revenue, orders and ROAS for a direct-to-consumer store, with a revenue-by-category breakdown.',
+    socialcommerce: 'Built for chat and DM selling: orders and revenue up front, no website funnel, spend split by platform.',
+    creator: 'Built for affiliate and live-selling: GMV and orders by product, video views and engagement, no install funnel.',
+    b2b: 'A lean leads journey: cost, clicks, landing sessions and leads. No app-install or product sections.',
+    leadgen: 'Focuses on cost per lead across landing sessions and leads, without app or product noise.',
+    app: 'Shows install cohorts, in-app sessions, purchases, ROAS and retention for a mobile app.',
+    saas: 'Trial signups, paid conversions and retention for a subscription product.',
+    local: 'Bookings, calls and site visits for a local or services business.',
+    awareness: 'Reach, impressions, views and engagement for brand campaigns, with the sales sections turned off.',
+    custom: 'A general template that keeps every section on. Fine-tune it in the Display tab.'
+  };
+  return why[key] || why.custom;
+}
+
+// Derived: the hand-written list omitted store_units, store_aov, store_roas and
+// cost_total, all of which vertical presets relabel, so those overrides could be
+// seen in the dashboard but never edited or cleared here.
+var LABEL_KEYS = BD.labelableKeys();
 function renderLabelRows() {
   var el = document.getElementById('labelRows');
   el.innerHTML = LABEL_KEYS.map(function(k) {
@@ -773,20 +950,44 @@ initLicense();
 })();
 
 /* ---------- Save / Load ---------- */
+// The display block as it was last read from storage. Anything the sidebar has
+// no editor for is carried through a save untouched instead of being dropped.
+var loadedDisplay = {};
+
 function collectConfig() {
   var visibleKpis = {};
   document.querySelectorAll('[data-kpi]').forEach(function(cb) { visibleKpis[cb.dataset.kpi] = cb.checked; });
+  var sections = {};
+  document.querySelectorAll('[data-section]').forEach(function(cb) { sections[cb.dataset.section] = cb.checked; });
   function selVals(id) {
     var out = [];
     var sel = document.getElementById(id);
     for (var i = 0; i < sel.options.length; i++) if (sel.options[i].selected) out.push(sel.options[i].value);
     return out;
   }
+  // Start from what was loaded so unrepresented keys survive, then overwrite
+  // every key this form does own.
+  var display = {};
+  Object.keys(loadedDisplay || {}).forEach(function(k) { display[k] = loadedDisplay[k]; });
+  display.brandName = document.getElementById('brandName').value;
+  display.accentColor = document.getElementById('accentHex').value;
+  display.currency = document.getElementById('currency').value || 'Rp';
+  display.locale = document.getElementById('locale').value || 'id-ID';
+  display.defaultDatePreset = document.getElementById('datePreset').value;
+  display.vertical = document.getElementById('verticalSel').value || 'custom';
+  display.labels = labelOverrides;
+  display.visibleKpis = visibleKpis;
+  display.sections = sections;
+  display.comparePrevious = document.getElementById('comparePrevious').checked;
+  display.appFunnel = selVals('appFunnelSel');
+  display.webFunnel = selVals('webFunnelSel');
+
   return {
     sources: sources.map(function(s) {
       return {name: s.name, sourceType: s.sourceType, platform: s.platform, dateFormat: s.dateFormat,
               columnMap: s.columnMap, extraMetrics: (s.extraMetrics || []).filter(function(e) { return e.key && e.header; }),
               eventFilter: s.eventFilter || null,
+              breakdownKind: s.breakdownKind || null,
               conversionRouting: s.conversionRouting !== false};
     }),
     groupingSheet: grouping ? {name: grouping.name, groupCol: grouping.groupCol, campaignCol: grouping.campaignCol} : null,
@@ -798,18 +999,7 @@ function collectConfig() {
     customMetrics: customMetrics.filter(function(m) {
       return m.key && m.formula && BD.parseFormula(m.formula).ok;
     }),
-    display: {
-      brandName: document.getElementById('brandName').value,
-      accentColor: document.getElementById('accentHex').value,
-      currency: document.getElementById('currency').value || 'Rp',
-      locale: document.getElementById('locale').value || 'id-ID',
-      defaultDatePreset: document.getElementById('datePreset').value,
-      vertical: document.getElementById('verticalSel').value || 'custom',
-      labels: labelOverrides,
-      visibleKpis: visibleKpis,
-      appFunnel: selVals('appFunnelSel'),
-      webFunnel: selVals('webFunnelSel')
-    },
+    display: display,
     savedAt: new Date().toISOString()
   };
 }
@@ -823,6 +1013,7 @@ function saveAll() {
     .withSuccessHandler(function() {
       btn.textContent = 'Save Configuration';
       toast('Configuration saved');
+      loadedDisplay = cfg.display;   // what we just wrote is the new baseline
       updateStatus(cfg);
     })
     .withFailureHandler(function(e) {
@@ -834,6 +1025,10 @@ function saveAll() {
 
 function loadConfig() {
   google.script.run.withSuccessHandler(function(cfg) {
+    // Keep the display block we loaded. collectConfig() rebuilds display from
+    // the form, and every key the sidebar has no control for (darkDefault, set
+    // only in the dashboard) was dropped on save.
+    loadedDisplay = (cfg && cfg.display) ? cfg.display : {};
     if (!cfg) {
       goalRules = DEFAULT_GOAL_RULES.slice();
       renderGoalRows();
@@ -847,6 +1042,7 @@ function loadConfig() {
         name: sc.name, sourceType: sc.sourceType || 'ads', platform: sc.platform || 'Custom',
         dateFormat: sc.dateFormat || 'auto', columnMap: sc.columnMap || {},
         extraMetrics: sc.extraMetrics || [], eventFilter: sc.eventFilter || null,
+        breakdownKind: sc.breakdownKind || 'other',
         conversionRouting: sc.conversionRouting !== false, headers: [], collapsed: true
       };
       sources.push(entry);
@@ -882,11 +1078,14 @@ function loadConfig() {
     if (d.accentColor) {
       document.getElementById('accentHex').value = d.accentColor;
       document.getElementById('accentPicker').value = d.accentColor;
+      // The sidebar stored the accent but never applied it to its own CSS, so
+      // a buyer's accent showed everywhere except the panel that sets it.
+      BD.applyAccent(d.accentColor);
     }
     if (d.currency) document.getElementById('currency').value = d.currency;
     if (d.locale) document.getElementById('locale').value = d.locale;
     if (d.defaultDatePreset) document.getElementById('datePreset').value = d.defaultDatePreset;
-    if (d.vertical) document.getElementById('verticalSel').value = d.vertical;
+    if (d.vertical) { document.getElementById('verticalSel').value = d.vertical; showVerticalDetails(d.vertical); }
     labelOverrides = d.labels || {};
     renderLabelRows();
     if (d.visibleKpis) {
@@ -894,6 +1093,12 @@ function loadConfig() {
         if (d.visibleKpis.hasOwnProperty(cb.dataset.kpi)) cb.checked = d.visibleKpis[cb.dataset.kpi];
       });
     }
+    if (d.sections) {
+      document.querySelectorAll('[data-section]').forEach(function(cb) {
+        if (d.sections.hasOwnProperty(cb.dataset.section)) cb.checked = d.sections[cb.dataset.section];
+      });
+    }
+    document.getElementById('comparePrevious').checked = d.comparePrevious !== false;
     ['appFunnel', 'webFunnel'].forEach(function(fk) {
       var sel = document.getElementById(fk + 'Sel');
       (d[fk] || []).forEach(function(v) {
@@ -901,7 +1106,16 @@ function loadConfig() {
       });
     });
     updateStatus(cfg);
-  }).withFailureHandler(function() { updateStatus(null); }).getConfig();
+  }).withFailureHandler(function(e) {
+    // Distinct from "nothing saved yet": settings exist and could not be read.
+    // Saving from here would overwrite them, so say so rather than inviting it.
+    goalRules = DEFAULT_GOAL_RULES.slice();
+    renderGoalRows();
+    document.getElementById('statusBox').textContent =
+      (e && e.message ? e.message : String(e)) +
+      '\n\nSaving now replaces the stored settings with what is on screen.';
+    toast('Saved settings could not be read', true);
+  }).getConfig();
 }
 
 function updateStatus(cfg) {
@@ -920,6 +1134,9 @@ function updateStatus(cfg) {
   box.textContent = lines.join('\n');
 }
 
+// Match whatever theme the dashboard last set; the sidebar previously ignored
+// it and always rendered dark.
+BD.applyTheme();
 loadConfig();
 </script>
 </body>

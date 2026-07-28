@@ -1,4 +1,4 @@
-// Biuty Dash - Data reading, normalization, auto-detection.
+// Databridge Dash - Data reading, normalization, auto-detection.
 // Reads configured sheet tabs, maps columns to canonical roles per source type,
 // normalizes dates to yyyy-MM-dd and numbers to floats, and returns a compact
 // array payload the dashboard consumes client-side.
@@ -16,10 +16,14 @@ var SOURCE_ROLES = {
   // Commerce platforms (Shopify, WooCommerce, TikTok Shop, Shopee, ...).
   // campaign (UTM) is optional: rows without one stay in store totals as
   // unattributed and simply do not join to ads.
-  store: ['date', 'campaign', 'product', 'category', 'orders', 'units', 'revenue']
+  store: ['date', 'campaign', 'product', 'category', 'orders', 'units', 'revenue'],
+  // Report-style breakdowns (age, gender, geo, device, placement, creative):
+  // one dimension column + metrics. One tab = one dimension; the dashboard
+  // renders a section per breakdown kind. kind + platform are added at emit time.
+  breakdown: ['date', 'campaign', 'dimension', 'cost', 'impressions', 'clicks', 'conversions', 'revenue']
 };
 
-var STRING_ROLES = {date: 1, campaign: 1, adset: 1, event: 1, product: 1, category: 1};
+var STRING_ROLES = {date: 1, campaign: 1, adset: 1, event: 1, product: 1, category: 1, dimension: 1};
 
 // --- Sheet reading ---
 
@@ -51,25 +55,74 @@ function getSheetData_(sheetName) {
 
 // --- Normalization helpers ---
 
+// Currency symbols and ISO codes seen in ad and commerce exports. Stripping
+// only "Rp" turned every "$1,200" into a silent zero, which is indistinguishable
+// from a real zero and reads as a column of no spend.
+var CURRENCY_SYMBOLS_ = /[$€£¥₹₩₫฿₱\u00a0\u202f\u2009]/g;
+var CURRENCY_CODES_ = /(^|[\s\d])(rp|idr|usd|sgd|myr|rm|eur|gbp|jpy|aud|nzd|cad|php|thb|vnd|inr|krw|cny|hkd|twd)(?=[\s\d]|$)/gi;
+
 function parseNum_(v) {
   if (typeof v === 'number') return isNaN(v) ? 0 : v;
   if (v === null || v === undefined || v === '') return 0;
-  var s = String(v).replace(/,/g, '').replace(/%/g, '').replace(/Rp/gi, '').trim();
-  if (s === '-' || s === '') return 0;
-  var n = Number(s);
-  return isNaN(n) ? 0 : n;
+  var s = String(v).replace(CURRENCY_SYMBOLS_, ' ').replace(CURRENCY_CODES_, '$1').replace(/%/g, '').trim();
+  var neg = false;
+  if (s.length > 1 && s.charAt(0) === '(' && s.charAt(s.length - 1) === ')') {
+    neg = true;                       // accounting notation: (1,200) is -1200
+    s = s.slice(1, -1).trim();
+  }
+  if (s.charAt(0) === '-') { neg = !neg; s = s.slice(1).trim(); }
+  else if (s.charAt(0) === '+') { s = s.slice(1).trim(); }
+  s = s.replace(/\s/g, '');
+  if (s === '' || s === '-') return 0;
+  var n = Number(normalizeSeparators_(s));
+  if (isNaN(n)) return 0;
+  return neg ? -n : n;
+}
+
+// Decide which of "." and "," is the decimal mark. Both present: the rightmost
+// wins, so 1.234,56 and 1,234.56 both read as 1234.56. Only one present: it
+// groups thousands when it repeats, or when a comma splits exactly three
+// trailing digits ("125,000"); otherwise it is a decimal mark ("1,5" is 1.5,
+// not 15). A single dot on three digits stays decimal, matching Sheets.
+function normalizeSeparators_(s) {
+  var lastDot = s.lastIndexOf('.');
+  var lastComma = s.lastIndexOf(',');
+  if (lastDot < 0 && lastComma < 0) return s;
+  var dec;
+  if (lastDot >= 0 && lastComma >= 0) {
+    dec = lastDot > lastComma ? '.' : ',';
+  } else {
+    var sep = lastDot >= 0 ? '.' : ',';
+    var parts = s.split(sep);
+    var tail = parts[parts.length - 1];
+    var grouped = parts.length > 2 || (sep === ',' && tail.length === 3 && /^\d+$/.test(tail));
+    if (grouped) return s.replace(/[.,]/g, '');
+    dec = sep;
+  }
+  return s.replace(dec === '.' ? /,/g : /\./g, '').split(',').join('.');
 }
 
 // Decide day-first vs month-first for slash/dot/dash dates by sampling values:
 // any first segment > 12 proves dmy; any second segment > 12 proves mdy.
 function detectDayFirst_(samples) {
   for (var i = 0; i < samples.length; i++) {
-    var m = String(samples[i]).match(/^(\d{1,2})[\/\.\-](\d{1,2})[\/\.\-](\d{2,4})$/);
+    var m = String(samples[i]).match(/^(\d{1,2})[\/\.\-](\d{1,2})[\/\.\-](\d{2,4})(?:[\sT].*)?$/);
     if (!m) continue;
     if (parseInt(m[1], 10) > 12) return true;
     if (parseInt(m[2], 10) > 12) return false;
   }
   return true; // default day-first (id-ID and most non-US exports)
+}
+
+// Reject impossible calendar dates. Without this "2026-13-45" passed through as
+// a literal string and sorted past every real December date.
+function validYmd_(y, mo, d) {
+  y = parseInt(y, 10); mo = parseInt(mo, 10); d = parseInt(d, 10);
+  if (isNaN(y) || isNaN(mo) || isNaN(d)) return false;
+  if (y < 1970 || y > 2999 || mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+  var lengths = [31, (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 29 : 28,
+                 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return d <= lengths[mo - 1];
 }
 
 function normalizeDate_(v, tz, dayFirst) {
@@ -79,16 +132,29 @@ function normalizeDate_(v, tz, dayFirst) {
     return Utilities.formatDate(v, tz, 'yyyy-MM-dd');
   }
   var s = String(v).trim();
-  var iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (iso) return iso[1] + '-' + pad2_(iso[2]) + '-' + pad2_(iso[3]);
-  var m = s.match(/^(\d{1,2})[\/\.\-](\d{1,2})[\/\.\-](\d{2,4})$/);
+  var iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[\sT].*)?$/);
+  if (iso) {
+    if (!validYmd_(iso[1], iso[2], iso[3])) return '';
+    return iso[1] + '-' + pad2_(iso[2]) + '-' + pad2_(iso[3]);
+  }
+  // Trailing time is common in Shopify and WooCommerce exports; without it these
+  // rows normalized to '' and were dropped from every view without a warning.
+  var m = s.match(/^(\d{1,2})[\/\.\-](\d{1,2})[\/\.\-](\d{2,4})(?:[\sT].*)?$/);
   if (m) {
     var d = dayFirst ? m[1] : m[2];
     var mo = dayFirst ? m[2] : m[1];
-    var y = m[3].length === 2 ? '20' + m[3] : m[3];
+    var y = expandYear_(m[3]);
+    if (!validYmd_(y, mo, d)) return '';
     return y + '-' + pad2_(mo) + '-' + pad2_(d);
   }
   return '';
+}
+
+// Two-digit years pivot at 70 rather than assuming 20xx, so "01/02/98" is 1998
+// and not 2098.
+function expandYear_(y) {
+  if (y.length !== 2) return y;
+  return (parseInt(y, 10) >= 70 ? '19' : '20') + y;
 }
 
 function pad2_(n) {
@@ -96,33 +162,88 @@ function pad2_(n) {
   return n.length === 1 ? '0' + n : n;
 }
 
+// Whole-cell total markers from ad platform exports. Deliberately anchored so a
+// real campaign called "Total Rewards Q3" is not mistaken for a summary row.
+// \u2013 and \u2014 are the en/em dashes those exports wrap total rows in; they
+// are written as escapes so the prose slop gate does not trip on the source.
+var SUMMARY_LABEL_RE = /^[\s\-\u2013\u2014]*(grand\s+total|sub\s?total|totals?|all\s+campaigns?|jumlah(\s+total)?|total\s+keseluruhan)\s*(:.*)?[\s\-\u2013\u2014]*$/i;
+
+function isSummaryLabel_(v) {
+  var s = String(v == null ? '' : v).trim();
+  return s !== '' && SUMMARY_LABEL_RE.test(s);
+}
+
+// Collapse sources that would read the same rows twice. Distinctness is tab +
+// source type + event filter, so a GA4 tab mapped once per event set survives.
+function dedupeSources_(sources, errors) {
+  var seen = {};
+  var kept = [];
+  sources.forEach(function(src) {
+    if (!src || !src.name) return;
+    var ev = src.eventFilter && src.eventFilter.values ? src.eventFilter.values.slice().sort().join('|') : '';
+    var sig = src.name + ' ' + (src.sourceType || 'ads') + ' ' + ev;
+    if (seen[sig]) {
+      if (errors) errors.push('Sheet "' + src.name + '" is configured more than once; the duplicate was ignored.');
+      return;
+    }
+    seen[sig] = 1;
+    kept.push(src);
+  });
+  return kept;
+}
+
 // --- Main payload ---
 
 function getDashboardData() {
-  var config = getConfig();
+  var config = null;
+  var configError = '';
+  try {
+    config = getConfig();
+  } catch (e) {
+    // Unreadable settings are not absent settings. Auto-configuring here would
+    // overwrite a config that exists, so serve an empty payload and say so.
+    if (!isConfigCorrupt_(e)) throw e;
+    configError = e.message;
+  }
   // Zero-config first run: scan all tabs and auto-configure detectable sources.
-  if (!config || !config.sources || config.sources.length === 0) {
+  var autoSaveError = '';
+  if (!configError && (!config || !config.sources || config.sources.length === 0)) {
     config = autoConfigureFromTabs_();
     if (config) {
-      try { saveConfig(config); } catch (e) { /* still serve data; sidebar can save later */ }
+      try {
+        saveConfig(config);
+      } catch (e2) {
+        // Still serve data, but say why the scan will run again next time.
+        autoSaveError = 'Auto-detected sources could not be saved: ' +
+          (e2.message || String(e2)) + ' Open the sidebar and press Save.';
+      }
     }
   }
   var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'Etc/GMT';
   var out = {
-    ads: {cols: [], rows: []},
-    mmp: {cols: [], rows: []},
-    web: {cols: [], rows: []},
-    store: {cols: [], rows: []},
+    ads: {cols: [], rows: [], fixed: SOURCE_ROLES.ads.length + 2},
+    mmp: {cols: [], rows: [], fixed: SOURCE_ROLES.mmp.length},
+    web: {cols: [], rows: [], fixed: SOURCE_ROLES.web.length},
+    store: {cols: [], rows: [], fixed: SOURCE_ROLES.store.length},
+    breakdown: {cols: [], rows: [], fixed: SOURCE_ROLES.breakdown.length + 2},
     groupings: [],
     config: config,
-    meta: {adRows: 0, mmpRows: 0, webRows: 0, storeRows: 0, groupCount: 0, sheetsUsed: 0,
+    meta: {adRows: 0, mmpRows: 0, webRows: 0, storeRows: 0, breakdownRows: 0, groupCount: 0, sheetsUsed: 0,
            errors: [], generatedAt: new Date().toISOString()}
   };
+  if (configError) out.meta.errors.push(configError);
+  if (autoSaveError) out.meta.errors.push(autoSaveError);
   if (!config || !config.sources || config.sources.length === 0) return out;
 
+  // Reading one tab twice doubles every total it feeds. This happens without
+  // anyone noticing: the zero-config scan persists a source, then the buyer adds
+  // the same tab by hand in the sidebar. Sources are distinct only if they read
+  // a different tab, as a different type, or through a different event filter.
+  var sources = dedupeSources_(config.sources, out.meta.errors);
+
   // Column layout per source type: fixed roles + union of extra metric keys.
-  var extrasByType = {ads: [], mmp: [], web: [], store: []};
-  config.sources.forEach(function(src) {
+  var extrasByType = {ads: [], mmp: [], web: [], store: [], breakdown: []};
+  sources.forEach(function(src) {
     var type = src.sourceType || 'ads';
     (src.extraMetrics || []).forEach(function(em) {
       if (em.key && extrasByType[type] && extrasByType[type].indexOf(em.key) === -1) {
@@ -130,13 +251,21 @@ function getDashboardData() {
       }
     });
   });
-  ['ads', 'mmp', 'web', 'store'].forEach(function(type) {
+  ['ads', 'mmp', 'web', 'store', 'breakdown'].forEach(function(type) {
     var cols = SOURCE_ROLES[type].concat(extrasByType[type]);
-    if (type === 'ads') cols = ['platform'].concat(cols);
+    // Ads rows carry their source tab so per-source settings (conversion
+    // routing) resolve to the tab that produced the row, not to the first
+    // source that happens to share its platform.
+    if (type === 'ads') cols = ['platform', 'sheet'].concat(cols);
+    // Breakdown rows lead with kind + platform so multiple kinds/platforms coexist.
+    if (type === 'breakdown') cols = ['kind', 'platform'].concat(cols);
     out[type].cols = cols;
+    // Count of leading fixed columns (prefixes + canonical roles). The client
+    // slices extra metrics at this offset instead of hardcoding role counts.
+    out[type].fixed = cols.length - extrasByType[type].length;
   });
 
-  config.sources.forEach(function(src) {
+  sources.forEach(function(src) {
     var type = src.sourceType || 'ads';
     if (!SOURCE_ROLES[type]) return;
     var data = getSheetData_(src.name);
@@ -166,8 +295,12 @@ function getDashboardData() {
     if (src.dateFormat === 'mdy') dayFirst = false;
     else if (src.dateFormat === 'dmy') dayFirst = true;
     else if (roleIdx.date !== undefined) {
+      // Stride the whole tab instead of taking the first 50 rows: a
+      // chronologically sorted export whose opening fortnight falls on days
+      // 1-12 is ambiguous at the top and conclusive further down.
       var samples = [];
-      for (var i = 0; i < data.rows.length && samples.length < 50; i++) {
+      var stride = Math.max(1, Math.floor(data.rows.length / 200));
+      for (var i = 0; i < data.rows.length && samples.length < 200; i += stride) {
         var dv = data.rows[i][roleIdx.date];
         if (typeof dv === 'string' && dv) samples.push(dv);
       }
@@ -182,17 +315,43 @@ function getDashboardData() {
       src.eventFilter.values.forEach(function(v) { eventFilter[String(v).toLowerCase()] = 1; });
     }
 
+    // Breakdown kind: explicit config, else inferred from the dimension header.
+    var bkind = type === 'breakdown'
+      ? (src.breakdownKind || detectBreakdownKind_(colMap.dimension || '') || 'other')
+      : '';
+
+    var badDates = 0;
+    var summaryRows = 0;
+
     data.rows.forEach(function(row) {
-      var date = roleIdx.date !== undefined ? normalizeDate_(row[roleIdx.date], tz, dayFirst) : '';
+      var rawDate = roleIdx.date !== undefined ? row[roleIdx.date] : '';
+      var date = roleIdx.date !== undefined ? normalizeDate_(rawDate, tz, dayFirst) : '';
+      // A mapped date column that will not parse used to leave the row in the
+      // payload with date '', where the client's range filter dropped it. The
+      // row counted toward the status chip and contributed to nothing on screen.
+      if (roleIdx.date !== undefined && !date) {
+        if (rawDate !== '' && rawDate !== null && rawDate !== undefined) badDates++;
+        return;
+      }
       var campaign = roleIdx.campaign !== undefined ? String(row[roleIdx.campaign]).trim() : '';
-      if (!date && !campaign) return;
+      // Google Ads and Meta CSV exports end with a total row. Summed into the
+      // account KPIs it doubles every figure on the page.
+      if (isSummaryLabel_(campaign)) { summaryRows++; return; }
+      if (type === 'breakdown') {
+        var dimVal = roleIdx.dimension !== undefined ? String(row[roleIdx.dimension]).trim() : '';
+        if (!dimVal) return; // a breakdown row is only useful with a dimension value
+        if (isSummaryLabel_(dimVal)) { summaryRows++; return; }
+      } else if (!date && !campaign) {
+        return;
+      }
       if (eventFilter) {
         var ev = String(row[roleIdx.event]).trim().toLowerCase();
         if (!eventFilter[ev]) return;
       }
 
       var rec = [];
-      if (type === 'ads') rec.push(src.platform || 'Custom');
+      if (type === 'ads') { rec.push(src.platform || 'Custom'); rec.push(src.name || ''); }
+      else if (type === 'breakdown') { rec.push(bkind); rec.push(src.platform || 'Custom'); }
       SOURCE_ROLES[type].forEach(function(role) {
         if (role === 'date') { rec.push(date); return; }
         if (role === 'campaign') { rec.push(campaign); return; }
@@ -208,6 +367,15 @@ function getDashboardData() {
       });
       out[type].rows.push(rec);
     });
+
+    if (badDates) {
+      out.meta.errors.push('Sheet "' + src.name + '": ' + badDates +
+        ' row(s) skipped, the date column did not parse. Set the date format for this source in the sidebar.');
+    }
+    if (summaryRows) {
+      out.meta.errors.push('Sheet "' + src.name + '": ' + summaryRows +
+        ' summary/total row(s) skipped.');
+    }
   });
 
   // Grouping sheet: [group label, campaign name]
@@ -235,19 +403,71 @@ function getDashboardData() {
   out.meta.mmpRows = out.mmp.rows.length;
   out.meta.webRows = out.web.rows.length;
   out.meta.storeRows = out.store.rows.length;
+  out.meta.breakdownRows = out.breakdown.rows.length;
   return out;
+}
+
+// Campaign metadata that is never a report dimension. "Campaign state" and
+// "Ad group state" are delivery statuses; matching them as geo classified whole
+// ads exports as breakdowns, and a breakdown's spend reaches no KPI.
+var NON_DIMENSION_RE = /\b(state|status|budget|bid|type|objective|delivery|currency|id|label)\b/i;
+
+// Whole-header dimension names, used for auto-detection where a wrong guess is
+// expensive. Substring matching is not safe here: every ad platform ships
+// campaign-level columns whose names contain a dimension word.
+var BREAKDOWN_DIMENSIONS = [
+  {kind: 'gender', re: /^(gender|sex)$/},
+  {kind: 'age', re: /^(age|age group|age range|age bracket)$/},
+  {kind: 'device', re: /^(device|device type|device platform|device category|os|operating system|platform \(device\)|impression device)$/},
+  {kind: 'placement', re: /^(placement|ad placement|position|network|publisher platform|platform position)$/},
+  {kind: 'creative', re: /^(ad name|ad|creative|creative name|asset|asset name)$/},
+  {kind: 'geo', re: /^(country|country\/region|country \/ region|region|province|state|city|geo|geography|location|dma|dma region|metro|metro area)$/}
+];
+
+// Strict: the header must be a dimension name in full. Returns null otherwise.
+function breakdownDimHeader_(headers) {
+  for (var i = 0; i < headers.length; i++) {
+    var h = String(headers[i] || '').trim().toLowerCase();
+    if (!h || NON_DIMENSION_RE.test(h)) continue;
+    for (var j = 0; j < BREAKDOWN_DIMENSIONS.length; j++) {
+      if (BREAKDOWN_DIMENSIONS[j].re.test(h)) {
+        return {header: headers[i], kind: BREAKDOWN_DIMENSIONS[j].kind};
+      }
+    }
+  }
+  return null;
+}
+
+// Loose: only for a column the buyer has explicitly designated as the dimension
+// in the sidebar, where the intent is already known and a near match is useful.
+function detectBreakdownKind_(header) {
+  var h = String(header || '').trim().toLowerCase();
+  if (!h) return 'other';
+  var strict = breakdownDimHeader_([h]);
+  if (strict) return strict.kind;
+  if (NON_DIMENSION_RE.test(h)) return 'other';
+  if (/gender|sex/.test(h)) return 'gender';
+  if (/\bage\b/.test(h)) return 'age';
+  if (/device|operating system/.test(h)) return 'device';
+  if (/placement|position|publisher platform/.test(h)) return 'placement';
+  if (/ad name|creative|asset/.test(h)) return 'creative';
+  if (/country|region|province|city|geo|location|dma|metro/.test(h)) return 'geo';
+  return 'other';
 }
 
 // Unique campaign names from configured ads sources (sidebar previews:
 // naming convention builder, goal rule matching, AI classification).
 function getCampaignSamples(limit) {
-  limit = limit || 300;
+  limit = limit || 2000;
   var config = getConfig();
   if (!config || !config.sources) return [];
   var seen = {};
   var names = [];
+  // Scan the campaign column of EVERY source that maps one (ads, mmp, web, store,
+  // breakdown), so naming-convention and goal rules cover all datasets, not just
+  // the ad platforms.
   config.sources.forEach(function(src) {
-    if ((src.sourceType || 'ads') !== 'ads') return;
+    if (names.length >= limit) return;
     var col = (src.columnMap || {}).campaign;
     if (!col) return;
     var data = getSheetData_(src.name);
@@ -283,10 +503,11 @@ function autoConfigureFromTabs_() {
     if (det.sourceType === 'mmp' && (!cm.campaign || (!cm.sessions && !cm.installs))) return;
     if (det.sourceType === 'web' && (!cm.campaign || !cm.sessions)) return;
     if (det.sourceType === 'store' && !cm.revenue && !cm.orders) return;
+    if (det.sourceType === 'breakdown' && (!cm.dimension || (!cm.cost && !cm.impressions && !cm.clicks))) return;
     sources.push({
       name: name, sourceType: det.sourceType, platform: det.platform,
       dateFormat: 'auto', columnMap: cm, extraMetrics: [], eventFilter: null,
-      conversionRouting: true
+      conversionRouting: true, breakdownKind: det.breakdownKind || null
     });
   });
   if (!sources.length) return null;
@@ -296,7 +517,7 @@ function autoConfigureFromTabs_() {
     naming: defaultNaming(), // ConfigService.gs
     customMetrics: [],
     display: {
-      brandName: 'Ad Performance', accentColor: '#0d9488', currency: 'Rp',
+      brandName: 'Ad Performance', accentColor: '#00D9A3', currency: 'Rp',
       locale: 'id-ID', darkDefault: true, visibleKpis: {}, labels: {},
       vertical: 'custom', appFunnel: [], webFunnel: [], defaultDatePreset: 'all'
     },
@@ -361,6 +582,21 @@ var DETECT_PATTERNS = {
     orders:   [/^(total )?orders?$/i, /^transactions$/i, /jumlah pesanan/i],
     units:    [/^(net )?(items|units)( sold)?$/i, /^quantity$/i, /^qty$/i],
     revenue:  [/^(total |gross |net )?(sales|revenue)$/i, /^gmv$/i, /total penjualan/i]
+  },
+  breakdown: {
+    date:        [/^date$/i, /^day$/i],
+    campaign:    [/^campaign name$/i, /^campaign$/i],
+    // The single dimension column: geo, age, gender, device, placement or creative.
+    dimension:   [/^age$|age ?group|age ?range/i, /gender|^sex$/i,
+                  /^device$|device type|^os$|operating system/i,
+                  /placement|^position$|publisher platform|network/i,
+                  /^ad name$|^creative( name)?$|asset name/i,
+                  /country|region|province|state|^city$|geo|location|dma|metro/i],
+    cost:        [/^cost$/i, /^spend$/i, /^amount spent$/i, /^total spent$/i, /media cost/i],
+    impressions: [/^impressions?$/i],
+    clicks:      [/^link clicks$/i, /^clicks$/i, /^taps$/i],
+    conversions: [/^conversions$/i, /^results$/i, /^purchases$/i, /^leads$/i],
+    revenue:     [/^revenue$/i, /conversion value|purchase value/i]
   }
 };
 
@@ -383,6 +619,21 @@ function detectPlatform_(headers) {
     if (has(/tiktok/i)) return {platform: 'TikTok Shop', sourceType: 'store'};
     if (has(/shopee|jumlah pesanan/i)) return {platform: 'Shopee', sourceType: 'store'};
     return {platform: 'Custom', sourceType: 'store'};
+  }
+
+  // Report-style breakdowns: a distinctive dimension column (age/gender/device/
+  // placement/creative/geo) alongside metrics, but not a store/analytics tab.
+  var hasBreakdownMetric = has(/^cost$|^spend$|^amount spent$|^total spent$|^impressions?$|^clicks$|^link clicks$/i);
+  // Roles a breakdown export cannot carry (SOURCE_ROLES.breakdown has no place
+  // for them). Their presence means this is a campaign-level ads tab that
+  // happens to include a dimension column, and routing it to breakdown would
+  // drop its spend out of every KPI, funnel, table and alert.
+  var hasAdsOnlyRole = has(/^(ad set name|ad group name|installs?|app installs|purchases?|results|video views|engagements?|thruplay|reach|frequency)$/i);
+  var dim = hasBreakdownMetric && !hasAdsOnlyRole ? breakdownDimHeader_(headers) : null;
+  if (dim) {
+    var bp = has(/thruplay|reach/i) ? 'Meta' : has(/tiktok|15.second/i) ? 'TikTok' :
+             has(/^ad group name$|^network$/i) ? 'Google' : 'Custom';
+    return {platform: bp, sourceType: 'breakdown', breakdownKind: dim.kind};
   }
 
   // Ad platforms by their signature columns.
@@ -444,7 +695,117 @@ function autoDetectSource(sheetName) {
     headers: headers,
     platform: det.platform,
     sourceType: det.sourceType,
+    breakdownKind: det.breakdownKind || null,
     columnMap: detectColumnMap_(headers, det.sourceType),
     dateFormat: 'auto'
   };
+}
+
+// --- Manual data entry (Data Entry view) ---
+
+// Allowlist: a row may only be written to a tab that is configured as an ads
+// source, so the dialog can never write into arbitrary tabs.
+function manualEntrySource_(sheetName) {
+  var config = getConfig();
+  if (!config || !config.sources) return null;
+  for (var i = 0; i < config.sources.length; i++) {
+    var src = config.sources[i];
+    if (src.name === sheetName && (src.sourceType || 'ads') === 'ads') return src;
+  }
+  return null;
+}
+
+// entry = {sheetName, date:'yyyy-mm-dd', campaign, impressions, clicks, cost,
+// conversions, revenue}. Metric keys match ads roles; unmapped roles are
+// skipped. Builds a full-width row from the live header row so column drift
+// can never shift values into the wrong column.
+function appendManualRow(entry) {
+  try {
+    if (!entry || typeof entry !== 'object' || !entry.sheetName) {
+      return {ok: false, error: 'Missing entry data.'};
+    }
+    var src = manualEntrySource_(String(entry.sheetName));
+    if (!src) return {ok: false, error: 'Sheet "' + entry.sheetName + '" is not a configured ads source.'};
+    var colMap = src.columnMap || {};
+    if (!colMap.date || !colMap.campaign) {
+      return {ok: false, error: 'Map the date and campaign columns for this source in the sidebar first.'};
+    }
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(src.name);
+    if (!sheet) return {ok: false, error: 'Sheet "' + src.name + '" not found.'};
+    var lastCol = sheet.getLastColumn();
+    if (!lastCol) return {ok: false, error: 'Sheet "' + src.name + '" has no header row.'};
+    var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
+    var dIdx = headers.indexOf(colMap.date);
+    var cIdx = headers.indexOf(colMap.campaign);
+    if (dIdx === -1 || cIdx === -1) {
+      return {ok: false, error: 'The mapped date or campaign column no longer exists in the sheet.'};
+    }
+
+    var campaign = String(entry.campaign || '').trim();
+    if (!campaign) return {ok: false, error: 'Campaign name is required.'};
+    // A leading = or + would be stored as a live formula; force literal text.
+    if (/^[=+]/.test(campaign)) campaign = "'" + campaign;
+    var dateStr = String(entry.date || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return {ok: false, error: 'Date must be yyyy-mm-dd.'};
+    // Parse in the spreadsheet's timezone: Sheets renders instants in the
+    // spreadsheet tz, while new Date() would use the script tz and shift the
+    // day for buyers west of it.
+    var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'Etc/GMT';
+    var dateVal;
+    try {
+      dateVal = Utilities.parseDate(dateStr, tz, 'yyyy-MM-dd');
+    } catch (pe) {
+      dateVal = new Date(dateStr + 'T00:00:00');
+    }
+    if (!dateVal || isNaN(dateVal.getTime())) return {ok: false, error: 'Date is not valid.'};
+
+    var row = headers.map(function() { return ''; });
+    var placed = 0;
+    ['impressions', 'clicks', 'cost', 'conversions', 'revenue'].forEach(function(field) {
+      if (entry[field] === undefined || entry[field] === null || entry[field] === '') return;
+      if (!colMap[field]) return;
+      var idx = headers.indexOf(colMap[field]);
+      if (idx === -1) return;
+      var n = parseNum_(entry[field]);
+      row[idx] = n < 0 ? 0 : n;
+      placed++;
+    });
+    if (!placed) return {ok: false, error: 'Enter at least one metric value.'};
+    row[dIdx] = dateVal;
+    row[cIdx] = campaign;
+    sheet.appendRow(row);
+    return {ok: true, sheet: src.name, rowIndex: sheet.getLastRow()};
+  } catch (e) {
+    return {ok: false, error: wrapStorageError_(e).message};
+  }
+}
+
+// Last N data rows of a configured ads source, newest first, dates normalized.
+function getRecentRows(sheetName, limit) {
+  try {
+    var src = manualEntrySource_(String(sheetName || ''));
+    if (!src) return {ok: false, error: 'Sheet "' + sheetName + '" is not a configured ads source.'};
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(src.name);
+    if (!sheet) return {ok: false, error: 'Sheet "' + src.name + '" not found.'};
+    var lastCol = sheet.getLastColumn();
+    var lastRow = sheet.getLastRow();
+    if (!lastCol || lastRow < 1) return {ok: true, headers: [], rows: []};
+    var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
+    var n = Math.max(1, Math.min(parseInt(limit, 10) || 10, 50));
+    var count = Math.min(lastRow - 1, n);
+    if (count <= 0) return {ok: true, headers: headers, rows: []};
+    var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'Etc/GMT';
+    var rows = sheet.getRange(lastRow - count + 1, 1, count, lastCol).getValues().map(function(r) {
+      return r.map(function(v) {
+        if (Object.prototype.toString.call(v) === '[object Date]') {
+          return isNaN(v.getTime()) ? '' : Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+        }
+        return v === null || v === undefined ? '' : v;
+      });
+    });
+    rows.reverse();
+    return {ok: true, headers: headers, rows: rows};
+  } catch (e) {
+    return {ok: false, error: wrapStorageError_(e).message};
+  }
 }

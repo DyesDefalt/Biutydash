@@ -1,6 +1,6 @@
 Databridge Dash Single User License
 
-Copyright (c) 2026 DataBridge.id. All rights reserved.
+Copyright (c) 2026 Databridge.id. All rights reserved.
 
 1. Grant. Your purchase grants one named person a perpetual, non-exclusive
    license to install and use Databridge Dash (the spreadsheet template and the

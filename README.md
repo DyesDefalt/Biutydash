@@ -1,6 +1,6 @@
 # Databridge Dash
 
-Version 2.0.0. A [DataBridge.id](https://databridge.id) product.
+Version 2.0.0. A [Databridge.id](https://databridge.id) product.
 
 An interactive, multi-platform ads dashboard that runs inside Google Sheets.
 Reads the daily exports you already download (Google, Meta, TikTok, LinkedIn,
@@ -21,10 +21,10 @@ Buyers: read `product/BUYER-GUIDE.md`. This file covers the codebase.
 | `DataService.gs` | yes | Sheet reading, normalization, auto-detection, zero-config first run |
 | `License.gs` | yes | Optional Gumroad license check (disabled until a product id is set) |
 | `Demo.gs` | yes | Seeded demo data generator plus demo configuration |
-| `js_shared.html` | yes | Shared client JS: campaign key join, goal parser, formula engine, aggregation safety, vertical presets |
-| `styles_shared.html` | yes | Shared design system: fonts, color/type/space tokens, dark and light themes |
+| `js_shared.html` | yes | Shared client JS: metric registry, theme/accent helpers, campaign key join, goal parser, formula engine, aggregation safety, vertical presets |
+| `styles_shared.html` | yes | Shared design system: Databridge.id palette and type tokens, dark and light themes |
 | `geo_data.html` | yes | Bundled low-resolution GeoJSON (world countries + Indonesia provinces) for the geolocation map |
-| `sidebar.html` | yes | Config wizard: Sources, Fields, Display, Actions |
+| `sidebar.html` | yes | Config wizard: Start, Sources, Fields, Display, Actions |
 | `dashboard.html` | yes | The dashboard (Chart.js, Tom Select, dark and light themes) |
 | `setApiKey.html` | yes | AI endpoint and key settings |
 | `appsscript.json` | yes | Manifest. Scopes stay sensitive-only: currentonly, container.ui, external_request |
@@ -51,6 +51,29 @@ safe aggregation with an explanation.
 Vertical presets (ecommerce, lead generation, mobile app, SaaS, local,
 awareness) seed KPI selection, metric labels, section layout and insight
 benchmarks. Everything a preset sets remains editable.
+
+## Brand
+
+Palette and type follow the Databridge.id guideline. `styles_shared.html` is the
+single source: Deep Navy `#0B1320` and Midnight Blue `#101A2E` carry the
+surfaces, Teal/Mint `#00D9A3` is the accent, Electric Blue `#3B82F6` is the
+secondary data hue, Ivory `#F6F4E9` is the light canvas and Slate Gray
+`#A5B1C2` is secondary text. Space Grotesk sets headings, Inter sets body copy.
+
+Two deliberate departures from the guideline, both because this is a dense data
+console inside a Sheets dialog rather than a marketing page:
+
+- The type scale keeps the guideline's hierarchy but not its absolute sizes
+  (body 14px, not 16; the largest step is 36px, not 56). `--fs-display` is
+  reserved for the wordmark and empty states.
+- A light theme exists. It is not in the guideline, which is dark-only, but it
+  ships and buyers use it, so it is re-toned onto Ivory and Slate rather than
+  dropped.
+
+Text on a teal fill is Deep Navy, never white: white on `#00D9A3` is about
+1.8:1 and fails WCAG AA. `--accent-contrast` carries this, and
+`BD.applyAccent` re-derives it for a buyer's custom accent rather than assuming
+white.
 
 ## Development
 

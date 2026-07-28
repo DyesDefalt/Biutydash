@@ -9,7 +9,7 @@ var DEMO_PREFIX = 'Demo ';
 function insertDemoData() {
   var ui = SpreadsheetApp.getUi();
   var answer = ui.alert('Insert demo data',
-    'This adds 6 "Demo" tabs with sample data and points the dashboard at them. ' +
+    'This adds 7 "Demo" tabs with sample data and points the dashboard at them. ' +
     'Your own tabs are not touched. You can delete the Demo tabs any time. Continue?',
     ui.ButtonSet.OK_CANCEL);
   if (answer !== ui.Button.OK) return;
@@ -174,7 +174,7 @@ function buildDemoTabs_() {
     groupingSheet: grouping,
     naming: defaultNaming(),
     customMetrics: [],
-    display: {brandName: 'Demo Brand', accentColor: '#2563eb', currency: 'Rp', locale: 'id-ID',
+    display: {brandName: 'Demo Brand', accentColor: '#00D9A3', currency: 'Rp', locale: 'id-ID',
               darkDefault: true, visibleKpis: {}, appFunnel: [], webFunnel: [],
               defaultDatePreset: 'last30', vertical: 'app', labels: {}},
     savedAt: new Date().toISOString()

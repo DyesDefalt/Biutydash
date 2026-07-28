@@ -8,7 +8,7 @@ Structure: hero, problem, three proof sections, pricing, FAQ link. Headline unde
 
 **H1:** Your ad reports, finally in one place.
 
-**Sub:** Databridge Dash, from DataBridge.id, turns the exports you already download from Google, Meta, TikTok, GA4 and AppsFlyer into one interactive dashboard inside Google Sheets. One-time purchase. No connectors to break.
+**Sub:** Databridge Dash, from Databridge.id, turns the exports you already download from Google, Meta, TikTok, GA4 and AppsFlyer into one interactive dashboard inside Google Sheets. One-time purchase. No connectors to break.
 
 **CTA:** Get Databridge Dash for $59
 **Secondary CTA:** Watch the 2-minute demo

@@ -427,7 +427,10 @@ var BD = (function() {
       ink = shade(ink, light ? 0.85 : 1.12);
     }
     root.setProperty('--accent-ink', ink);
-    root.setProperty('--chart-accent', hex);
+    // Chart strokes sit on the surface, not on a filled chip. On the light
+    // canvas the raw accent washes out, so reuse the stepped ink value there;
+    // setting the raw hex would undo the light-theme step-down.
+    root.setProperty('--chart-accent', light ? ink : hex);
   }
 
   // Canonical metric registry. The dashboard builds KPI cards from this and the

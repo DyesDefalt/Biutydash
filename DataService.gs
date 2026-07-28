@@ -517,7 +517,7 @@ function autoConfigureFromTabs_() {
     naming: defaultNaming(), // ConfigService.gs
     customMetrics: [],
     display: {
-      brandName: 'Ad Performance', accentColor: '#2563eb', currency: 'Rp',
+      brandName: 'Ad Performance', accentColor: '#00D9A3', currency: 'Rp',
       locale: 'id-ID', darkDefault: true, visibleKpis: {}, labels: {},
       vertical: 'custom', appFunnel: [], webFunnel: [], defaultDatePreset: 'all'
     },

@@ -127,7 +127,7 @@ function migrateLegacyConfig(old) {
     customMetrics: [],
     display: {
       brandName: display.brandName || old.brandName || 'Ad Performance',
-      accentColor: display.accentColor || old.accentColor || '#2563eb',
+      accentColor: display.accentColor || old.accentColor || '#00D9A3',
       currency: 'Rp',
       locale: 'id-ID',
       darkDefault: true,

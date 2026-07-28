@@ -285,7 +285,13 @@ if (!CHROME) {
   check('shell: view containers present', /data-view="overview"/.test(dom) && /data-view="platforms"/.test(dom) && /data-view="settings"/.test(dom));
   check('shell: alerts badge element present', /id="alertsBadge"/.test(dom));
   check('shell: filter drawer holds the pill groups', /id="filterDrawer"/.test(dom) && /id="platformPills"/.test(dom) && /id="goalPills"/.test(dom));
-  check('shell: wordmark present', /Databridge <em>Dash<\/em>/.test(dom));
+  check('shell: wordmark present', /Databridge<em>\.id<\/em>/.test(dom));
+  check('shell: nav items carry line icons',
+    (dom.match(/class="nav-item[^"]*"[^>]*><svg class="icon"/g) || []).length >= 6,
+    (dom.match(/class="nav-item[^"]*"[^>]*><svg class="icon"/g) || []).length);
+  check('shell: brand mark is a stroked mark, not filled bars',
+    /class="brand-mark"/.test(dom) && !/<rect[^>]*class="brand-mark"/.test(dom) &&
+    /stroke="var\(--accent\)"/.test(dom));
   const adsPlatCount = new Set(payload.ads.rows.map(r => r[0])).size;
   check('platforms: one card per ads platform', (dom.match(/class="card platform-card"/g) || []).length >= adsPlatCount,
     {cards: (dom.match(/class="card platform-card"/g) || []).length, platforms: adsPlatCount});

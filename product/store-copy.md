@@ -9,7 +9,7 @@ instead of editing the base price, so the strikethrough shows.
 
 ## GUMROAD (English)
 
-**Name:** Databridge Dash. Ads dashboard inside Google Sheets, by DataBridge.id
+**Name:** Databridge Dash. Ads dashboard inside Google Sheets, by Databridge.id
 
 **Summary:** Turn your ad, analytics and store exports into one interactive dashboard. Google, Meta, TikTok, LinkedIn, X and more, joined with GA4, AppsFlyer and store data from Shopify, WooCommerce, TikTok Shop or Shopee. No subscription, no connectors, your data stays in your Sheet.
 

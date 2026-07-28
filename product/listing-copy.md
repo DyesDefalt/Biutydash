@@ -1,6 +1,6 @@
 # Databridge Dash listing copy (Gumroad international, Mayar / Lynk.id for Indonesia)
 
-Databridge Dash is a DataBridge.id product: the marketing-data platform for
+Databridge Dash is a Databridge.id product: the marketing-data platform for
 Indonesian SMEs. Keep the product name and the parent brand together in every
 listing title or byline.
 

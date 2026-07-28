@@ -1,4 +1,4 @@
-// Databridge Dash - Google Sheets Ad Dashboard Add-on. A DataBridge.id product.
+// Databridge Dash - Google Sheets Ad Dashboard Add-on. A Databridge.id product.
 // Entry points: menu, UI launchers, HTML templating, AI proxy.
 // Data processing lives in DataService.gs; config storage in ConfigService.gs.
 

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
+<?!= include('js_shared') ?>
 <?!= include('styles_shared') ?>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -41,22 +42,41 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px v
 <div class="status" id="status"></div>
 
 <script>
+// True once a stored key exists and the field still shows the mask, so saving
+// without retyping keeps the stored key instead of blanking it.
+var keyIsMasked = false;
+
 function load() {
+  applyTheme();
   google.script.run.withSuccessHandler(function(s) {
     if (!s) return;
     document.getElementById('endpoint').value = s.endpoint || '';
-    document.getElementById('apiKey').value = s.apiKey || '';
     document.getElementById('model').value = s.model || 'gpt-4o-mini';
-  }).getAISettings();
+    // The server never sends the key back, only whether one is stored.
+    var keyField = document.getElementById('apiKey');
+    if (s.apiKeySet) {
+      keyField.value = s.apiKeyMask;
+      keyField.type = 'text';
+      keyIsMasked = true;
+      keyField.addEventListener('focus', function clearMask() {
+        keyField.removeEventListener('focus', clearMask);
+        keyField.value = '';
+        keyField.type = 'password';
+        keyIsMasked = false;
+      });
+    }
+  }).withFailureHandler(function(e) {
+    showStatus(e.message || String(e), true);
+  }).getAISettingsForClient();
 }
 
 function save() {
   var settings = {
     endpoint: document.getElementById('endpoint').value.trim(),
-    apiKey: document.getElementById('apiKey').value.trim(),
+    apiKey: keyIsMasked ? null : document.getElementById('apiKey').value.trim(),
     model: document.getElementById('model').value.trim() || 'gpt-4o-mini'
   };
-  if (!settings.endpoint || !settings.apiKey) {
+  if (!settings.endpoint || (!keyIsMasked && !settings.apiKey)) {
     showStatus('Endpoint and API Key required.', true);
     return;
   }
@@ -70,11 +90,22 @@ function clear_() {
   google.script.run
     .withSuccessHandler(function() {
       document.getElementById('endpoint').value = '';
-      document.getElementById('apiKey').value = '';
+      var keyField = document.getElementById('apiKey');
+      keyField.value = '';
+      keyField.type = 'password';
+      keyIsMasked = false;
       document.getElementById('model').value = 'gpt-4o-mini';
       showStatus('Cleared.', false);
     })
-    .saveAISettings({endpoint:'', apiKey:'', model:''});
+    .withFailureHandler(function(e) { showStatus(e.message || String(e), true); })
+    .saveAISettings({endpoint: '', apiKey: '', model: ''});
+}
+
+// This dialog rendered dark regardless of the buyer's choice: only
+// dashboard.html ever set data-theme. BD.applyTheme reads the same
+// localStorage key the dashboard writes.
+function applyTheme() {
+  BD.applyTheme();
 }
 
 function showStatus(msg, isErr) {

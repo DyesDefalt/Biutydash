@@ -98,8 +98,9 @@ payload.breakdown.rows.forEach(function (r) { _kinds[r[_bki]] = 1; });
 ['age', 'gender', 'device', 'placement', 'geo', 'creative'].forEach(function (k) {
   check('breakdown kind present: ' + k, !!_kinds[k], Object.keys(_kinds));
 });
+// ads = platform + sheet prefixes + 13 roles; breakdown = kind + platform + 8.
 check('payload fixed-column counts match role lists',
-  payload.ads.fixed === 14 && payload.mmp.fixed === 16 && payload.web.fixed === 6 &&
+  payload.ads.fixed === 15 && payload.mmp.fixed === 16 && payload.web.fixed === 6 &&
   payload.store.fixed === 7 && payload.breakdown.fixed === 10,
   {ads: payload.ads.fixed, mmp: payload.mmp.fixed, web: payload.web.fixed,
    store: payload.store.fixed, breakdown: payload.breakdown.fixed});
@@ -177,6 +178,21 @@ function dashFor(vertical, sections, aiOn, payloadOverride) {
         ['campaigns','platforms','alerts','dataEntry','settings','overview'].forEach(function(v){
           try{showView(v);}catch(e){}
         });
+        // Probe the conversion arithmetic. Rendered tables format and truncate,
+        // so assert on the computed numbers rather than on the DOM text.
+        try{
+          var probe={rows:[]};
+          campaignTableRows(G.cur.sets).forEach(function(r){
+            probe.rows.push({campaign:r.campaign,goal:r.goal,platform:r.platform,
+              installs:r.installs||0,purchases:r.purchases||0,webPurchases:r.webPurchases||0,
+              conversions:r.conversions||0,
+              mmp_installs:r.mmp_installs||0,mmp_purchases:r.mmp_purchases||0,
+              web_purchases:r.web_purchases||0,convs:campaignConvs(r)});
+          });
+          var d=document.createElement('script');
+          d.type='application/json';d.id='__probe';d.textContent=JSON.stringify(probe);
+          document.body.appendChild(d);
+        }catch(e){}
       },100);
     })();
   </script>`;
@@ -191,17 +207,77 @@ function sectionInner(dom, id) {
   return m ? m[1] : '';
 }
 
+// A missing browser used to print "All UI checks passed" and exit 0 with about
+// two thirds of this file never run. Skipping is now explicit and non-zero, so
+// a CI box without Chromium cannot report green. ALLOW_UI_SKIP=1 opts out.
+let skippedBrowserChecks = false;
 if (!CHROME) {
-  console.log('\n[B/C] SKIPPED: no Chromium found. Set CHROME_BIN to enable headless UI checks.');
+  skippedBrowserChecks = true;
+  console.error('\n[B/C] SKIPPED: no Chromium found. Set CHROME_BIN, or ALLOW_UI_SKIP=1 to accept the gap.');
 } else {
   console.log('\n[B] dashboard renders and fills sections per template (Chromium: ' + path.basename(path.dirname(path.dirname(CHROME))) + ')');
   const errOf = dom => (dom.match(/id="__err">([^<]*)</) || [])[1];
   const envErr = e => !e || /Chart is not defined|TomSelect is not defined/.test(e);
 
+  const probeOf = dom => {
+    const m = dom.match(/id="__probe"[^>]*>([\s\S]*?)<\/script>/);
+    return m ? JSON.parse(m[1]) : null;
+  };
+
   let dom = dumpDom(dashFor('app'));
   check('app: no unexpected JS error', envErr(errOf(dom)), errOf(dom));
   check('app: retention shown + filled', hasSection(dom, 'retention') && /retention-card/.test(sectionInner(dom, 'retention')));
   check('app: breakdown legend filled', /legend-item/.test(sectionInner(dom, 'objective')));
+
+  // Conversion arithmetic. Goal routing moves the generic "Conversions" column
+  // into installs/purchases; leaving it populated as well made every consumer
+  // that sums both count each conversion twice (doubled platform-card
+  // conversions, halved CPA). No test asserted a conversion count before, which
+  // is exactly why that regression shipped.
+  {
+    const probe = probeOf(dom);
+    check('probe: campaign rows captured', !!probe && probe.rows.length > 0, probe && probe.rows.length);
+    if (probe) {
+      const routed = probe.rows.filter(r => r.goal === 'Install' || r.goal === 'Purchase');
+      check('routed campaigns exist in the fixture', routed.length > 0, probe.rows.map(r => r.goal));
+      check('routed rows keep no residual generic conversions',
+        routed.every(r => r.conversions === 0),
+        routed.filter(r => r.conversions !== 0).slice(0, 3));
+      // Attribution-tool outcomes win when present; otherwise the ad platform's
+      // own columns are used. It must be one or the other, never their sum.
+      const joined = r => r.mmp_installs + r.mmp_purchases + r.web_purchases;
+      const adsOnly = r => r.installs + r.purchases + r.webPurchases + r.conversions;
+      check('campaignConvs picks one source, never sums both',
+        probe.rows.every(r => r.convs === (joined(r) || adsOnly(r))),
+        probe.rows.filter(r => r.convs !== (joined(r) || adsOnly(r))).slice(0, 3));
+      check('campaignConvs never exceeds joined + ads (no double count)',
+        probe.rows.every(r => r.convs <= Math.max(joined(r), adsOnly(r))),
+        probe.rows.filter(r => r.convs > Math.max(joined(r), adsOnly(r))).slice(0, 3));
+    }
+  }
+
+  // Ads-only setup: no attribution tool at all, which is the case commit
+  // 761b1e0's fallback was written for and where the double count showed up.
+  {
+    const adsOnlyPayload = JSON.parse(JSON.stringify(payload));
+    adsOnlyPayload.mmp = {cols: adsOnlyPayload.mmp.cols, rows: [], fixed: adsOnlyPayload.mmp.fixed};
+    adsOnlyPayload.web = {cols: adsOnlyPayload.web.cols, rows: [], fixed: adsOnlyPayload.web.fixed};
+    const aoDom = dumpDom(dashFor('ecommerce', null, false, adsOnlyPayload));
+    const aoProbe = probeOf(aoDom);
+    check('ads-only: probe captured', !!aoProbe && aoProbe.rows.length > 0, aoProbe && aoProbe.rows.length);
+    if (aoProbe) {
+      const adsOnly = r => r.installs + r.purchases + r.webPurchases + r.conversions;
+      check('ads-only: no attribution outcomes present',
+        aoProbe.rows.every(r => r.mmp_installs === 0 && r.mmp_purchases === 0 && r.web_purchases === 0));
+      check('ads-only: each conversion counted exactly once',
+        aoProbe.rows.every(r => r.convs === adsOnly(r)),
+        aoProbe.rows.filter(r => r.convs !== adsOnly(r)).slice(0, 3));
+      const routedInstall = aoProbe.rows.find(r => r.goal === 'Install' && r.installs > 0);
+      check('ads-only: a routed Install campaign is not doubled',
+        !!routedInstall && routedInstall.convs === routedInstall.installs,
+        routedInstall);
+    }
+  }
 
   // Console shell: rail, views, badge, drawer, per-view content.
   check('shell: rail renders all six views',
@@ -323,5 +399,16 @@ if (!CHROME) {
 }
 
 try { fs.rmSync(TMP, {recursive: true, force: true}); } catch (e) { /* ignore */ }
-console.log('\n' + (failures ? failures + ' FAILURE(S)' : 'All UI checks passed.'));
-process.exit(failures ? 1 : 0);
+
+if (failures) {
+  console.error('\n' + failures + ' FAILURE(S)');
+  process.exit(1);
+}
+if (skippedBrowserChecks && !process.env.ALLOW_UI_SKIP) {
+  console.error('\nPart A passed, but the browser checks did not run. Not reporting success.');
+  process.exit(2);
+}
+console.log('\n' + (skippedBrowserChecks
+  ? 'Part A passed. Browser checks skipped (ALLOW_UI_SKIP set).'
+  : 'All UI checks passed.'));
+process.exit(0);

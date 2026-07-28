@@ -289,7 +289,7 @@ tbody tr:last-child td{border-bottom:none}
       </div>
     </div>
     <nav class="rail-nav" id="railNav" aria-label="Dashboard views"></nav>
-    <div class="rail-foot"><span class="version-chip" id="versionChip">v2</span></div>
+    <div class="rail-foot"><span class="version-chip" id="versionChip" hidden></span></div>
   </aside>
   <main class="main">
     <header class="topbar">
@@ -346,8 +346,9 @@ var G = {
     theme: localStorage.getItem('bd_theme') || 'dark',
     view: 'overview',
     trend1: 'cost', trend2: 'impressions',
-    sort: {campaign: {col: 'cost', dir: -1}, adset: {col: 'cost', dir: -1}, daily: {col: 'date', dir: 1}, product: {col: 'revenue', dir: -1}},
-    showAll: {campaign: false, adset: false, product: false},
+    sort: {campaign: {col: 'cost', dir: -1}, adset: {col: 'cost', dir: -1}, daily: {col: 'date', dir: 1},
+           product: {col: 'revenue', dir: -1}, creative: {col: 'cost', dir: -1}},
+    showAll: {campaign: false, adset: false, product: false, creative: false},
     categories: {},
     comparePrev: true,          // vs previous period (default on; toggle in filters)
     campText: '', campMode: 'contains'  // free-text campaign filter: contains / notcontains
@@ -359,7 +360,9 @@ var G = {
 // The button names the theme you would switch TO, not the current one.
 function applyTheme(t, persist) {
   G.state.theme = t;
-  document.documentElement.dataset.theme = t;
+  BD.applyTheme(t);
+  // The accent steps are theme-dependent, so re-derive them after a switch.
+  if (G.display && G.display.accentColor) BD.applyAccent(G.display.accentColor);
   var btn = document.getElementById('themeBtn');
   if (btn) {
     var target = t === 'dark' ? 'light' : 'dark';
@@ -461,14 +464,19 @@ function initDashboard(data) {
       r.dims = {};
       G.dims.forEach(function(d) { r.dims[d.name] = BD.dimValue(r.campaign, d.position, G.delimiter); });
     }
-    // Route generic "Conversions" (e.g. Google Ads) into install/purchase buckets by goal.
+    // Route generic "Conversions" (e.g. Google Ads) into install/purchase
+    // buckets by goal. The generic column is cleared on the branch that
+    // consumed it: leaving it populated made every downstream consumer that
+    // sums buckets AND the raw column count the same conversion twice.
     if (r.conversions) {
-      var srcCfg = sources.filter(function(s) { return s.platform === r.platform && s.sourceType === 'ads'; })[0];
+      var srcCfg = sources.filter(function(s) { return s.sheet === r.sheet && s.sourceType === 'ads'; })[0] ||
+                   sources.filter(function(s) { return s.platform === r.platform && s.sourceType === 'ads'; })[0];
       if (!srcCfg || srcCfg.conversionRouting !== false) {
-        if (r.goal === 'Install') r.installs += r.conversions;
+        if (r.goal === 'Install') { r.installs += r.conversions; r.conversions = 0; }
         else if (r.goal === 'Purchase') {
           if (/app|uac/i.test(r.campaign)) r.purchases += r.conversions;
           else r.webPurchases += r.conversions;
+          r.conversions = 0;
         }
       }
     }
@@ -581,16 +589,32 @@ function renderNotices() {
   }
   area.innerHTML = html;
 
+  // These handlers run after buildLayout() may have replaced #app, which
+  // detaches the node captured above. Re-resolve on arrival or the notice is
+  // appended to an orphan and never appears.
+  function appendNotice(el) {
+    var live = document.getElementById('noticeArea');
+    if (live) live.appendChild(el);
+  }
+
   // License state (only active when the seller enabled a product id).
   google.script.run.withSuccessHandler(function(lic) {
     if (!lic || lic.skipped || lic.ok) return;
     var el = document.createElement('div');
     el.className = 'card notice';
-    el.style.cssText = 'margin-bottom:14px;border-left-color:var(--amber)';
+    el.style.cssText = 'margin-bottom:14px;border-left-color:var(--warning)';
     el.innerHTML = '<span class="lbl">License</span>' +
-      '<div style="font-size:12.5px">' + BD.esc(lic.message || 'No valid license key found.') +
+      '<div class="notice-body">' + BD.esc(lic.message || 'No valid license key found.') +
       ' Enter your key from the purchase receipt in the sidebar, under Actions.</div>';
-    area.appendChild(el);
+    appendNotice(el);
+  }).withFailureHandler(function(e) {
+    // A storage permission failure here used to be invisible.
+    var el = document.createElement('div');
+    el.className = 'card notice';
+    el.style.cssText = 'margin-bottom:14px;border-left-color:var(--warning)';
+    el.innerHTML = '<span class="lbl">License check unavailable</span>' +
+      '<div class="notice-body">' + BD.esc(e && e.message ? e.message : String(e)) + '</div>';
+    appendNotice(el);
   }).checkLicense();
 
   // Update notice (silent unless a newer version is published) + footer version.
@@ -601,15 +625,15 @@ function renderNotices() {
       foot.textContent = 'Databridge Dash v' + info.current + ' · Licensed for a single user. Please do not redistribute or resell.';
     }
     var vchip = document.getElementById('versionChip');
-    if (vchip && info.current) vchip.textContent = 'v' + info.current;
+    if (vchip && info.current) { vchip.textContent = 'v' + info.current; vchip.hidden = false; }
     if (!info.updateAvailable) return;
     var el = document.createElement('div');
     el.className = 'card notice';
     el.style.marginBottom = '14px';
     el.innerHTML = '<span class="lbl">Update available</span>' +
-      '<div style="font-size:12.5px">Version ' + BD.esc(info.latest) + ' is out (you run ' + BD.esc(info.current) +
+      '<div class="notice-body">Version ' + BD.esc(info.latest) + ' is out (you run ' + BD.esc(info.current) +
       '). Re-download from your purchase link to get it.</div>';
-    area.appendChild(el);
+    appendNotice(el);
   }).getUpdateInfo();
 }
 function dismissChecklist() {
@@ -625,37 +649,11 @@ function label(key, fallback) {
 }
 
 function metricList() {
-  var mt = G.mmpTag, wt = G.webTag;
-  var base = [
-    {key: 'cost', label: 'Spend (Cost)', format: 'currency', agg: 'sum'},
-    {key: 'impressions', label: 'Impressions', format: 'number', agg: 'sum'},
-    {key: 'clicks', label: 'Clicks', format: 'number', agg: 'sum'},
-    {key: 'views', label: 'Views / ThruPlay', format: 'number', agg: 'sum'},
-    {key: 'engagements', label: 'Engagements', format: 'number', agg: 'sum'},
-    {key: 'installs', label: 'Installs (Ads)', format: 'number', agg: 'sum'},
-    {key: 'purchases', label: 'Purchases (Ads)', format: 'number', agg: 'sum'},
-    {key: 'webPurchases', label: 'Web Purchases (Ads)', format: 'number', agg: 'sum'},
-    {key: 'revenue', label: 'Revenue (Ads)', format: 'currency', agg: 'sum'},
-    {key: 'mmp_sessions', label: 'In-App Sessions (' + mt + ')', format: 'number', agg: 'sum'},
-    {key: 'mmp_installs', label: 'In-App Installs (' + mt + ')', format: 'number', agg: 'sum'},
-    {key: 'mmp_purchases', label: 'In-App Purchases (' + mt + ')', format: 'number', agg: 'sum'},
-    {key: 'mmp_revenue', label: 'Revenue (' + mt + ')', format: 'currency', agg: 'sum'},
-    {key: 'mmp_arpu', label: 'ARPU (' + mt + ')', format: 'currency', agg: 'avg'},
-    {key: 'mmp_dauMau', label: 'DAU/MAU (' + mt + ')', format: 'percent', agg: 'avg'},
-    {key: 'mmp_totalAttr', label: 'Total Attributions (' + mt + ')', format: 'number', agg: 'sum'},
-    {key: 'mmp_uninstalls', label: 'Uninstalls (' + mt + ')', format: 'number', agg: 'sum'},
-    {key: 'roas', ratio: 1, label: 'ROAS (' + mt + ')', format: 'percent', agg: 'ratio'},
-    {key: 'web_sessions', label: 'Web Sessions (' + wt + ')', format: 'number', agg: 'sum'},
-    {key: 'web_newUsers', label: 'New Users (' + wt + ')', format: 'number', agg: 'sum'},
-    {key: 'web_purchases', label: 'Web Purchases (' + wt + ')', format: 'number', agg: 'sum'},
-    {key: 'store_orders', label: 'Store Orders', format: 'number', agg: 'sum'},
-    {key: 'store_units', label: 'Units Sold', format: 'number', agg: 'sum'},
-    {key: 'store_revenue', label: 'Store Revenue', format: 'currency', agg: 'sum'},
-    {key: 'store_aov', label: 'Average Order Value', format: 'currency', agg: 'ratio'},
-    {key: 'store_roas', label: 'Store ROAS', format: 'percent', agg: 'ratio'}
-  ];
-  var list = base.map(function(m) {
-    return {key: m.key, label: label(m.key, m.label), format: m.format, agg: m.agg};
+  // Registry lives in js_shared so the sidebar's KPI and label editors build
+  // from the same list; see BD.METRICS.
+  var list = BD.METRICS.map(function(m) {
+    return {key: m.key, label: label(m.key, BD.metricLabel(m, G.mmpTag, G.webTag)),
+            format: m.format, agg: m.agg};
   });
   // Extra metrics from config
   (G.config.sources || []).forEach(function(src) {
@@ -872,7 +870,7 @@ function extraCols_(block, fallback) {
 function aggregate(sets) {
   var a = {_avg: {}};
   ADS_SUM.forEach(function(k) { a[k] = 0; });
-  var adsExtras = extraCols_(G.raw.ads, 14); // after platform + fixed roles
+  var adsExtras = extraCols_(G.raw.ads, 15); // after platform + sheet + fixed roles
   sets.ads.forEach(function(r) {
     ADS_SUM.forEach(function(k) { a[k] += r[k] || 0; });
     adsExtras.forEach(function(k) { accumulateExtra_(a, k, r[k]); });
@@ -1599,8 +1597,6 @@ function tooltipOpts(th) {
     titleColor: th.ink, bodyColor: th.body, padding: 10, cornerRadius: 6,
     displayColors: false, titleFont: {size: 11}, bodyFont: {size: 11}};
 }
-function tickOpts(th) { return {color: th.text, font: {size: 10}}; }
-
 // Categorical palette validated for adjacent-pair CVD separation in both
 // themes. Per slot: [light-surface step, dark-surface step].
 var SERIES_SLOTS = [
@@ -1875,16 +1871,26 @@ function renderInsights(sets, agg) {
   // a key set, one click replaces them with an analysis grounded in the same
   // numbers (structured into the same three headings), not a generic essay.
   if (G.aiReady) {
-    html += '<div style="margin-top:12px" id="aiInsightArea">' +
-      '<button class="btn btn-sm" id="aiInsightBtn" onclick="generateAIInsights()">' +
-      (G.lastAIInsight ? 'Regenerate AI analysis' : 'Generate AI analysis') + '</button>' +
-      '<span class="sub" style="margin-left:8px">Grounded in your filtered data.</span></div>';
+    html += aiInsightControls(!!G.lastAIInsight, false);
   } else {
     html += '<div class="empty-note" style="margin-top:10px">These insights are rule-based and limited on purpose. ' +
       'Add an API key under the Databridge Dash menu, AI Settings, and this section generates a data-specific analysis with prioritized next steps.</div>';
   }
   document.getElementById('insightsBody').innerHTML = html;
   if (G.aiReady && G.lastAIInsight) renderInsightsAI(G.lastAIInsight);
+}
+
+// The AI button appears in two mutually exclusive renderings of #insightsBody.
+// One builder so the id, handler and label cannot drift apart, and so only one
+// #aiInsightBtn is ever emitted.
+function aiInsightControls(hasResult, showRuleBasedToggle) {
+  return '<div class="ai-insight-controls" id="aiInsightArea">' +
+    '<button class="btn btn-sm" id="aiInsightBtn" onclick="generateAIInsights()">' +
+    (hasResult ? 'Regenerate AI analysis' : 'Generate AI analysis') + '</button> ' +
+    (showRuleBasedToggle ? '<button class="btn btn-ghost btn-sm" onclick="update()">Show rule-based</button> ' : '') +
+    '<span class="sub">' +
+    (showRuleBasedToggle ? 'AI-generated from your filtered data.' : 'Grounded in your filtered data.') +
+    '</span></div>';
 }
 
 // One insight line group, shared by the rule-based and AI renderers.
@@ -1903,9 +1909,7 @@ function renderInsightsAI(parsed) {
   body.innerHTML = insightBlock('Anomaly alerts', parsed.anomalies, 'warn') +
     insightBlock('Best highlights', parsed.highlights, 'good') +
     insightBlock('Suggested next steps', parsed.nextSteps, '') +
-    '<div style="margin-top:12px"><button class="btn btn-sm" id="aiInsightBtn" onclick="generateAIInsights()">Regenerate AI analysis</button> ' +
-    '<button class="btn btn-ghost btn-sm" onclick="update()">Show rule-based</button>' +
-    '<span class="sub" style="margin-left:8px">AI-generated from your filtered data.</span></div>';
+    aiInsightControls(true, true);
 }
 function parseAIJson(s) {
   if (!s) return null;
@@ -2052,7 +2056,7 @@ function renderDoughnut(sets) {
   var fmt = bd.fmtType === 'currency' ? G.fmts.cur : G.fmts.int;
   legend.innerHTML = keys.map(function(k, i) {
     return '<div class="legend-item"><div class="legend-dot" style="background:' + colors[i] + '"></div>' +
-      '<span><b>' + BD.esc(k) + '</b>: ' + fmt(vals[k]) + ' (' + (vals[k] / total * 100).toFixed(1) + '%)</span></div>';
+      '<span><b>' + BD.esc(k) + '</b>: ' + fmt(vals[k]) + ' (' + (BD.safeDiv(vals[k], total) * 100).toFixed(1) + '%)</span></div>';
   }).join('');
 }
 
@@ -2438,7 +2442,7 @@ function renderGender(sets) {
   var fmt = mk.fmt === 'currency' ? G.fmts.cur : mk.fmt === 'percent' ? G.fmts.pct : G.fmts.int;
   legend.innerHTML = keys.map(function(r, i) {
     return '<div class="legend-item"><div class="legend-dot" style="background:' + colors[i] + '"></div>' +
-      '<span><b>' + BD.esc(r.dimension) + '</b>: ' + fmt(r[mk.key]) + ' (' + (r[mk.key] / total * 100).toFixed(1) + '%)</span></div>';
+      '<span><b>' + BD.esc(r.dimension) + '</b>: ' + fmt(r[mk.key]) + ' (' + (BD.safeDiv(r[mk.key], total) * 100).toFixed(1) + '%)</span></div>';
   }).join('');
   renderGenericTable('gender', 'genderTableWrap', bdTableCols('Gender'), rows, 50);
 }
@@ -2556,13 +2560,7 @@ function renderGeo(sets) {
   });
 }
 // accent hex + alpha -> rgba().
-function hexA(hex, a) {
-  var h = String(hex).replace('#', '');
-  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-  var n = parseInt(h, 16);
-  if (isNaN(n)) return 'rgba(37,99,235,' + a.toFixed(2) + ')';
-  return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a.toFixed(2) + ')';
-}
+function hexA(hex, a) { return BD.hexAlpha(hex, a); }
 
 function toggleShowAll(name) {
   G.state.showAll[name] = !G.state.showAll[name];
@@ -2682,6 +2680,8 @@ function computeAlerts(sets, agg, prev) {
 // Conversions for one joined campaign row: attribution-tool outcomes when the
 // campaign has them, else the ad platform's own conversion columns (ads-only
 // setups have no mmp/web rows at all; never sum both or routing double-counts).
+// Safe to add the generic column to the buckets here: goal routing clears it on
+// the branch that consumed it, so a routed conversion appears in exactly one.
 function campaignConvs(r) {
   var joined = (r.mmp_installs || 0) + (r.mmp_purchases || 0) + (r.web_purchases || 0);
   if (joined) return joined;
@@ -2980,14 +2980,12 @@ function buildSettingsView() {
     '<span id="setStatus" style="margin-left:8px;font-size:12px"></span></div>' +
     '</div></div>';
 }
+// Derives the hover, ink and contrast steps rather than reusing one flat hex:
+// setting --accent-hover to --accent removed the hover state entirely, and a
+// bright custom accent needs dark rather than white text on top of it.
 function applyAccentColor() {
   if (!G.display.accentColor) return;
-  var root = document.documentElement.style;
-  root.setProperty('--accent', G.display.accentColor);
-  root.setProperty('--accent-hover', G.display.accentColor);
-  root.setProperty('--accent-ink', G.display.accentColor);
-  root.setProperty('--chart-accent', G.display.accentColor);
-  root.setProperty('--accent-soft', hexA(G.display.accentColor, 0.16));
+  BD.applyAccent(G.display.accentColor);
 }
 function renderSettings() {
   var light = document.getElementById('setLightDefault');
@@ -3032,20 +3030,30 @@ function saveDisplaySettings() {
   document.querySelectorAll('#setKpis input[data-kpi]').forEach(function(cb) {
     G.display.visibleKpis[cb.dataset.kpi] = cb.checked;
   });
-  G.config.display = G.display;
   G.sectionOverrides = G.display.sections;
   status.style.color = 'var(--text-2)';
   status.textContent = 'Saving...';
-  google.script.run.withSuccessHandler(function() {
-    status.style.color = 'var(--positive)';
-    status.textContent = 'Saved.';
-    buildLayout();
-    setupAIWidget();
-    update();
-  }).withFailureHandler(function(e) {
+  function fail(e) {
     status.style.color = 'var(--negative)';
-    status.textContent = e.message || String(e);
-  }).saveConfig(G.config);
+    status.textContent = e && e.message ? e.message : String(e);
+  }
+  // Re-read before writing. G.config is a snapshot taken at page load, and the
+  // sidebar may have saved source edits since; posting the stale copy back
+  // reverted them without a word. Only the display block is ours to overwrite.
+  google.script.run.withSuccessHandler(function(fresh) {
+    var payload = (fresh && fresh.sources) ? fresh : G.config;
+    payload.display = G.display;
+    payload.savedAt = new Date().toISOString();
+    G.config = payload;
+    google.script.run.withSuccessHandler(function() {
+      status.style.color = 'var(--positive)';
+      status.textContent = 'Saved.';
+      buildLayout();
+      renderNotices();
+      setupAIWidget();
+      update();
+    }).withFailureHandler(fail).saveConfig(payload);
+  }).withFailureHandler(fail).getConfig();
 }
 
 /* ---------- Floating Ask-AI widget ---------- */

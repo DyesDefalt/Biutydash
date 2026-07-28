@@ -300,16 +300,9 @@ var ROLE_LABELS = {
   product: 'Product', category: 'Category', orders: 'Orders', units: 'Units Sold',
   dimension: 'Breakdown Dimension'
 };
-var KPI_KEYS = [
-  ['cost', 'Total Spend'], ['impressions', 'Impressions'], ['engagements', 'Engagements'],
-  ['views', 'Views / ThruPlay'], ['clicks', 'Clicks'],
-  ['mmp_sessions', 'In-App Sessions'], ['mmp_installs', 'In-App Installs'], ['mmp_purchases', 'In-App Purchases'],
-  ['mmp_revenue', 'Revenue (MMP)'], ['roas', 'ROAS'], ['mmp_totalAttr', 'Total Attributions'],
-  ['mmp_uninstalls', 'Uninstalls'], ['mmp_dauMau', 'DAU/MAU'],
-  ['web_sessions', 'Web Sessions'], ['web_purchases', 'Web Purchases'],
-  ['store_orders', 'Store Orders'], ['store_revenue', 'Store Revenue'], ['store_aov', 'Average Order Value'], ['store_roas', 'Store ROAS'],
-  ['installs', 'Installs (Ads)'], ['purchases', 'Purchases (Ads)'], ['revenue', 'Revenue (Ads)']
-];
+// Derived from the shared registry: a hand-maintained copy drifted from the
+// dashboard's, and any KPI missing here was wiped from visibleKpis on save.
+var KPI_KEYS = BD.METRICS.map(function(m) { return [m.key, BD.metricLabel(m, 'MMP', 'Web')]; });
 // Dashboard section ids mirror the registry in dashboard.html (sectionDefs
 // plus the console-only sections: alerts, platformCards, topCampaigns,
 // dataEntry). New ids are additive and default to visible.
@@ -783,9 +776,13 @@ function renderCmRows() {
 /* ---------- Display ---------- */
 document.getElementById('accentPicker').addEventListener('input', function() {
   document.getElementById('accentHex').value = this.value;
+  BD.applyAccent(this.value);   // live preview in the sidebar itself
 });
 document.getElementById('accentHex').addEventListener('input', function() {
-  if (/^#[0-9a-fA-F]{6}$/.test(this.value)) document.getElementById('accentPicker').value = this.value;
+  if (/^#[0-9a-fA-F]{6}$/.test(this.value)) {
+    document.getElementById('accentPicker').value = this.value;
+    BD.applyAccent(this.value);
+  }
 });
 
 (function initKpiToggles() {
@@ -905,8 +902,10 @@ function wizardWhy(key) {
   return why[key] || why.custom;
 }
 
-var LABEL_KEYS = ['clicks', 'views', 'engagements', 'installs', 'purchases', 'webPurchases', 'revenue',
-                  'mmp_sessions', 'mmp_installs', 'mmp_purchases', 'mmp_revenue', 'web_sessions', 'web_purchases', 'store_orders', 'store_revenue'];
+// Derived: the hand-written list omitted store_units, store_aov, store_roas and
+// cost_total, all of which vertical presets relabel, so those overrides could be
+// seen in the dashboard but never edited or cleared here.
+var LABEL_KEYS = BD.labelableKeys();
 function renderLabelRows() {
   var el = document.getElementById('labelRows');
   el.innerHTML = LABEL_KEYS.map(function(k) {
@@ -951,6 +950,10 @@ initLicense();
 })();
 
 /* ---------- Save / Load ---------- */
+// The display block as it was last read from storage. Anything the sidebar has
+// no editor for is carried through a save untouched instead of being dropped.
+var loadedDisplay = {};
+
 function collectConfig() {
   var visibleKpis = {};
   document.querySelectorAll('[data-kpi]').forEach(function(cb) { visibleKpis[cb.dataset.kpi] = cb.checked; });
@@ -962,6 +965,23 @@ function collectConfig() {
     for (var i = 0; i < sel.options.length; i++) if (sel.options[i].selected) out.push(sel.options[i].value);
     return out;
   }
+  // Start from what was loaded so unrepresented keys survive, then overwrite
+  // every key this form does own.
+  var display = {};
+  Object.keys(loadedDisplay || {}).forEach(function(k) { display[k] = loadedDisplay[k]; });
+  display.brandName = document.getElementById('brandName').value;
+  display.accentColor = document.getElementById('accentHex').value;
+  display.currency = document.getElementById('currency').value || 'Rp';
+  display.locale = document.getElementById('locale').value || 'id-ID';
+  display.defaultDatePreset = document.getElementById('datePreset').value;
+  display.vertical = document.getElementById('verticalSel').value || 'custom';
+  display.labels = labelOverrides;
+  display.visibleKpis = visibleKpis;
+  display.sections = sections;
+  display.comparePrevious = document.getElementById('comparePrevious').checked;
+  display.appFunnel = selVals('appFunnelSel');
+  display.webFunnel = selVals('webFunnelSel');
+
   return {
     sources: sources.map(function(s) {
       return {name: s.name, sourceType: s.sourceType, platform: s.platform, dateFormat: s.dateFormat,
@@ -979,20 +999,7 @@ function collectConfig() {
     customMetrics: customMetrics.filter(function(m) {
       return m.key && m.formula && BD.parseFormula(m.formula).ok;
     }),
-    display: {
-      brandName: document.getElementById('brandName').value,
-      accentColor: document.getElementById('accentHex').value,
-      currency: document.getElementById('currency').value || 'Rp',
-      locale: document.getElementById('locale').value || 'id-ID',
-      defaultDatePreset: document.getElementById('datePreset').value,
-      vertical: document.getElementById('verticalSel').value || 'custom',
-      labels: labelOverrides,
-      visibleKpis: visibleKpis,
-      sections: sections,
-      comparePrevious: document.getElementById('comparePrevious').checked,
-      appFunnel: selVals('appFunnelSel'),
-      webFunnel: selVals('webFunnelSel')
-    },
+    display: display,
     savedAt: new Date().toISOString()
   };
 }
@@ -1006,6 +1013,7 @@ function saveAll() {
     .withSuccessHandler(function() {
       btn.textContent = 'Save Configuration';
       toast('Configuration saved');
+      loadedDisplay = cfg.display;   // what we just wrote is the new baseline
       updateStatus(cfg);
     })
     .withFailureHandler(function(e) {
@@ -1017,6 +1025,10 @@ function saveAll() {
 
 function loadConfig() {
   google.script.run.withSuccessHandler(function(cfg) {
+    // Keep the display block we loaded. collectConfig() rebuilds display from
+    // the form, and every key the sidebar has no control for (darkDefault, set
+    // only in the dashboard) was dropped on save.
+    loadedDisplay = (cfg && cfg.display) ? cfg.display : {};
     if (!cfg) {
       goalRules = DEFAULT_GOAL_RULES.slice();
       renderGoalRows();
@@ -1066,6 +1078,9 @@ function loadConfig() {
     if (d.accentColor) {
       document.getElementById('accentHex').value = d.accentColor;
       document.getElementById('accentPicker').value = d.accentColor;
+      // The sidebar stored the accent but never applied it to its own CSS, so
+      // a buyer's accent showed everywhere except the panel that sets it.
+      BD.applyAccent(d.accentColor);
     }
     if (d.currency) document.getElementById('currency').value = d.currency;
     if (d.locale) document.getElementById('locale').value = d.locale;
@@ -1091,7 +1106,16 @@ function loadConfig() {
       });
     });
     updateStatus(cfg);
-  }).withFailureHandler(function() { updateStatus(null); }).getConfig();
+  }).withFailureHandler(function(e) {
+    // Distinct from "nothing saved yet": settings exist and could not be read.
+    // Saving from here would overwrite them, so say so rather than inviting it.
+    goalRules = DEFAULT_GOAL_RULES.slice();
+    renderGoalRows();
+    document.getElementById('statusBox').textContent =
+      (e && e.message ? e.message : String(e)) +
+      '\n\nSaving now replaces the stored settings with what is on screen.';
+    toast('Saved settings could not be read', true);
+  }).getConfig();
 }
 
 function updateStatus(cfg) {
@@ -1110,6 +1134,9 @@ function updateStatus(cfg) {
   box.textContent = lines.join('\n');
 }
 
+// Match whatever theme the dashboard last set; the sidebar previously ignored
+// it and always rendered dark.
+BD.applyTheme();
 loadConfig();
 </script>
 </body>

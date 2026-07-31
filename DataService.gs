@@ -18,12 +18,26 @@ var SOURCE_ROLES = {
   // unattributed and simply do not join to ads.
   store: ['date', 'campaign', 'product', 'category', 'orders', 'units', 'revenue'],
   // Report-style breakdowns (age, gender, geo, device, placement, creative):
-  // one dimension column + metrics. One tab = one dimension; the dashboard
-  // renders a section per breakdown kind. kind + platform are added at emit time.
-  breakdown: ['date', 'campaign', 'dimension', 'cost', 'impressions', 'clicks', 'conversions', 'revenue']
+  // one dimension column + metrics, and the dashboard renders a section per
+  // breakdown kind. kind + platform are added at emit time.
+  //
+  // A tab may carry more than one dimension. Meta ships Age and Gender in one
+  // export and Platform and Placement in another, so the tab is read once per
+  // dimension (see breakdownDimHeaders_) and subDimension carries the outer
+  // level when the pair nests, as Placement does inside Platform.
+  //
+  // conversions2 and conversions3 exist because lead-gen exports spread results
+  // over several columns (Meta: website leads, website contacts, messaging
+  // conversations started). All three sum into one conversions figure client
+  // side. Frequency is deliberately absent: it is impressions/reach and summing
+  // it is wrong, so the client derives it.
+  breakdown: ['date', 'campaign', 'dimension', 'cost', 'impressions', 'clicks',
+              'conversions', 'revenue', 'subDimension', 'reach', 'engagements',
+              'conversions2', 'conversions3']
 };
 
-var STRING_ROLES = {date: 1, campaign: 1, adset: 1, event: 1, product: 1, category: 1, dimension: 1};
+var STRING_ROLES = {date: 1, campaign: 1, adset: 1, event: 1, product: 1, category: 1,
+                    dimension: 1, subDimension: 1};
 
 // --- Sheet reading ---
 
@@ -175,13 +189,20 @@ function isSummaryLabel_(v) {
 
 // Collapse sources that would read the same rows twice. Distinctness is tab +
 // source type + event filter, so a GA4 tab mapped once per event set survives.
+// Breakdown tabs add their kind and dimension column: one tab carrying both
+// Age and Gender is two sources reading the same rows for different
+// dimensions, and collapsing those to one silently dropped a whole section.
 function dedupeSources_(sources, errors) {
   var seen = {};
   var kept = [];
   sources.forEach(function(src) {
     if (!src || !src.name) return;
     var ev = src.eventFilter && src.eventFilter.values ? src.eventFilter.values.slice().sort().join('|') : '';
-    var sig = src.name + ' ' + (src.sourceType || 'ads') + ' ' + ev;
+    var type = src.sourceType || 'ads';
+    var dim = type === 'breakdown'
+      ? (src.breakdownKind || '') + ' ' + ((src.columnMap && src.columnMap.dimension) || '')
+      : '';
+    var sig = src.name + ' ' + type + ' ' + ev + ' ' + dim;
     if (seen[sig]) {
       if (errors) errors.push('Sheet "' + src.name + '" is configured more than once; the duplicate was ignored.');
       return;
@@ -415,27 +436,55 @@ var NON_DIMENSION_RE = /\b(state|status|budget|bid|type|objective|delivery|curre
 // Whole-header dimension names, used for auto-detection where a wrong guess is
 // expensive. Substring matching is not safe here: every ad platform ships
 // campaign-level columns whose names contain a dimension word.
+// Indonesian header names sit alongside the English ones: the product's main
+// market exports its reports in Bahasa Indonesia, and those tabs used to fall
+// through to the "other" kind with no section to render them.
 var BREAKDOWN_DIMENSIONS = [
-  {kind: 'gender', re: /^(gender|sex)$/},
-  {kind: 'age', re: /^(age|age group|age range|age bracket)$/},
-  {kind: 'device', re: /^(device|device type|device platform|device category|os|operating system|platform \(device\)|impression device)$/},
-  {kind: 'placement', re: /^(placement|ad placement|position|network|publisher platform|platform position)$/},
-  {kind: 'creative', re: /^(ad name|ad|creative|creative name|asset|asset name)$/},
-  {kind: 'geo', re: /^(country|country\/region|country \/ region|region|province|state|city|geo|geography|location|dma|dma region|metro|metro area)$/}
+  {kind: 'gender', re: /^(gender|sex|jenis kelamin|kelamin)$/},
+  {kind: 'age', re: /^(age|age group|age range|age bracket|umur|usia|kelompok umur|rentang usia)$/},
+  {kind: 'device', re: /^(device|device type|device platform|device category|os|operating system|platform \(device\)|impression device|perangkat|peranti|jenis perangkat)$/},
+  {kind: 'placement', re: /^(placement|ad placement|position|network|publisher platform|platform position|penempatan|posisi)$/},
+  // Sits before creative so a tab carrying both Platform and Ad name resolves
+  // the segment column rather than the ad level.
+  {kind: 'platform', re: /^(platform|publisher_platform|platform \(publisher\))$/},
+  {kind: 'creative', re: /^(ad name|ad|creative|creative name|asset|asset name|nama iklan|iklan|kreatif)$/},
+  {kind: 'geo', re: /^(country|country\/region|country \/ region|region|province|state|city|geo|geography|location|dma|dma region|metro|metro area|provinsi|wilayah|daerah|kota|negara|lokasi)$/}
 ];
 
-// Strict: the header must be a dimension name in full. Returns null otherwise.
-function breakdownDimHeader_(headers) {
+// Strict: every header that is a dimension name in full, in header order.
+// A tab can carry more than one. Meta ships Age and Gender in one export and
+// Platform and Placement in another, and returning only the first match meant
+// the second dimension was silently discarded.
+function breakdownDimHeaders_(headers) {
+  var found = [];
+  var seenKind = {};
   for (var i = 0; i < headers.length; i++) {
     var h = String(headers[i] || '').trim().toLowerCase();
     if (!h || NON_DIMENSION_RE.test(h)) continue;
     for (var j = 0; j < BREAKDOWN_DIMENSIONS.length; j++) {
       if (BREAKDOWN_DIMENSIONS[j].re.test(h)) {
-        return {header: headers[i], kind: BREAKDOWN_DIMENSIONS[j].kind};
+        var kind = BREAKDOWN_DIMENSIONS[j].kind;
+        if (!seenKind[kind]) {
+          seenKind[kind] = 1;
+          found.push({header: headers[i], kind: kind});
+        }
+        break;
       }
     }
   }
-  return null;
+  return found;
+}
+
+// The single best dimension for a tab: the first segment column, falling back to
+// the ad level only when there is no segment. Callers that can handle more than
+// one dimension use breakdownDimHeaders_ instead.
+function breakdownDimHeader_(headers) {
+  var all = breakdownDimHeaders_(headers);
+  if (!all.length) return null;
+  for (var i = 0; i < all.length; i++) {
+    if (all[i].kind !== 'creative') return all[i];
+  }
+  return all[0];
 }
 
 // Loose: only for a column the buyer has explicitly designated as the dimension
@@ -446,12 +495,13 @@ function detectBreakdownKind_(header) {
   var strict = breakdownDimHeader_([h]);
   if (strict) return strict.kind;
   if (NON_DIMENSION_RE.test(h)) return 'other';
-  if (/gender|sex/.test(h)) return 'gender';
-  if (/\bage\b/.test(h)) return 'age';
-  if (/device|operating system/.test(h)) return 'device';
-  if (/placement|position|publisher platform/.test(h)) return 'placement';
-  if (/ad name|creative|asset/.test(h)) return 'creative';
-  if (/country|region|province|city|geo|location|dma|metro/.test(h)) return 'geo';
+  if (/gender|sex|jenis kelamin/.test(h)) return 'gender';
+  if (/\bage\b|\bumur\b|\busia\b/.test(h)) return 'age';
+  if (/device|operating system|perangkat|peranti/.test(h)) return 'device';
+  if (/placement|position|publisher platform|penempatan|posisi/.test(h)) return 'placement';
+  if (/ad name|creative|asset|nama iklan|kreatif/.test(h)) return 'creative';
+  if (/country|region|province|city|geo|location|dma|metro|provinsi|wilayah|daerah|kota|negara|lokasi/.test(h)) return 'geo';
+  if (/platform/.test(h)) return 'platform';
   return 'other';
 }
 
@@ -481,6 +531,74 @@ function getCampaignSamples(limit) {
   return names;
 }
 
+// A tab can carry more than one report dimension. Meta ships Age and Gender in
+// one export and Platform and Placement in another, and a single source can name
+// only one dimension column, so a tab like that becomes one source per dimension.
+//
+// It also fixes a worse case. An ads export segmented by a dimension is a
+// breakdown of another tab's numbers, not an independent ads tab. A workbook
+// holding a campaign-level export plus one tab each for platform, region and
+// demographics read every tab as ads, so the same spend reached the KPIs once per
+// tab. Segmented ads tabs are rewritten to breakdown sources.
+//
+// That rewrite only runs when a clean campaign-level tab of the same platform
+// survives to carry the KPIs. With no such tab, leaving the sources as ads is
+// wrong about the breakdowns but still shows real totals, which beats a dashboard
+// with no numbers at all.
+function splitMultiDimSources_(sources) {
+  var cleanByPlatform = {};
+  sources.forEach(function(src) {
+    if ((src.sourceType || 'ads') !== 'ads') return;
+    // Creative is the ad level of an ads export, not a segment of it.
+    if (!segmentDims_(src.headers).length) cleanByPlatform[src.platform] = 1;
+  });
+
+  var out = [];
+  sources.forEach(function(src) {
+    var type = src.sourceType || 'ads';
+    if (type !== 'ads' && type !== 'breakdown') { out.push(src); return; }
+    var segs = segmentDims_(src.headers);
+    // One segment on a tab already routed to breakdown needs no rewrite, as long
+    // as the mapped dimension column is that segment.
+    if (!segs.length) { out.push(src); return; }
+    if (type === 'ads' && !cleanByPlatform[src.platform]) { out.push(src); return; }
+    if (type === 'breakdown' && segs.length === 1 &&
+        (src.columnMap || {}).dimension === segs[0].header) { out.push(src); return; }
+
+    var cm = detectColumnMap_(src.headers, 'breakdown');
+    if (!cm.dimension && !cm.cost && !cm.impressions && !cm.clicks) { out.push(src); return; }
+
+    // Placement nests inside Platform, so that pair is one source carrying both
+    // levels rather than two unrelated ones.
+    var kinds = segs.map(function(d) { return d.kind; });
+    var nests = kinds.indexOf('placement') !== -1 && kinds.indexOf('platform') !== -1;
+    var emit = nests ? segs.filter(function(d) { return d.kind !== 'platform'; }) : segs;
+
+    emit.forEach(function(d) {
+      var map = {};
+      Object.keys(cm).forEach(function(k) { map[k] = cm[k]; });
+      map.dimension = d.header;
+      map.subDimension = null;
+      if (nests && d.kind === 'placement') {
+        segs.forEach(function(s) { if (s.kind === 'platform') map.subDimension = s.header; });
+      }
+      out.push({
+        name: src.name, sourceType: 'breakdown', platform: src.platform,
+        dateFormat: 'auto', columnMap: map, extraMetrics: [], eventFilter: null,
+        conversionRouting: true, breakdownKind: d.kind, headers: src.headers
+      });
+    });
+  });
+  return out;
+}
+
+// Report dimensions on a tab, excluding the ad level.
+function segmentDims_(headers) {
+  return breakdownDimHeaders_(headers || []).filter(function(d) {
+    return d.kind !== 'creative';
+  });
+}
+
 // Build a full config by scanning every tab: data sources need at least a date,
 // a campaign and a value column; the first grouping-shaped tab becomes the
 // grouping sheet. Returns null when nothing usable is found.
@@ -507,9 +625,12 @@ function autoConfigureFromTabs_() {
     sources.push({
       name: name, sourceType: det.sourceType, platform: det.platform,
       dateFormat: 'auto', columnMap: cm, extraMetrics: [], eventFilter: null,
-      conversionRouting: true, breakdownKind: det.breakdownKind || null
+      conversionRouting: true, breakdownKind: det.breakdownKind || null,
+      headers: det.headers || []
     });
   });
+  sources = splitMultiDimSources_(sources);
+  sources.forEach(function(src) { delete src.headers; });
   if (!sources.length) return null;
   return {
     sources: sources,
@@ -586,16 +707,32 @@ var DETECT_PATTERNS = {
   breakdown: {
     date:        [/^date$/i, /^day$/i],
     campaign:    [/^campaign name$/i, /^campaign$/i],
-    // The single dimension column: geo, age, gender, device, placement or creative.
-    dimension:   [/^age$|age ?group|age ?range/i, /gender|^sex$/i,
-                  /^device$|device type|^os$|operating system/i,
-                  /placement|^position$|publisher platform|network/i,
-                  /^ad name$|^creative( name)?$|asset name/i,
-                  /country|region|province|state|^city$|geo|location|dma|metro/i],
-    cost:        [/^cost$/i, /^spend$/i, /^amount spent$/i, /^total spent$/i, /media cost/i],
+    // The dimension column: geo, age, gender, device, placement, platform or
+    // creative. Creative sits last on purpose. A Meta breakdown export carries
+    // "Ad name" beside the real segment column, and when creative was tried
+    // first a regional export mapped its dimension to the ad name instead.
+    dimension:   [/^age$|age ?group|age ?range|^umur$|^usia$/i, /gender|^sex$|jenis kelamin/i,
+                  /^device$|device type|^os$|operating system|^perangkat$/i,
+                  /placement|^position$|publisher platform|network|^penempatan$/i,
+                  /country|region|province|state|^city$|geo|location|dma|metro|^provinsi$|^wilayah$|^kota$/i,
+                  /^platform$/i,
+                  /^ad name$|^creative( name)?$|asset name|^nama iklan$/i],
+    // The outer level when the pair nests, as Placement does inside Platform.
+    // Tried after dimension, so a platform-only tab maps Platform as its
+    // dimension and leaves this empty.
+    subDimension: [/^platform$|^publisher platform$/i],
+    // Matches the ads patterns: Meta writes the currency into the header
+    // ("Amount spent (IDR)"), so this cannot be fully anchored.
+    cost:        [/^cost$/i, /^spend$/i, /^total spent$/i, /amount spent|media cost/i],
     impressions: [/^impressions?$/i],
+    reach:       [/^reach$/i],
     clicks:      [/^link clicks$/i, /^clicks$/i, /^taps$/i],
-    conversions: [/^conversions$/i, /^results$/i, /^purchases$/i, /^leads$/i],
+    engagements: [/^post engagements$/i, /^engagements?$/i, /^post reactions$/i],
+    // Lead-gen exports spread results over several columns; all three sum into
+    // one conversions figure client side.
+    conversions:  [/^conversions$/i, /^results$/i, /^purchases$/i, /^website leads$/i, /^leads$/i],
+    conversions2: [/^website contacts$/i, /^contacts$/i],
+    conversions3: [/^messaging conversations started$/i, /^conversations started$/i],
     revenue:     [/^revenue$/i, /conversion value|purchase value/i]
   }
 };
@@ -622,13 +759,20 @@ function detectPlatform_(headers) {
   }
 
   // Report-style breakdowns: a distinctive dimension column (age/gender/device/
-  // placement/creative/geo) alongside metrics, but not a store/analytics tab.
+  // placement/platform/creative/geo) alongside metrics, but not a store or
+  // analytics tab.
   var hasBreakdownMetric = has(/^cost$|^spend$|^amount spent$|^total spent$|^impressions?$|^clicks$|^link clicks$/i);
   // Roles a breakdown export cannot carry (SOURCE_ROLES.breakdown has no place
   // for them). Their presence means this is a campaign-level ads tab that
   // happens to include a dimension column, and routing it to breakdown would
   // drop its spend out of every KPI, funnel, table and alert.
-  var hasAdsOnlyRole = has(/^(ad set name|ad group name|installs?|app installs|purchases?|results|video views|engagements?|thruplay|reach|frequency)$/i);
+  //
+  // Reach, frequency and engagements used to sit in this list. Breakdown now
+  // carries reach and engagements and derives frequency, and keeping them here
+  // classified every Meta demographic export as a campaign-level ads tab. When
+  // a workbook held one such tab per breakdown, all of them were read as ads and
+  // the same spend landed in the KPIs once per tab.
+  var hasAdsOnlyRole = has(/^(ad set name|ad group name|installs?|app installs|purchases?|results|video views|thruplay)$/i);
   var dim = hasBreakdownMetric && !hasAdsOnlyRole ? breakdownDimHeader_(headers) : null;
   if (dim) {
     var bp = has(/thruplay|reach/i) ? 'Meta' : has(/tiktok|15.second/i) ? 'TikTok' :

@@ -151,6 +151,49 @@ function buildDemoTabs_() {
   });
   st.getRange(2, 1, rows.length, 7).setValues(rows);
 
+  // Report-style breakdown tabs. Without these, "Insert demo data" left every
+  // audience section hidden, because each one gates on having rows of its kind.
+  // Two of the tabs carry two dimensions each, which is the shape ad platforms
+  // actually export: Meta ships age with gender, and platform with placement.
+  function breakdownSheet(name, dimHeaders, values) {
+    var headers = ['Date', 'Campaign name'].concat(dimHeaders)
+      .concat(['Cost', 'Impressions', 'Reach', 'Clicks', 'Post engagements', 'Conversions', 'Revenue']);
+    var sh = sheet(name, headers);
+    var out = [];
+    dates.forEach(function(d) {
+      values.forEach(function(v, vi) {
+        var impr = n(9000 - vi * 500, 0.9);
+        var clicks = Math.round(impr * (0.01 + rnd() * 0.03));
+        var conv = Math.round(clicks * (0.03 + rnd() * 0.08));
+        var row = [iso(d), allCamps[vi % allCamps.length]];
+        for (var k = 0; k < dimHeaders.length; k++) row.push(v[k]);
+        row.push(n(120000 - vi * 6000, 0.7), impr, Math.round(impr / (1.05 + rnd() * 0.3)),
+                 clicks, Math.round(clicks * (1.5 + rnd() * 3)), conv, n(conv * 90000, 0.6));
+        out.push(row);
+      });
+    });
+    sh.getRange(2, 1, out.length, headers.length).setValues(out);
+    return name;
+  }
+  var AGE_GENDER = [];
+  ['18-24', '25-34', '35-44', '45-54', '55-64', '65+'].forEach(function(a) {
+    ['female', 'male'].forEach(function(gg) { AGE_GENDER.push([a, gg]); });
+  });
+  AGE_GENDER.push(['25-34', 'unknown']);
+  breakdownSheet('Demographics', ['Age', 'Gender'], AGE_GENDER);
+  breakdownSheet('Platform Placement', ['Platform', 'Placement'], [
+    ['instagram', 'Feed'], ['instagram', 'Instagram Stories'], ['instagram', 'Instagram Reels'],
+    ['instagram', 'Explore home'], ['facebook', 'Feed'], ['facebook', 'Facebook Reels'],
+    ['facebook', 'Facebook Stories']
+  ]);
+  breakdownSheet('Device', ['Device'], [['Android'], ['iOS'], ['Desktop'], ['Mobile Web']]);
+  // Indonesian province names plus one country, so the "N of M regions shown on
+  // map" note is visible and the table-only fallback is demonstrated.
+  breakdownSheet('Region', ['Region'], [
+    ['DKI Jakarta'], ['Jawa Barat'], ['Jawa Timur'], ['Jawa Tengah'], ['Banten'],
+    ['Bali'], ['Sumatera Utara'], ['Sulawesi Selatan'], ['Singapore']
+  ]);
+
   var gr = sheet('Grouping', ['Campaign', 'Campaign Name']);
   rows = [];
   allCamps.forEach(function(c) {
@@ -161,14 +204,20 @@ function buildDemoTabs_() {
   // Point the dashboard at the demo tabs.
   var sources = [];
   var grouping = null;
-  ['Google', 'Meta', 'TikTok', 'GA4', 'Appsflyer', 'Store', 'Grouping'].forEach(function(name) {
+  ['Google', 'Meta', 'TikTok', 'GA4', 'Appsflyer', 'Store',
+   'Demographics', 'Platform Placement', 'Device', 'Region', 'Grouping'].forEach(function(name) {
     var det = autoDetectSource(DEMO_PREFIX + name);
     if (!det) return;
     if (det.isGrouping) { grouping = det.grouping; return; }
     sources.push({name: DEMO_PREFIX + name, sourceType: det.sourceType, platform: det.platform,
                   dateFormat: 'auto', columnMap: det.columnMap, extraMetrics: [], eventFilter: null,
-                  conversionRouting: true});
+                  conversionRouting: true, breakdownKind: det.breakdownKind || null,
+                  headers: det.headers || []});
   });
+  // Same rewrite the zero-config path uses, so a tab holding two dimensions
+  // becomes one source per dimension here too.
+  sources = splitMultiDimSources_(sources);
+  sources.forEach(function(src) { delete src.headers; });
   saveConfig({
     sources: sources,
     groupingSheet: grouping,

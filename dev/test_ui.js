@@ -98,10 +98,10 @@ payload.breakdown.rows.forEach(function (r) { _kinds[r[_bki]] = 1; });
 ['age', 'gender', 'device', 'placement', 'geo', 'creative'].forEach(function (k) {
   check('breakdown kind present: ' + k, !!_kinds[k], Object.keys(_kinds));
 });
-// ads = platform + sheet prefixes + 13 roles; breakdown = kind + platform + 8.
+// ads = platform + sheet prefixes + 13 roles; breakdown = kind + platform + 13.
 check('payload fixed-column counts match role lists',
   payload.ads.fixed === 15 && payload.mmp.fixed === 16 && payload.web.fixed === 6 &&
-  payload.store.fixed === 7 && payload.breakdown.fixed === 10,
+  payload.store.fixed === 7 && payload.breakdown.fixed === 15,
   {ads: payload.ads.fixed, mmp: payload.mmp.fixed, web: payload.web.fixed,
    store: payload.store.fixed, breakdown: payload.breakdown.fixed});
 
@@ -316,8 +316,59 @@ if (!CHROME) {
   check('geo: table filled', /<td/.test(sectionInner(dom, 'geo')));
   check('geo: choropleth svg rendered', /geo-svg/.test(sectionInner(dom, 'geo')) && /<path /.test(sectionInner(dom, 'geo')));
   check('geo: map match note present', /shown on map/.test(sectionInner(dom, 'geo')));
-  check('gender: doughnut legend filled', hasSection(dom, 'gender') && /legend-item/.test(sectionInner(dom, 'gender')));
-  check('age: table filled', hasSection(dom, 'age') && /<td/.test(sectionInner(dom, 'age')));
+  var geoInner = sectionInner(dom, 'geo');
+  // Discrete steps plus a labelled legend, so a fill can be read back to a range;
+  // a continuous opacity ramp could not be. The step count comes from GEO_STEPS,
+  // which is set by what the ordinal palette check passes, not by preference.
+  var geoSteps = parseInt((dashHtml.match(/var GEO_STEPS = (\d+)/) || [])[1], 10);
+  check('geo: bucket scale legend matches GEO_STEPS',
+    geoSteps >= 3 && /class="geo-scale"/.test(geoInner) &&
+    (geoInner.match(/<i style="background:/g) || []).length === geoSteps,
+    {geoSteps: geoSteps, swatches: (geoInner.match(/<i style="background:[^"]*"/g) || []).length});
+  check('geo: top five panel ranked', /class="geo-top-row"/.test(geoInner) &&
+    /of total/.test(geoInner));
+  // The fixture deliberately includes two countries alongside Indonesian
+  // provinces, so the note must report a subset rather than claiming a full match.
+  check('geo: note reports a subset when regions are off the map', (function () {
+    var m = geoInner.match(/(\d+) of (\d+) regions shown on map/);
+    return !!m && parseInt(m[1], 10) > 0 && parseInt(m[1], 10) < parseInt(m[2], 10);
+  })(), (geoInner.match(/\d+ of \d+ regions shown on map/) || [])[0]);
+  // The tooltip is the only place most of these metrics appear on the map, so it
+  // has to be reachable without a mouse.
+  check('geo: map paths are focusable', /<path [^>]*tabindex="0"/.test(geoInner));
+  check('geo: map paths carry a metric aria-label', /<path [^>]*aria-label="[^"]+/.test(geoInner));
+  var genderInner = sectionInner(dom, 'gender');
+  check('gender: legend filled', hasSection(dom, 'gender') && /legend-item/.test(genderInner));
+  check('gender: split bar segments carry percentages',
+    /class="split-seg"/.test(genderInner) && /\d+\.\d%<\/span>/.test(genderInner));
+  check('gender: split bar widths sum to 100%', (function () {
+    var w = (genderInner.match(/class="split-seg" style="width:([\d.]+)%/g) || [])
+      .map(function (s) { return parseFloat(s.replace(/.*width:/, '')); });
+    if (!w.length) return false;
+    return Math.abs(w.reduce(function (a, b) { return a + b; }, 0) - 100) < 0.5;
+  })(), genderInner.match(/width:[\d.]+%/g));
+  check('gender: per-gender tiles rendered', /class="bd-tile"/.test(genderInner));
+  var ageInner = sectionInner(dom, 'age');
+  check('age: table filled', hasSection(dom, 'age') && /<td/.test(ageInner));
+  // Age is an ordered scale: it must read low to high whatever the values do.
+  check('age: rows in ascending age order', (function () {
+    var lead = (ageInner.match(/<td class="txt" title="[^"]*"/g) || [])
+      .map(function (s) { var m = s.match(/\d+/); return m ? parseInt(m[0], 10) : -1; })
+      .filter(function (v) { return v >= 0; });
+    if (lead.length < 3) return false;
+    for (var i = 1; i < lead.length; i++) if (lead[i] < lead[i - 1]) return false;
+    return true;
+  })(), (ageInner.match(/<td class="txt" title="[^"]*"/g) || []).slice(0, 8));
+
+  var mixInner = sectionInner(dom, 'platformMix');
+  check('platformMix: section shown', hasSection(dom, 'platformMix'));
+  check('platformMix: one card per platform',
+    (mixInner.match(/class="card platform-card"/g) || []).length >= 2,
+    (mixInner.match(/class="card platform-card"/g) || []).length);
+  check('platformMix: placements nested inside the cards',
+    /class="pf-mix-sub"/.test(mixInner) && /class="pf-place"/.test(mixInner));
+  check('platformMix: known platforms get a mark, not initials',
+    /class="pf-mark"/.test(mixInner), mixInner.indexOf('pf-mark'));
   check('device: table filled', hasSection(dom, 'device') && /<td/.test(sectionInner(dom, 'device')));
   check('placement: table filled', hasSection(dom, 'placement') && /<td/.test(sectionInner(dom, 'placement')));
   check('creativeTable: shown + rows', hasSection(dom, 'creativeTable') && /<td/.test(sectionInner(dom, 'creativeTable')));
@@ -330,6 +381,7 @@ if (!CHROME) {
   check('auto-hide: geo hidden when no data', !hasSection(domNoBd, 'geo'));
   check('auto-hide: gender hidden when no data', !hasSection(domNoBd, 'gender'));
   check('auto-hide: creativeTable hidden when no data', !hasSection(domNoBd, 'creativeTable'));
+  check('auto-hide: platformMix hidden when no data', !hasSection(domNoBd, 'platformMix'));
   check('auto-hide: campaign table still shown', hasSection(domNoBd, 'campaignTable'));
 
   // AI: no key -> rule-based insights, no floating widget. With a key -> widget appears.

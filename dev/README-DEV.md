@@ -28,6 +28,31 @@ on purpose so every industry template has something to show. Both the shipped
 sample workbook (`make_sample_xlsx.js`) and the live seeder (`seed_sheet.js`) read
 from it.
 
+Two of the breakdown tabs deliberately carry two dimensions each (`Demografi`
+holds Umur and Jenis Kelamin, `Platform Placement` holds Platform and Placement),
+because that is what ad platforms actually export and the shape that used to lose
+its second dimension. `Demografi` also uses Indonesian headers, so the
+non-English detection path is covered by the same fixture.
+
+## Rebuilding the map data
+
+```
+node dev/make_geo_data.js          # rewrites BD_GEO.idn in geo_data.html
+node dev/make_geo_data.js --in path/to/ne_10m_admin_1_states_provinces.geojson
+```
+
+Source is Natural Earth 10m admin-1, which is public domain. That matters: the
+file ships inside a product that is sold, and the common alternatives for
+Indonesian province boundaries derive from GADM, whose terms forbid commercial
+redistribution. Without `--in` the script fetches and caches under `dev/.cache`.
+
+The world set is left byte-identical on purpose; regenerating it would change
+every country outline and risk breaking country-level matching for buyers already
+using it. Provinces created by splitting a parent (Kalimantan Utara, and the 2022
+Papua provinces) have no polygon of their own and are deliberately not aliased to
+their parent, so they rank in the table but stay off the map rather than shading a
+region the export never named.
+
 ## Maton gateway helpers (need a key)
 
 These use the Maton API gateway (`https://api.maton.ai/{app}/...`) so Google API

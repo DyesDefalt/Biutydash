@@ -184,12 +184,74 @@ html[data-theme="dark"] .date-input::-webkit-calendar-picker-indicator{filter:in
 .plat-row .v.bad{color:var(--negative)}
 .plat-row .v.good{color:var(--positive)}
 
+/* Platform Mix: one card per publisher platform, with that platform's placements
+   nested inside it. Placements are a part-to-whole within their platform, never
+   across platforms, so the shares are computed and shaded per card. */
+.pf-mark .icon{width:20px;height:20px;stroke-width:1.7}
+.pf-chip{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:var(--r-sm);font-size:var(--fs-2xs);font-weight:700;letter-spacing:-.02em;flex:none}
+.pf-mix-sub{margin-top:10px;border-top:1px solid var(--grid-line);padding-top:8px}
+.pf-mix-h{font-size:var(--fs-2xs);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);margin-bottom:6px}
+.pf-place{display:grid;grid-template-columns:minmax(0,1fr) 46px auto;gap:8px;align-items:center;padding:3px 0;font-size:var(--fs-xs)}
+.pf-place .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2)}
+.pf-place .track{height:5px;border-radius:2px;background:var(--bg-surface-2);overflow:hidden}
+.pf-place .track i{display:block;height:100%}
+.pf-place .sh{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.pf-place .ex{font-variant-numeric:tabular-nums;color:var(--text-2);grid-column:1/4;text-align:right;font-size:var(--fs-2xs);margin-top:-2px}
+
+/* Gender split bar: part-to-whole, so percentages are read straight off the bar
+   rather than inferred from arc angles. The 2px gaps are surface-coloured so
+   adjacent segments never touch. */
+.split-bar{display:flex;width:100%;height:34px;border-radius:var(--r-sm);overflow:hidden;gap:2px;background:var(--bg-surface-2)}
+.split-seg{position:relative;display:flex;align-items:center;justify-content:center;min-width:2px;transition:width .2s var(--ease)}
+.split-seg span{font-size:var(--fs-xs);font-weight:700;font-variant-numeric:tabular-nums;padding:0 4px;white-space:nowrap}
+.split-legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}
+.bd-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.bd-tile{border:1px solid var(--border);border-radius:var(--r-sm);padding:10px 12px;background:var(--bg-surface-2)}
+.bd-tile-h{display:flex;align-items:center;gap:6px;margin-bottom:7px}
+.bd-tile-h .dot{width:9px;height:9px;border-radius:var(--r-full);flex:none}
+.bd-tile-h .nm{font-size:var(--fs-xs);font-weight:700;text-transform:capitalize}
+.bd-tile-row{display:flex;justify-content:space-between;gap:10px;font-size:var(--fs-2xs);padding:1px 0}
+.bd-tile-row .k{color:var(--text-2)}
+.bd-tile-row .v{font-weight:600;font-variant-numeric:tabular-nums}
+
 /* Geolocation map */
+.geo-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(210px,1fr);gap:var(--sp-4);align-items:start}
+@media (max-width:820px){.geo-layout{grid-template-columns:minmax(0,1fr)}}
 .geo-map-wrap{position:relative;width:100%;background:var(--bg-surface-2);border:1px solid var(--border);border-radius:var(--r-sm);overflow:hidden;min-height:40px}
+/* Land with no data in the period: a neutral, off the ramp's hue. Picked for two
+   ratios at once, 1.33:1 against the map's own background so it reads as land,
+   and 2.11:1 against the palest ramp step so it never reads as the lowest
+   bucket. The first value tried was 1.05:1 on the background and the country
+   simply disappeared. */
+:root{--geo-empty:#283855}
+html[data-theme="light"]{--geo-empty:#e2e0d3}
 .geo-svg{display:block;width:100%;height:auto}
 .geo-svg path{transition:fill .1s,stroke .1s;cursor:pointer}
-.geo-svg path:hover{stroke:var(--accent);stroke-width:1.2}
-.geo-tip{position:absolute;z-index:50;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:6px 9px;font-size:var(--fs-xs);color:var(--text-1);pointer-events:none;box-shadow:var(--shadow-md);white-space:nowrap}
+.geo-svg path:hover,.geo-svg path.geo-lit{stroke:var(--accent);stroke-width:1.2}
+.geo-svg path:focus-visible{outline:none;stroke:var(--accent);stroke-width:1.6}
+.geo-tip{position:absolute;z-index:50;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--r-sm);padding:7px 10px;font-size:var(--fs-xs);color:var(--text-1);pointer-events:none;box-shadow:var(--shadow-md);max-width:230px}
+.geo-tip .geo-tip-name{font-weight:700;margin-bottom:4px}
+.geo-tip table{border-collapse:collapse;width:100%}
+.geo-tip td{padding:1px 0;white-space:nowrap}
+.geo-tip td:last-child{text-align:right;padding-left:12px;font-variant-numeric:tabular-nums}
+.geo-tip td.k{color:var(--text-2)}
+
+/* Choropleth scale legend: five steps, so a fill can be read back to a range. */
+.geo-scale{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:var(--fs-2xs);color:var(--text-2)}
+.geo-scale .sw{display:flex;border-radius:2px;overflow:hidden;border:1px solid var(--border)}
+.geo-scale .sw i{width:22px;height:10px;display:block}
+
+/* Top regions panel */
+.geo-top{border:1px solid var(--border);border-radius:var(--r-sm);padding:var(--sp-3);background:var(--bg-surface-2)}
+.geo-top-h{font-size:var(--fs-2xs);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);margin-bottom:8px}
+.geo-top-row{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:5px 4px;border-radius:var(--r-sm);cursor:default}
+.geo-top-row:hover,.geo-top-row.geo-lit{background:var(--accent-soft)}
+.geo-top-row .rk{color:var(--text-3);font-size:var(--fs-2xs);font-variant-numeric:tabular-nums}
+.geo-top-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-xs)}
+.geo-top-row .vl{font-size:var(--fs-xs);font-weight:600;font-variant-numeric:tabular-nums}
+.geo-top-bar{grid-column:2/4;height:4px;border-radius:2px;background:var(--bg-surface);overflow:hidden;margin-top:3px}
+.geo-top-bar i{display:block;height:100%;background:var(--chart-accent)}
+.geo-top-row .off{color:var(--text-3);font-size:var(--fs-2xs)}
 
 /* Floating Ask-AI widget */
 .ai-fab{position:fixed;right:20px;bottom:20px;z-index:300;background:var(--accent);color:var(--accent-contrast);border:none;border-radius:var(--r-full);padding:11px 16px;font-weight:700;font-size:var(--fs-base);cursor:pointer;box-shadow:var(--shadow-md);display:flex;align-items:center;gap:7px}
@@ -553,12 +615,16 @@ function initDashboard(data) {
   });
   G.allGroups = Object.keys(groupSet).sort();
 
-  // Date bounds
+  // Date bounds. Breakdown rows count: an export often covers a longer period for
+  // the segment reports than for the campaign-level tab, and leaving them out
+  // clipped the range to the ads tab, so whole regions and age groups sat outside
+  // the default window with nothing on screen to say why.
   var dates = [];
   G.records.forEach(function(r) { if (r.date) dates.push(r.date); });
   G.mmpRows.forEach(function(r) { if (r.date) dates.push(r.date); });
   G.webRows.forEach(function(r) { if (r.date) dates.push(r.date); });
   G.storeRows.forEach(function(r) { if (r.date) dates.push(r.date); });
+  G.breakdownRows.forEach(function(r) { if (r.date) dates.push(r.date); });
   dates.sort();
   G.minDate = dates[0] || '';
   G.maxDate = dates[dates.length - 1] || '';
@@ -812,42 +878,100 @@ function bdOf(sets, kind) {
   return (sets.bd || []).filter(function(r) { return (r.kind || 'other') === kind; });
 }
 
+// Sum one breakdown row into an accumulator, then recompute every ratio from the
+// summed components. Shared by the one-key and two-key groupers so there is a
+// single place where a metric is defined.
+var BD_SUM = ['cost', 'impressions', 'reach', 'clicks', 'engagements', 'revenue'];
+function bdAccum_(o, r) {
+  for (var i = 0; i < BD_SUM.length; i++) o[BD_SUM[i]] += r[BD_SUM[i]] || 0;
+  // Lead-gen exports spread results over several columns; they are one figure.
+  o.conversions += (r.conversions || 0) + (r.conversions2 || 0) + (r.conversions3 || 0);
+}
+function bdFinalize_(o) {
+  o.ctr = BD.safeDiv(o.clicks, o.impressions) * 100;
+  o.cpc = BD.safeDiv(o.cost, o.clicks);
+  o.cpm = BD.safeDiv(o.cost, o.impressions) * 1000;
+  o.cpa = BD.safeDiv(o.cost, o.conversions);
+  o.roas = BD.safeDiv(o.revenue, o.cost) * 100;
+  // Frequency is never summed: it is impressions per person reached.
+  o.frequency = BD.safeDiv(o.impressions, o.reach);
+  o.cpe = BD.safeDiv(o.cost, o.engagements);
+  return o;
+}
+function bdBlank_(extra) {
+  var o = {cost: 0, impressions: 0, reach: 0, clicks: 0, engagements: 0, conversions: 0, revenue: 0};
+  if (extra) Object.keys(extra).forEach(function(k) { o[k] = extra[k]; });
+  return o;
+}
+
 // Aggregate breakdown rows by their dimension value -> array of {dimension, cost,
-// impressions, clicks, conversions, revenue, ctr, cpc, cpm, roas}, sorted by the
-// chosen sort metric (default cost). Ratios recomputed from summed components.
+// impressions, reach, clicks, engagements, conversions, revenue, ctr, cpc, cpm,
+// cpa, roas, frequency, cpe}. Ratios recomputed from summed components.
 function breakdownAggRows(rows) {
   var g = {};
   rows.forEach(function(r) {
     var d = r.dimension || '(none)';
-    var o = g[d] || (g[d] = {dimension: d, cost: 0, impressions: 0, clicks: 0, conversions: 0, revenue: 0});
-    o.cost += r.cost || 0; o.impressions += r.impressions || 0; o.clicks += r.clicks || 0;
-    o.conversions += r.conversions || 0; o.revenue += r.revenue || 0;
+    bdAccum_(g[d] || (g[d] = bdBlank_({dimension: d})), r);
   });
-  return Object.keys(g).map(function(k) {
-    var o = g[k];
-    o.ctr = BD.safeDiv(o.clicks, o.impressions) * 100;
-    o.cpc = BD.safeDiv(o.cost, o.clicks);
-    o.cpm = BD.safeDiv(o.cost, o.impressions) * 1000;
-    o.cpa = BD.safeDiv(o.cost, o.conversions);
-    o.roas = BD.safeDiv(o.revenue, o.cost) * 100;
-    return o;
-  });
+  return Object.keys(g).map(function(k) { return bdFinalize_(g[k]); });
 }
 
-// Metric options offered by the breakdown metric switchers.
+// Two-key variant: groups by an outer field as well as the dimension, for a
+// nested breakdown such as placement inside platform. Returns
+// [{outer, dimension, ...metrics}]; rows with an empty outer are skipped so a
+// tab without the outer column cannot produce a blank group.
+function breakdownAggRows2(rows, outerKey) {
+  var g = {};
+  rows.forEach(function(r) {
+    var outer = String(r[outerKey] || '').trim();
+    if (!outer) return;
+    var d = r.dimension || '(none)';
+    var k = outer + ' ' + d;
+    bdAccum_(g[k] || (g[k] = bdBlank_({outer: outer, dimension: d})), r);
+  });
+  return Object.keys(g).map(function(k) { return bdFinalize_(g[k]); });
+}
+
+// Metric options offered by the breakdown metric switchers. ratio marks the ones
+// that must never be summed, so bdTableCols can label them.
 var BD_METRICS = [
   {key: 'cost', label: 'Spend', fmt: 'currency'},
   {key: 'impressions', label: 'Impressions', fmt: 'number'},
+  {key: 'reach', label: 'Reach', fmt: 'number'},
   {key: 'clicks', label: 'Clicks', fmt: 'number'},
+  {key: 'engagements', label: 'Engagements', fmt: 'number'},
   {key: 'conversions', label: 'Conversions', fmt: 'number'},
   {key: 'revenue', label: 'Revenue', fmt: 'currency'},
   {key: 'ctr', label: 'CTR %', fmt: 'percent'},
+  {key: 'frequency', label: 'Frequency', fmt: 'ratio', ratio: 1},
   {key: 'cpc', label: 'CPC', fmt: 'currency'},
   {key: 'cpm', label: 'CPM', fmt: 'currency'},
+  {key: 'cpe', label: 'Cost / Engagement', fmt: 'currency'},
   {key: 'cpa', label: 'Cost / Conv.', fmt: 'currency'},
   {key: 'roas', label: 'ROAS %', fmt: 'percent'}
 ];
 function bdMetric(key) { for (var i = 0; i < BD_METRICS.length; i++) if (BD_METRICS[i].key === key) return BD_METRICS[i]; return BD_METRICS[0]; }
+
+// Metrics a kind actually has data for. A lead-gen workbook has no revenue
+// column, so offering Revenue and ROAS in its switcher only offers a flat zero.
+// Base metrics qualify on a non-zero sum; a ratio qualifies when the components
+// it is computed from do.
+var BD_METRIC_DEPS = {
+  ctr: ['clicks', 'impressions'], cpc: ['cost', 'clicks'], cpm: ['cost', 'impressions'],
+  cpe: ['cost', 'engagements'], cpa: ['cost', 'conversions'], roas: ['revenue', 'cost'],
+  frequency: ['impressions', 'reach']
+};
+function bdUsableMetrics(rows) {
+  var tot = bdBlank_();
+  rows.forEach(function(r) { bdAccum_(tot, r); });
+  function has(k) { return Math.abs(tot[k] || 0) > 0; }
+  var out = BD_METRICS.filter(function(m) {
+    var deps = BD_METRIC_DEPS[m.key];
+    if (!deps) return has(m.key);
+    return deps.every(has);
+  });
+  return out.length ? out : [BD_METRICS[0]];
+}
 
 /* ---------- Aggregation ---------- */
 var ADS_SUM = ['cost', 'impressions', 'clicks', 'views', 'engagements', 'installs',
@@ -983,7 +1107,18 @@ var ICON_PATHS = {
   sortDown:  '<path d="M12 6v12m4.5-4.5L12 18l-4.5-4.5"/>',
   dot:       '<circle cx="12" cy="12" r="3.2"/>',
   down:      '<path d="M12 5v14m5-5-5 5-5-5"/>',
-  chevron:   '<path d="M9 5l7 7-7 7"/>'
+  chevron:   '<path d="M9 5l7 7-7 7"/>',
+  // Platform marks. Drawn in the same stroked 24x24 line style as the icons
+  // above rather than as the platforms' own artwork: it keeps one visual system,
+  // stays legible at 16px in both themes, and ships no third-party logo files.
+  pfInstagram: '<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="16.6" cy="7.4" r=".9"/>',
+  pfFacebook:  '<rect x="4" y="4" width="16" height="16" rx="5"/><path d="M14.6 8.2h-1.3a1.9 1.9 0 0 0-1.9 1.9V20"/><path d="M9.7 13h4.4"/>',
+  pfTiktok:    '<path d="M13.6 4v9.8a3.2 3.2 0 1 1-3.2-3.2"/><path d="M13.6 5.6A4.8 4.8 0 0 0 18 9.1"/>',
+  pfGoogle:    '<path d="M19.4 12a7.4 7.4 0 1 1-2.2-5.2"/><path d="M12.4 12h7v3"/>',
+  pfLinkedin:  '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.2 10.6V16"/><circle cx="8.2" cy="7.9" r=".9"/><path d="M11.7 16v-5.4m0 1.6a2 2 0 0 1 4 0V16"/>',
+  pfYoutube:   '<rect x="3" y="6.2" width="18" height="11.6" rx="3.4"/><path d="M11 9.9l4.2 2.3-4.2 2.3z"/>',
+  pfX:         '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.6 8.6l6.8 6.8m0-6.8-6.8 6.8"/>',
+  pfShopee:    '<path d="M6 8.6h12l-1 11.4H7z"/><path d="M9.2 8.6a2.8 2.8 0 0 1 5.6 0"/>'
 };
 function icon(name, cls) {
   var p = ICON_PATHS[name];
@@ -1049,7 +1184,7 @@ function refreshRailNav() {
   var vis = {
     overview: true,
     campaigns: ['campaignTable', 'adsetTable', 'creativeTable', 'productTable', 'dailyTable'].some(usable),
-    platforms: sectionEnabled('platformCards') || ['geo', 'gender', 'age', 'device', 'placement'].some(usable),
+    platforms: sectionEnabled('platformCards') || ['geo', 'gender', 'age', 'device', 'placement', 'platformMix'].some(usable),
     alerts: sectionEnabled('alerts') || sectionEnabled('insights'),
     dataEntry: sectionEnabled('dataEntry') && entrySources().length > 0,
     settings: true
@@ -1165,10 +1300,17 @@ function buildFilterDrawer() {
 function sectionDefs() {
   var storeGate = function() { return G.storeRows.length > 0; };
   var bdGate = function(kind) { return function() { return (G.bd[kind] || []).length > 0; }; };
-  var metricOpts = BD_METRICS.map(function(m) { return '<option value="' + m.key + '">' + m.label + '</option>'; }).join('');
+  // Per kind, so a workbook without a revenue column never offers Revenue or
+  // ROAS. Built from the unfiltered rows so the list does not shift as filters
+  // narrow the data under the open select.
+  function metricOpts(kind) {
+    return bdUsableMetrics(G.bd[kind] || []).map(function(m) {
+      return '<option value="' + m.key + '">' + m.label + '</option>';
+    }).join('');
+  }
   function bdChartInner(kind, metricId, canvasId, tableId) {
     return '<div class="chart-header"><span class="lbl">Metric</span>' +
-      '<select class="chart-select bd-metric" data-bd="' + kind + '" id="' + metricId + '">' + metricOpts + '</select>' +
+      '<select class="chart-select bd-metric" data-bd="' + kind + '" id="' + metricId + '">' + metricOpts(kind) + '</select>' +
       '<button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="exportTable(\'' + kind + '\')">Export CSV</button></div>' +
       '<div class="chart-box" style="height:280px"><canvas id="' + canvasId + '"></canvas></div>' +
       '<div class="table-wrap" id="' + tableId + '" style="margin-top:12px"></div>';
@@ -1189,25 +1331,31 @@ function sectionDefs() {
       inner: '<div class="retention-grid" id="retentionGrid"></div>'},
     {id: 'efficiency', view: 'overview', title: 'Calculated Efficiency Metrics', sub: 'zero-value metrics hidden', open: true,
       inner: '<div class="calc-grid" id="calcGrid"></div>'},
-    {id: 'geo', view: 'platforms', title: 'Geolocation Performance', sub: 'shaded map where regions match, detail table always', open: true, gate: bdGate('geo'),
+    {id: 'geo', view: 'platforms', title: 'Geolocation Performance', sub: 'shaded map where regions match, top five and detail table always', open: true, gate: bdGate('geo'),
       inner: '<div class="card"><div class="chart-header"><span class="lbl">Metric</span>' +
-        '<select class="chart-select bd-metric" data-bd="geo" id="geoMetric">' + metricOpts + '</select>' +
+        '<select class="chart-select bd-metric" data-bd="geo" id="geoMetric">' + metricOpts('geo') + '</select>' +
         '<span class="sub" id="geoNote" style="margin-left:auto"></span></div>' +
-        '<div class="geo-map-wrap" id="geoMapWrap"></div>' +
+        '<div class="geo-layout">' +
+        '<div><div class="geo-map-wrap" id="geoMapWrap"></div><div id="geoScale"></div></div>' +
+        '<div class="geo-top" id="geoTop"></div></div>' +
         '<div class="table-tools" style="margin-top:10px"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'geo\')">Export CSV</button></div>' +
         '<div class="table-wrap" id="geoTableWrap"></div></div>'},
-    {id: 'gender', view: 'platforms', title: 'Gender Breakdown', sub: 'share by gender', open: true, gate: bdGate('gender'),
+    {id: 'gender', view: 'platforms', title: 'Gender Breakdown', sub: 'share of the selected metric, and efficiency per gender', open: true, gate: bdGate('gender'),
       inner: '<div class="card"><div class="chart-header"><span class="lbl">Metric</span>' +
-        '<select class="chart-select bd-metric" data-bd="gender" id="genderMetric">' + metricOpts + '</select>' +
+        '<select class="chart-select bd-metric" data-bd="gender" id="genderMetric">' + metricOpts('gender') + '</select>' +
         '<button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="exportTable(\'gender\')">Export CSV</button></div>' +
-        '<div class="doughnut-wrap"><div class="doughnut-box"><canvas id="genderChart"></canvas></div>' +
-        '<div class="doughnut-legend" id="genderLegend"></div></div>' +
+        '<div id="genderSplit"></div>' +
+        '<div class="split-legend" id="genderLegend"></div>' +
+        '<div class="bd-tiles" id="genderTiles"></div>' +
         '<div class="table-wrap" id="genderTableWrap" style="margin-top:12px"></div></div>'},
     {id: 'age', view: 'platforms', title: 'Age Breakdown', sub: 'by age group', open: true, gate: bdGate('age'),
       inner: '<div class="card">' + bdChartInner('age', 'ageMetric', 'ageChart', 'ageTableWrap') + '</div>'},
     {id: 'device', view: 'platforms', title: 'Device / OS Breakdown', sub: 'by device or operating system', open: true, gate: bdGate('device'),
       inner: '<div class="card">' + bdChartInner('device', 'deviceMetric', 'deviceChart', 'deviceTableWrap') + '</div>'},
-    {id: 'placement', view: 'platforms', title: 'Placement Breakdown', sub: 'by ad placement', open: true, gate: bdGate('placement'),
+    {id: 'platformMix', view: 'platforms', title: 'Platform Mix', sub: 'publisher platform, with its placements nested', open: true,
+      gate: function() { return (G.bd.platform || []).length > 0 || (G.bd.placement || []).some(function(r) { return r.subDimension; }); },
+      inner: '<div class="platform-grid" id="platformMixGrid"></div>'},
+    {id: 'placement', view: 'platforms', title: 'Placement Breakdown', sub: 'by ad placement, across all platforms', open: true, gate: bdGate('placement'),
       inner: '<div class="card">' + bdChartInner('placement', 'placementMetric', 'placementChart', 'placementTableWrap') + '</div>'},
     {id: 'campaignTable', view: 'campaigns', title: 'Campaign Breakdown', sub: 'ads + ' + G.mmpTag + ' + ' + G.webTag + ' joined by campaign', open: true,
       inner: '<div class="table-tools"><button class="btn btn-ghost btn-sm" onclick="exportTable(\'campaign\')">Export CSV</button>' +
@@ -1339,7 +1487,14 @@ function buildLayout() {
   showView(G.state.view, true);
 }
 
-function bdMetricKey(kind) { return (G.state.bdMetric && G.state.bdMetric[kind]) || 'cost'; }
+// Falls back to the first metric this kind has data for, not blindly to cost: an
+// impressions-only breakdown export has no spend column to select.
+function bdMetricKey(kind) {
+  var usable = bdUsableMetrics(G.bd[kind] || []);
+  var want = (G.state.bdMetric && G.state.bdMetric[kind]) || 'cost';
+  for (var i = 0; i < usable.length; i++) if (usable[i].key === want) return want;
+  return usable[0].key;
+}
 
 function uniqueValues(field) {
   var s = {};
@@ -1459,9 +1614,10 @@ function renderView(id) {
     },
     platforms: function() {
       safeRender('platformCards', function() { renderPlatformCards(sets); });
+      safeRender('platformMix', function() { renderPlatformMix(sets); });
       safeRender('geo', function() { renderGeo(sets); });
       safeRender('gender', function() { renderGender(sets); });
-      safeRender('age', function() { renderBdBar('age', 'ageChart', 'age', sets); });
+      safeRender('age', function() { renderBdBar('age', 'ageChart', 'age', sets, {ordinal: true}); });
       safeRender('device', function() { renderBdBar('device', 'deviceChart', 'device', sets); });
       safeRender('placement', function() { renderBdBar('placement', 'placementChart', 'placement', sets); });
     },
@@ -1650,6 +1806,7 @@ function chartTheme() {
     text: v('--text-3'), body: v('--text-2'), ink: v('--text-1'),
     grid: v('--grid-line'), surface: v('--bg-surface'), border: v('--border'),
     accent: v('--chart-accent') || v('--accent'),
+    font: v('--font-sans') || 'sans-serif',
     dark: document.documentElement.dataset.theme !== 'light'
   };
 }
@@ -1680,6 +1837,36 @@ var SERIES_OTHER = ['#63718a', '#A5B1C2'];   // Slate Gray, the "other" bucket
 function slotColor(i, dark) {
   return i >= 0 && i < SERIES_SLOTS.length ? SERIES_SLOTS[i][dark ? 1 : 0] : SERIES_OTHER[dark ? 1 : 0];
 }
+// Publisher platforms as they appear as a breakdown DIMENSION value ("instagram",
+// "facebook", "audience_network"), which is a different namespace from the ads
+// source labels PLATFORM_SLOT keys on ("Meta", "GA4"). Kept separate so a slot is
+// never shared between an ads source and a dimension value inside one chart.
+var PF_DIM_SLOT = {
+  instagram: 6, facebook: 1, messenger: 4, audience_network: 7, 'audience network': 7,
+  tiktok: 2, whatsapp: 0, threads: 3, search: 0, youtube: 7, display: 5
+};
+// Line-art marks by dimension value. Anything unlisted falls back to initials.
+var PF_DIM_GLYPH = {
+  instagram: 'pfInstagram', facebook: 'pfFacebook', tiktok: 'pfTiktok', google: 'pfGoogle',
+  search: 'pfGoogle', linkedin: 'pfLinkedin', youtube: 'pfYoutube', x: 'pfX', shopee: 'pfShopee'
+};
+function pfDimKey(name) { return String(name || '').toLowerCase().trim(); }
+function pfDimColor(name, i) {
+  var dark = document.documentElement.dataset.theme !== 'light';
+  var k = pfDimKey(name);
+  return PF_DIM_SLOT[k] !== undefined ? slotColor(PF_DIM_SLOT[k], dark) : slotColor(i, dark);
+}
+// Initials chip when there is no mark for this platform, so an unknown value is
+// still identifiable rather than blank.
+function pfDimGlyph(name, color) {
+  var g = PF_DIM_GLYPH[pfDimKey(name)];
+  if (g) return '<span class="pf-mark" style="color:' + color + '">' + icon(g) + '</span>';
+  var initials = String(name || '?').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ')
+    .map(function(w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase() || '?';
+  return '<span class="pf-chip" style="background:' + color + ';color:' + textOn(color) + '">' +
+    BD.esc(initials) + '</span>';
+}
+
 // Platforms keep their slot in every chart (color follows the entity, never
 // its rank). Unknown platforms take a free slot in order of first appearance.
 var PLATFORM_SLOT = {google: 0, shopee: 1, tiktok: 2, ga4: 3, linkedin: 4, appsflyer: 5, meta: 6, facebook: 6, youtube: 7};
@@ -2309,18 +2496,26 @@ var DAILY_COLS = [
   {key: 'roas', ratio: 1, label: 'ROAS %*', fmt: 'percent'}
 ];
 
-function renderGenericTable(name, wrapId, cols, rows, topN) {
+function renderGenericTable(name, wrapId, cols, rows, topN, defaultSort) {
   if (!document.getElementById(wrapId)) return; // section hidden
   _tableData[name] = {cols: cols, rows: rows};
-  // Default a sort for tables not pre-seeded in G.state.sort (breakdowns): first
-  // numeric column descending, or the first column.
+  // Default a sort for tables not pre-seeded in G.state.sort (breakdowns): the
+  // caller's choice, else the first numeric column descending.
   if (!G.state.sort[name]) {
-    var firstNum = cols.filter(function(c) { return !c.txt; })[0];
-    G.state.sort[name] = {col: firstNum ? firstNum.key : cols[0].key, dir: -1};
+    if (defaultSort) {
+      G.state.sort[name] = {col: defaultSort.col, dir: defaultSort.dir};
+    } else {
+      var firstNum = cols.filter(function(c) { return !c.txt; })[0];
+      G.state.sort[name] = {col: firstNum ? firstNum.key : cols[0].key, dir: -1};
+    }
   }
   var sort = G.state.sort[name];
+  // A column may sort on a different field than it displays, so an ordered scale
+  // such as an age group can sort numerically while rendering its own label.
+  var sortCol = cols.filter(function(c) { return c.key === sort.col; })[0];
+  var sortField = (sortCol && sortCol.sortKey) || sort.col;
   rows = rows.slice().sort(function(a, b) {
-    var av = a[sort.col], bv = b[sort.col];
+    var av = a[sortField], bv = b[sortField];
     if (typeof av === 'string' || typeof bv === 'string') {
       return String(av).localeCompare(String(bv)) * sort.dir;
     }
@@ -2406,18 +2601,26 @@ function renderAdsetTable(sets) { renderGenericTable('adset', 'adsetTableWrap', 
 function renderDailyTable(sets) { renderGenericTable('daily', 'dailyTableWrap', DAILY_COLS, dailyTableRows(sets)); }
 
 /* ---------- Breakdown sections (creative, geo, gender, age, device, placement) ---------- */
-var BD_DIM_LABEL = {geo: 'Region', age: 'Age group', gender: 'Gender', device: 'Device / OS', placement: 'Placement'};
-function bdTableCols(dimLabel) {
+var BD_DIM_LABEL = {geo: 'Region', age: 'Age group', gender: 'Gender', device: 'Device / OS',
+  placement: 'Placement', platform: 'Platform'};
+// ordinal marks the dimension column as an ordered scale: it then sorts on the
+// numeric ordSort field renderBdBar attaches, so 65+ never lands between 35-44
+// and 45-54 the way a lexicographic sort would put it.
+function bdTableCols(dimLabel, ordinal) {
   return [
-    {key: 'dimension', label: dimLabel, txt: 1},
+    {key: 'dimension', label: dimLabel, txt: 1, sortKey: ordinal ? 'ordSort' : null},
     {key: 'cost', label: 'Spend', fmt: 'currency'},
     {key: 'impressions', label: 'Impr.', fmt: 'number'},
+    {key: 'reach', label: 'Reach', fmt: 'number'},
     {key: 'clicks', label: 'Clicks', fmt: 'number'},
+    {key: 'engagements', label: 'Engag.', fmt: 'number'},
     {key: 'conversions', label: 'Conv.', fmt: 'number'},
     {key: 'revenue', label: 'Revenue', fmt: 'currency'},
     {key: 'ctr', ratio: 1, label: 'CTR %', fmt: 'percent'},
+    {key: 'frequency', ratio: 1, label: 'Freq.', fmt: 'ratio'},
     {key: 'cpc', ratio: 1, label: 'CPC', fmt: 'currency'},
     {key: 'cpm', ratio: 1, label: 'CPM', fmt: 'currency'},
+    {key: 'cpe', ratio: 1, label: 'Cost / Engag.', fmt: 'currency'},
     {key: 'cpa', ratio: 1, label: 'Cost / Conv.', fmt: 'currency'},
     {key: 'roas', ratio: 1, label: 'ROAS %', fmt: 'percent'}
   ];
@@ -2428,94 +2631,279 @@ function creativeTableRows(sets) {
   var g = {};
   bdOf(sets, 'creative').forEach(function(r) {
     var k = (r.platform || '') + '|||' + (r.campaign || '') + '|||' + (r.dimension || '(none)');
-    var o = g[k] || (g[k] = {platform: r.platform || '-', campaign: r.campaign || '-', creative: r.dimension || '(none)',
-      cost: 0, impressions: 0, clicks: 0, conversions: 0, revenue: 0});
-    o.cost += r.cost || 0; o.impressions += r.impressions || 0; o.clicks += r.clicks || 0;
-    o.conversions += r.conversions || 0; o.revenue += r.revenue || 0;
+    var o = g[k] || (g[k] = bdBlank_({platform: r.platform || '-', campaign: r.campaign || '-',
+      creative: r.dimension || '(none)'}));
+    bdAccum_(o, r);
   });
-  return Object.keys(g).map(function(k) {
-    var o = g[k];
-    o.ctr = BD.safeDiv(o.clicks, o.impressions) * 100;
-    o.cpc = BD.safeDiv(o.cost, o.clicks);
-    o.cpa = BD.safeDiv(o.cost, o.conversions);
-    o.roas = BD.safeDiv(o.revenue, o.cost) * 100;
-    return o;
-  });
+  return Object.keys(g).map(function(k) { return bdFinalize_(g[k]); });
 }
 var CREATIVE_COLS = [
   {key: 'platform', label: 'Platform', txt: 1}, {key: 'campaign', label: 'Campaign', txt: 1},
   {key: 'creative', label: 'Creative / Ad', txt: 1},
   {key: 'cost', label: 'Spend', fmt: 'currency'}, {key: 'impressions', label: 'Impr.', fmt: 'number'},
-  {key: 'clicks', label: 'Clicks', fmt: 'number'}, {key: 'conversions', label: 'Conv.', fmt: 'number'},
+  {key: 'reach', label: 'Reach', fmt: 'number'},
+  {key: 'clicks', label: 'Clicks', fmt: 'number'}, {key: 'engagements', label: 'Engag.', fmt: 'number'},
+  {key: 'conversions', label: 'Conv.', fmt: 'number'},
   {key: 'revenue', label: 'Revenue', fmt: 'currency'},
   {key: 'ctr', ratio: 1, label: 'CTR %', fmt: 'percent'}, {key: 'cpc', ratio: 1, label: 'CPC', fmt: 'currency'},
   {key: 'cpa', ratio: 1, label: 'Cost / Conv.', fmt: 'currency'}, {key: 'roas', ratio: 1, label: 'ROAS %', fmt: 'percent'}
 ];
 function renderCreativeTable(sets) { renderGenericTable('creative', 'creativeTableWrap', CREATIVE_COLS, creativeTableRows(sets), 200); }
 
-// Horizontal bar + table for age / device / placement.
-function renderBdBar(kind, canvasId, tableName, sets) {
+// Age groups are an ordered scale, so they read low to high whatever their
+// values. Sorting them by metric put 25-34 first and 18-24 fourth, which is the
+// one dimension where reading order carries meaning.
+// Non-numeric labels ("unknown", "Tidak diketahui") sort to the tail.
+function ageLead(s) {
+  var m = String(s || '').match(/\d+/);
+  return m ? parseInt(m[0], 10) : Number.MAX_SAFE_INTEGER;
+}
+function ageOrder(a, b) {
+  var d = ageLead(a.dimension) - ageLead(b.dimension);
+  return d !== 0 ? d : String(a.dimension).localeCompare(String(b.dimension));
+}
+
+// Direct value labels above each column. Chart.js draws no labels of its own and
+// there is no plugin bundled, so this is a local one.
+var barValueLabels = {
+  id: 'bdBarValueLabels',
+  afterDatasetsDraw: function(chart, args, opts) {
+    var fmt = opts && opts.fmt;
+    if (!fmt) return;
+    var ctx = chart.ctx;
+    var meta = chart.getDatasetMeta(0);
+    ctx.save();
+    ctx.fillStyle = opts.color;
+    ctx.font = '600 10px ' + (opts.font || 'sans-serif');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    meta.data.forEach(function(el, i) {
+      var v = chart.data.datasets[0].data[i];
+      if (!v) return;
+      ctx.fillText(fmt(v), el.x, el.y - 3);
+    });
+    ctx.restore();
+  }
+};
+
+// Bar + table for age / device / placement. opts.ordinal keeps the dimension's
+// own order and switches to vertical columns with a magnitude-shaded fill, since
+// position no longer encodes the value.
+function renderBdBar(kind, canvasId, tableName, sets, opts) {
+  opts = opts || {};
   var canvas = document.getElementById(canvasId);
   var rows = breakdownAggRows(bdOf(sets, kind));
   var mk = bdMetric(bdMetricKey(kind));
-  rows.sort(function(a, b) { return (b[mk.key] || 0) - (a[mk.key] || 0); });
+  if (opts.ordinal) {
+    rows.forEach(function(r) { r.ordSort = ageLead(r.dimension); });
+    rows.sort(ageOrder);
+  } else {
+    rows.sort(function(a, b) { return (b[mk.key] || 0) - (a[mk.key] || 0); });
+  }
   if (canvas) {
     var top = rows.filter(function(r) { return (r[mk.key] || 0) > 0; }).slice(0, 12);
     if (G.charts[kind]) { G.charts[kind].destroy(); G.charts[kind] = null; }
     if (top.length) {
       var th = chartTheme();
+      var vals = top.map(function(r) { return r[mk.key] || 0; });
+      // One flat hue, for both orientations. Shading each column by its value was
+      // tried and dropped: the bar's length already encodes magnitude, so the ramp
+      // was a second encoding of the same number, and six steps of one hue cannot
+      // hold the 0.06 lightness gap the ordinal check requires (validated with
+      // dataviz/scripts/validate_palette.js --ordinal on both surfaces). The value
+      // labels below carry the precise figure instead.
+      var fill = th.accent;
+      var fmt = bdFmt(mk);
       G.charts[kind] = new Chart(canvas, {
         type: 'bar',
         data: {labels: top.map(function(r) { return r.dimension; }),
-          datasets: [{label: mk.label, data: top.map(function(r) { return r[mk.key] || 0; }),
-            backgroundColor: th.accent, borderWidth: 0, borderRadius: 4}]},
-        options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false, animation: false,
-          plugins: {legend: {display: false}, tooltip: tooltipOpts(th)},
-          scales: {x: {ticks: {color: th.text, font: {size: 10}}, grid: {color: th.grid}, border: {display: false}},
-                   y: {ticks: {color: th.text, font: {size: 10}}, grid: {display: false}, border: {display: false}}}}
+          datasets: [{label: mk.label, data: vals,
+            backgroundColor: fill, borderWidth: 0, borderRadius: 4}]},
+        plugins: opts.ordinal ? [barValueLabels] : [],
+        options: {indexAxis: opts.ordinal ? 'x' : 'y', responsive: true, maintainAspectRatio: false, animation: false,
+          layout: opts.ordinal ? {padding: {top: 16}} : {},
+          plugins: {legend: {display: false}, tooltip: tooltipOpts(th),
+            bdBarValueLabels: {fmt: fmt, color: th.text, font: th.font}},
+          scales: {x: {ticks: {color: th.text, font: {size: 10}}, grid: {display: !opts.ordinal, color: th.grid}, border: {display: false}},
+                   y: {ticks: {color: th.text, font: {size: 10}}, grid: {display: !!opts.ordinal, color: th.grid}, border: {display: false}}}}
       });
     }
   }
-  renderGenericTable(tableName, tableName + 'TableWrap', bdTableCols(BD_DIM_LABEL[kind] || 'Value'), rows, 100);
+  renderGenericTable(tableName, tableName + 'TableWrap',
+    bdTableCols(BD_DIM_LABEL[kind] || 'Value', opts.ordinal), rows, 100,
+    opts.ordinal ? {col: 'dimension', dir: 1} : null);
 }
 
-// Gender doughnut + table.
+/* ---------- Platform Mix (publisher platform, with placements nested) ---------- */
+// Two shapes feed this. A placement export that also carries its platform column
+// nests (subDimension = platform), which is Meta's usual shape. A platform-only
+// export gives cards with no inner list. Nothing here reads the ads rows: this is
+// the publisher platform inside a campaign, not the ad channel.
+function platformMixGroups(sets) {
+  var nested = breakdownAggRows2(bdOf(sets, 'placement'), 'subDimension');
+  if (nested.length) {
+    var by = {};
+    nested.forEach(function(r) {
+      var g = by[r.outer] || (by[r.outer] = bdBlank_({dimension: r.outer, children: []}));
+      bdAccum_(g, r);
+      g.children.push(r);
+    });
+    return Object.keys(by).map(function(k) {
+      var g = bdFinalize_(by[k]);
+      g.children.sort(function(a, b) { return (b.cost || 0) - (a.cost || 0); });
+      return g;
+    });
+  }
+  return breakdownAggRows(bdOf(sets, 'platform')).map(function(r) { r.children = []; return r; });
+}
+
+var PF_MIX_ROWS = ['impressions', 'reach', 'clicks', 'ctr', 'conversions', 'cpa'];
+
+function renderPlatformMix(sets) {
+  var grid = document.getElementById('platformMixGrid');
+  if (!grid) return;
+  var mk = bdMetric(bdMetricKey('placement'));
+  var groups = platformMixGroups(sets);
+  groups.sort(function(a, b) { return (b[mk.key] || 0) - (a[mk.key] || 0); });
+  if (!groups.length) {
+    grid.innerHTML = '<div class="card empty-note">No platform data for the selected filters.</div>';
+    return;
+  }
+  var total = groups.reduce(function(s, g) { return s + (g[mk.key] || 0); }, 0);
+  var fmt = bdFmt(mk);
+  grid.innerHTML = groups.map(function(g, gi) {
+    var color = pfDimColor(g.dimension, gi);
+    var share = total ? (g[mk.key] / total) * 100 : 0;
+    var rows = PF_MIX_ROWS.map(function(key) {
+      var m = bdMetric(key);
+      var v = g[key];
+      if (!v || !isFinite(v)) return '';
+      return '<div class="plat-row"><span class="k">' + m.label + '</span>' +
+        '<span class="v">' + bdFmt(m)(v) + '</span></div>';
+    }).join('');
+
+    // Placement shares are within this platform, so the denominator is the card's
+    // own total. Comparing a placement against another platform's would be a
+    // different question and this card does not ask it.
+    var sub = '';
+    if (g.children.length) {
+      var cTotal = g.children.reduce(function(s, c) { return s + (c[mk.key] || 0); }, 0);
+      var cMax = Math.max.apply(null, g.children.map(function(c) { return c[mk.key] || 0; }));
+      sub = '<div class="pf-mix-sub"><div class="pf-mix-h">Placements by ' + BD.esc(mk.label) + '</div>' +
+        g.children.filter(function(c) { return (c[mk.key] || 0) > 0; }).map(function(c) {
+          var t = cMax > 0 ? (c[mk.key] || 0) / cMax : 0;
+          var cs = cTotal ? ((c[mk.key] || 0) / cTotal) * 100 : 0;
+          var per = c.cpa && isFinite(c.cpa) ? G.fmts.cur(c.cpa) + ' / conv.' : '';
+          return '<div class="pf-place">' +
+            '<span class="nm" title="' + BD.esc(c.dimension) + '">' + BD.esc(c.dimension) + '</span>' +
+            '<span class="track"><i style="width:' + (t * 100).toFixed(1) + '%;background:' + color + '"></i></span>' +
+            '<span class="sh">' + cs.toFixed(0) + '%</span>' +
+            (per ? '<span class="ex">' + fmt(c[mk.key]) + ' &middot; ' + per + '</span>' : '') +
+            '</div>';
+        }).join('') + '</div>';
+    }
+
+    return '<div class="card platform-card">' +
+      '<div class="plat-head">' + pfDimGlyph(g.dimension, color) +
+      '<span class="plat-name">' + BD.esc(g.dimension) + '</span>' +
+      '<span class="plat-count">' + share.toFixed(1) + '% of ' + BD.esc(mk.label) + '</span></div>' +
+      '<div><div class="plat-spend-lbl">' + BD.esc(mk.label) + '</div>' +
+      '<div class="plat-spend">' + fmt(g[mk.key]) + '</div></div>' +
+      '<div class="plat-rows">' + rows + '</div>' + sub + '</div>';
+  }).join('');
+}
+
+// Gender keeps its colour whatever its rank or share, and whichever language the
+// export is in. Indonesian labels are here because the product's main market
+// reports in Bahasa Indonesia; without them a female-first export and a
+// male-first one painted the same segment differently.
+// Slots 0 and 1 (Teal/Mint and Electric Blue), the brand's two data hues. Female
+// used to sit on slot 4, which is another teal: the pair measured ΔE 10.6 on the
+// dark surface and 6.7 on the light one against a floor of 15, so the two
+// genders were close to indistinguishable even with full colour vision. Slot 0
+// against slot 1 measures 30.1 and 25.2. Re-run
+// dataviz/scripts/validate_palette.js before changing either.
+var GEN_SLOT = {
+  male: 0, men: 0, man: 0, 'laki-laki': 0, 'laki laki': 0, pria: 0, lelaki: 0,
+  female: 1, women: 1, woman: 1, perempuan: 1, wanita: 1
+};
+function genderColor(dimension, i, dark) {
+  var g = String(dimension || '').toLowerCase().trim();
+  if (GEN_SLOT[g] !== undefined) return slotColor(GEN_SLOT[g], dark);
+  if (g === 'unknown' || g === 'unspecified' || g === 'tidak diketahui') return SERIES_OTHER[dark ? 1 : 0];
+  return slotColor(i, dark);
+}
+
+// Metrics shown per gender under the bar. The share bar answers "how much", these
+// answer "was it worth it", which is the decision this section drives.
+var GENDER_TILE_METRICS = ['cost', 'impressions', 'clicks', 'ctr', 'conversions', 'cpa'];
+
+// Gender split bar + per-gender tiles + table. A 100% stacked bar rather than a
+// doughnut: the reading is a percentage, and a bar states it directly.
 function renderGender(sets) {
   var legend = document.getElementById('genderLegend');
   if (!legend) return;
+  var split = document.getElementById('genderSplit');
+  var tiles = document.getElementById('genderTiles');
   var rows = breakdownAggRows(bdOf(sets, 'gender'));
   var mk = bdMetric(bdMetricKey('gender'));
   rows.sort(function(a, b) { return (b[mk.key] || 0) - (a[mk.key] || 0); });
   var keys = rows.filter(function(r) { return (r[mk.key] || 0) > 0; });
-  var canvas = document.getElementById('genderChart');
   if (!keys.length) {
-    if (G.charts.gender) { G.charts.gender.destroy(); G.charts.gender = null; }
+    if (split) split.innerHTML = '';
+    if (tiles) tiles.innerHTML = '';
     legend.innerHTML = '<div class="empty-note">No gender data for this metric.</div>';
     renderGenericTable('gender', 'genderTableWrap', bdTableCols('Gender'), rows, 50);
     return;
   }
   var dark = document.documentElement.dataset.theme !== 'light';
-  var GEN_SLOT = {male: 0, men: 0, female: 4, women: 4};
-  var colors = keys.map(function(r, i) {
-    var g = String(r.dimension).toLowerCase();
-    if (GEN_SLOT[g] !== undefined) return slotColor(GEN_SLOT[g], dark);
-    if (g === 'unknown') return SERIES_OTHER[dark ? 1 : 0];
-    return slotColor(i, dark);
-  });
-  var th = chartTheme();
-  if (G.charts.gender) G.charts.gender.destroy();
-  G.charts.gender = new Chart(canvas, {
-    type: 'doughnut',
-    data: {labels: keys.map(function(r) { return r.dimension; }), datasets: [{data: keys.map(function(r) { return r[mk.key]; }), backgroundColor: colors, borderWidth: 2, borderColor: th.surface}]},
-    options: {responsive: true, maintainAspectRatio: false, animation: false, cutout: '68%', plugins: {legend: {display: false}, tooltip: tooltipOpts(th)}}
-  });
+  var colors = keys.map(function(r, i) { return genderColor(r.dimension, i, dark); });
   var total = keys.reduce(function(s, r) { return s + r[mk.key]; }, 0);
-  var fmt = mk.fmt === 'currency' ? G.fmts.cur : mk.fmt === 'percent' ? G.fmts.pct : G.fmts.int;
+  var fmt = bdFmt(mk);
+  var pcts = keys.map(function(r) { return BD.safeDiv(r[mk.key], total) * 100; });
+
+  if (split) {
+    split.innerHTML = '<div class="split-bar" role="img" aria-label="' + BD.esc(mk.label + ' share by gender: ' +
+      keys.map(function(r, i) { return r.dimension + ' ' + pcts[i].toFixed(1) + '%'; }).join(', ')) + '">' +
+      keys.map(function(r, i) {
+        // The label only goes inside a segment wide enough to hold it; the legend
+        // below carries every value regardless.
+        var inside = pcts[i] >= 9
+          ? '<span style="color:' + textOn(colors[i]) + '">' + pcts[i].toFixed(1) + '%</span>' : '';
+        return '<div class="split-seg" style="width:' + pcts[i].toFixed(2) + '%;background:' + colors[i] + '"' +
+          ' title="' + BD.esc(r.dimension) + ': ' + fmt(r[mk.key]) + '">' + inside + '</div>';
+      }).join('') + '</div>';
+  }
+
   legend.innerHTML = keys.map(function(r, i) {
     return '<div class="legend-item"><div class="legend-dot" style="background:' + colors[i] + '"></div>' +
-      '<span><b>' + BD.esc(r.dimension) + '</b>: ' + fmt(r[mk.key]) + ' (' + (BD.safeDiv(r[mk.key], total) * 100).toFixed(1) + '%)</span></div>';
+      '<span><b>' + BD.esc(r.dimension) + '</b>: ' + fmt(r[mk.key]) + ' (' + pcts[i].toFixed(1) + '%)</span></div>';
   }).join('');
+
+  if (tiles) {
+    tiles.innerHTML = keys.map(function(r, i) {
+      var body = GENDER_TILE_METRICS.map(function(key) {
+        var m = bdMetric(key);
+        var v = r[key];
+        if (!v || !isFinite(v)) return '';
+        return '<div class="bd-tile-row"><span class="k">' + m.label + '</span>' +
+          '<span class="v">' + bdFmt(m)(v) + '</span></div>';
+      }).join('');
+      return '<div class="bd-tile"><div class="bd-tile-h">' +
+        '<span class="dot" style="background:' + colors[i] + '"></span>' +
+        '<span class="nm">' + BD.esc(r.dimension) + '</span>' +
+        '<span class="k" style="margin-left:auto;font-size:var(--fs-2xs);color:var(--text-2)">' +
+        pcts[i].toFixed(1) + '%</span></div>' + body + '</div>';
+    }).join('');
+  }
+
   renderGenericTable('gender', 'genderTableWrap', bdTableCols('Gender'), rows, 50);
+}
+
+// Readable ink on a filled segment. Text never wears the series colour, but text
+// ON a fill has to clear it, and brand teal needs navy rather than white.
+function textOn(bg) {
+  return BD.contrastRatio(bg, '#0B1320') >= BD.contrastRatio(bg, '#FFFFFF') ? '#0B1320' : '#FFFFFF';
 }
 
 /* ---------- Geolocation choropleth (self-contained SVG) ---------- */
@@ -2528,7 +2916,9 @@ function geoIndex(fc) {
   var idx = {};
   (fc.features || []).forEach(function(f) {
     var p = f.properties || {};
-    [p.name, p.iso2, p.iso3].concat(p.aliases || []).forEach(function(a) {
+    // iso is the ISO 3166-2 subdivision code on province features (ID-JK);
+    // iso2/iso3 are the country codes on the world set.
+    [p.name, p.iso, p.iso2, p.iso3].concat(p.aliases || []).forEach(function(a) {
       if (a) idx[geoNorm(a)] = f;
     });
   });
@@ -2581,6 +2971,41 @@ function geoPath(geometry, proj) {
   });
   return d;
 }
+// Sequential steps of one hue, light to dark. A continuous opacity ramp cannot be
+// read back to a value; discrete steps can, which is what the legend under the
+// map states.
+//
+// Four steps over alpha 0.5 to 1.0, not five over 0.22 to 0.78, and both numbers
+// come from dataviz/scripts/validate_palette.js --ordinal rather than from taste.
+// The old low end put the palest bucket at 1.4:1 against the surface, below the
+// 2:1 floor, so it was barely distinguishable from the no-data fill. Raising the
+// floor fixed that but left five steps only 0.055 apart in lightness against a
+// 0.06 minimum; four steps clear every check on both surfaces. Re-run the
+// validator before changing either constant.
+var GEO_STEPS = 4;
+var GEO_ALPHA_MIN = 0.5;
+function geoRamp(accent) {
+  var out = [];
+  for (var i = 0; i < GEO_STEPS; i++) {
+    out.push(hexA(accent, GEO_ALPHA_MIN + (1 - GEO_ALPHA_MIN) * (i / (GEO_STEPS - 1))));
+  }
+  return out;
+}
+// Equal-interval buckets over the observed non-zero range. Returns the step index
+// for a value, or -1 for no data. Equal interval rather than quantile: with four
+// or five regions in the data, quantile edges land on single observations and the
+// legend stops describing anything.
+function geoBucket(v, min, max) {
+  if (!v) return -1;
+  if (max <= min) return GEO_STEPS - 1;
+  var i = Math.floor(((v - min) / (max - min)) * GEO_STEPS);
+  return Math.max(0, Math.min(GEO_STEPS - 1, i));
+}
+
+// The metrics the map tooltip always lists, whatever the select is on. Hovering a
+// region should answer "how is this region doing", which one metric cannot.
+var GEO_TIP_METRICS = ['cost', 'impressions', 'reach', 'clicks', 'engagements', 'conversions', 'ctr', 'cpa'];
+
 function renderGeo(sets) {
   var wrap = document.getElementById('geoMapWrap');
   var rows = breakdownAggRows(bdOf(sets, 'geo'));
@@ -2588,46 +3013,151 @@ function renderGeo(sets) {
   rows.sort(function(a, b) { return (b[mk.key] || 0) - (a[mk.key] || 0); });
   // Table always renders (level- and naming-agnostic).
   renderGenericTable('geo', 'geoTableWrap', bdTableCols('Region'), rows, 200);
+  var picked = rows.length ? geoPickSet(rows) : null;
+  // Top five ranks from the data, so a region missing from the bundled map still
+  // appears with its numbers.
+  renderGeoTop(rows, mk, picked);
   if (!wrap) return;
   var note = document.getElementById('geoNote');
-  var picked = geoPickSet(rows);
+  var scale = document.getElementById('geoScale');
   if (!picked) {
     wrap.innerHTML = '';
+    if (scale) scale.innerHTML = '';
     if (note) note.textContent = rows.length ? 'Ranked table below (regions not on the bundled maps).' : '';
     return;
   }
   var byRegion = {}, matched = 0;
   rows.forEach(function(r) {
     var f = picked.idx[geoNorm(r.dimension)];
-    if (f) { byRegion[(f.properties.name)] = r[mk.key] || 0; matched++; }
+    // The whole aggregated row, not one value: the tooltip needs every metric.
+    if (f) { byRegion[f.properties.name] = r; matched++; }
   });
-  var vals = Object.keys(byRegion).map(function(k) { return byRegion[k]; });
+  var vals = Object.keys(byRegion).map(function(k) { return byRegion[k][mk.key] || 0; })
+    .filter(function(v) { return v > 0; });
   var max = vals.length ? Math.max.apply(null, vals) : 0;
+  var min = vals.length ? Math.min.apply(null, vals) : 0;
   var W = 720, H = 380, pad = 8;
   var proj = geoProject(picked.fc.features, W, H, pad);
-  var accent = chartTheme().accent || '#00D9A3';
+  var ramp = geoRamp(chartTheme().accent || '#00D9A3');
   var paths = picked.fc.features.map(function(f) {
     var name = f.properties.name;
-    var v = byRegion[name];
-    var op = (v && max) ? (0.15 + 0.85 * (v / max)) : 0;
-    var fill = op ? hexA(accent, op) : 'var(--bg-surface-2)';
+    var row = byRegion[name];
+    var b = geoBucket(row ? row[mk.key] || 0 : 0, min, max);
+    // No-data regions used to take the wrap's own background, so they vanished and
+    // the shaded ones read as specks floating in an empty box. They need to be
+    // visible enough to draw the country, and flat enough not to join the ramp.
+    var fill = b < 0 ? 'var(--geo-empty)' : ramp[b];
+    // Label with the buyer's own wording where there is data for it ("Jakarta"),
+    // not the map's ("DKI Jakarta"), so the map agrees with the table beside it.
+    var label = row ? row.dimension : name;
     return '<path d="' + geoPath(f.geometry, proj) + '" fill="' + fill + '" stroke="var(--border)" stroke-width="0.5" ' +
-      'data-geo="' + BD.esc(name) + '" data-val="' + (v || 0) + '"></path>';
+      'tabindex="0" role="img" data-geo="' + BD.esc(name) + '"' +
+      ' aria-label="' + BD.esc(label + ': ' + geoTipText(row, mk)) + '"></path>';
   }).join('');
   wrap.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="geo-svg" preserveAspectRatio="xMidYMid meet">' + paths + '</svg>' +
     '<div class="geo-tip" id="geoTip" style="display:none"></div>';
   if (note) note.textContent = matched + ' of ' + rows.length + ' regions shown on map';
-  var fmt = mk.fmt === 'currency' ? G.fmts.cur : mk.fmt === 'percent' ? G.fmts.pct : G.fmts.int;
+  if (scale) {
+    var f0 = bdFmt(mk);
+    scale.innerHTML = max > 0
+      ? '<div class="geo-scale"><span>' + BD.esc(mk.label) + '</span><span>' + f0(min) + '</span>' +
+        '<span class="sw">' + ramp.map(function(c) { return '<i style="background:' + c + '"></i>'; }).join('') + '</span>' +
+        '<span>' + f0(max) + '</span></div>'
+      : '';
+  }
+
   var tip = document.getElementById('geoTip');
   wrap.querySelectorAll('path[data-geo]').forEach(function(p) {
-    p.addEventListener('mousemove', function(e) {
-      var r = wrap.getBoundingClientRect();
+    function show(clientX, clientY) {
+      var name = p.dataset.geo;
+      var box = wrap.getBoundingClientRect();
+      tip.innerHTML = geoTipHtml(name, byRegion[name], mk);
       tip.style.display = 'block';
-      tip.style.left = (e.clientX - r.left + 12) + 'px';
-      tip.style.top = (e.clientY - r.top + 12) + 'px';
-      tip.innerHTML = '<b>' + BD.esc(this.dataset.geo) + '</b><br>' + mk.label + ': ' + fmt(+this.dataset.val);
+      // Flip before the tooltip runs off the right or bottom edge of the map.
+      var tw = tip.offsetWidth, thh = tip.offsetHeight;
+      var x = clientX - box.left + 12, y = clientY - box.top + 12;
+      if (x + tw > box.width) x = Math.max(0, x - tw - 24);
+      if (y + thh > box.height) y = Math.max(0, y - thh - 24);
+      tip.style.left = x + 'px';
+      tip.style.top = y + 'px';
+      geoLight(p.dataset.geo, true);
+    }
+    p.addEventListener('mousemove', function(e) { show(e.clientX, e.clientY); });
+    p.addEventListener('mouseleave', function() { tip.style.display = 'none'; geoLight(p.dataset.geo, false); });
+    // Keyboard parity: the tooltip is the only place several of these metrics
+    // appear on the map, so it cannot be mouse-only.
+    p.addEventListener('focus', function() {
+      var b = p.getBoundingClientRect();
+      show(b.left + b.width / 2, b.top + b.height / 2);
     });
-    p.addEventListener('mouseleave', function() { tip.style.display = 'none'; });
+    p.addEventListener('blur', function() { tip.style.display = 'none'; geoLight(p.dataset.geo, false); });
+  });
+}
+
+function bdFmt(mk) {
+  return mk.fmt === 'currency' ? G.fmts.cur : mk.fmt === 'percent' ? G.fmts.pct :
+         mk.fmt === 'ratio' ? G.fmts.ratio : G.fmts.int;
+}
+
+// Plain-text summary for the aria-label; the visual tooltip uses geoTipHtml.
+function geoTipText(row, mk) {
+  if (!row) return 'no data';
+  return mk.label + ' ' + bdFmt(mk)(row[mk.key] || 0);
+}
+
+function geoTipHtml(name, row, mk) {
+  var head = '<div class="geo-tip-name">' + BD.esc(row ? row.dimension : name) + '</div>';
+  if (!row) return head + '<div class="off">No data in this period</div>';
+  var body = GEO_TIP_METRICS.map(function(key) {
+    var m = bdMetric(key);
+    var v = row[key];
+    if (!v || !isFinite(v)) return '';
+    var mark = key === mk.key ? ' style="font-weight:700"' : '';
+    return '<tr' + mark + '><td class="k">' + m.label + '</td><td>' + bdFmt(m)(v) + '</td></tr>';
+  }).join('');
+  return head + '<table>' + body + '</table>';
+}
+
+// Highlight a region on the map and its row in the top-five panel together, so
+// the two readings of the same data stay tied.
+function geoLight(name, on) {
+  var sel = '[data-geo="' + String(name).replace(/"/g, '\\"') + '"]';
+  var nodes = document.querySelectorAll('.geo-svg path' + sel + ', .geo-top-row' + sel);
+  for (var i = 0; i < nodes.length; i++) nodes[i].classList.toggle('geo-lit', !!on);
+}
+
+function renderGeoTop(rows, mk, picked) {
+  var host = document.getElementById('geoTop');
+  if (!host) return;
+  var top = rows.filter(function(r) { return (r[mk.key] || 0) > 0; }).slice(0, 5);
+  if (!top.length) { host.innerHTML = ''; return; }
+  var total = rows.reduce(function(s, r) { return s + (r[mk.key] || 0); }, 0);
+  var max = top[0][mk.key] || 0;
+  var fmt = bdFmt(mk);
+  var prevRows = G.cur && G.cur.prev ? breakdownAggRows(bdOf(G.cur.prev.sets, 'geo')) : null;
+  var prevBy = {};
+  if (prevRows) prevRows.forEach(function(r) { prevBy[geoNorm(r.dimension)] = r; });
+
+  host.innerHTML = '<div class="geo-top-h">Top ' + top.length + ' by ' + BD.esc(mk.label) + '</div>' +
+    top.map(function(r, i) {
+      // The map key, so hovering a row lights the matching shape.
+      var f = picked ? picked.idx[geoNorm(r.dimension)] : null;
+      var key = f ? f.properties.name : r.dimension;
+      var share = total ? (r[mk.key] / total) * 100 : 0;
+      var prev = prevBy[geoNorm(r.dimension)];
+      var chip = prev ? deltaChip(r[mk.key], prev[mk.key], mk.key) : '';
+      return '<div class="geo-top-row" data-geo="' + BD.esc(key) + '">' +
+        '<span class="rk">' + (i + 1) + '</span>' +
+        '<span class="nm" title="' + BD.esc(r.dimension) + '">' + BD.esc(r.dimension) +
+        (f ? '' : ' <span class="off">(off map)</span>') + '</span>' +
+        '<span class="vl">' + fmt(r[mk.key]) + ' ' + chip + '</span>' +
+        '<span class="geo-top-bar"><i style="width:' + (max ? (r[mk.key] / max) * 100 : 0).toFixed(1) + '%"></i></span>' +
+        '<span class="off" style="grid-column:2/4">' + share.toFixed(1) + '% of total</span>' +
+        '</div>';
+    }).join('');
+  host.querySelectorAll('.geo-top-row').forEach(function(el) {
+    el.addEventListener('mouseenter', function() { geoLight(el.dataset.geo, true); });
+    el.addEventListener('mouseleave', function() { geoLight(el.dataset.geo, false); });
   });
 }
 // accent hex + alpha -> rgba().
@@ -3024,7 +3554,8 @@ var SECTION_LABELS = [
   ['objective', 'Objective breakdown'], ['funnels', 'Conversion funnels'],
   ['retention', 'Retention'], ['efficiency', 'Efficiency metrics'],
   ['insights', 'Insights'], ['alerts', 'Alerts list'], ['topCampaigns', 'Top campaigns'],
-  ['platformCards', 'Platform cards'], ['geo', 'Geolocation'], ['gender', 'Gender'],
+  ['platformCards', 'Platform cards'], ['platformMix', 'Platform mix'],
+  ['geo', 'Geolocation'], ['gender', 'Gender'],
   ['age', 'Age'], ['device', 'Device / OS'], ['placement', 'Placement'],
   ['campaignTable', 'Campaign table'], ['adsetTable', 'Adset table'],
   ['creativeTable', 'Creative table'], ['productTable', 'Product table'],

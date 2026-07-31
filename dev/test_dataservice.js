@@ -215,6 +215,139 @@ check('real Age breakdown still detected as breakdown',
 check('real Region breakdown detected as geo',
   det(['Date', 'Campaign name', 'Region', 'Cost', 'Impressions', 'Clicks', 'Conversions']).breakdownKind === 'geo',
   det(['Date', 'Campaign name', 'Region', 'Cost', 'Impressions', 'Clicks', 'Conversions']));
+// Indonesian headers: the product's main market reports in Bahasa Indonesia and
+// those tabs used to fall through to the "other" kind with no section to render.
+check('Indonesian "Jenis Kelamin" detects as gender',
+  det(['Tanggal', 'Campaign name', 'Jenis Kelamin', 'Cost', 'Impressions', 'Clicks']).breakdownKind === 'gender',
+  det(['Tanggal', 'Campaign name', 'Jenis Kelamin', 'Cost', 'Impressions', 'Clicks']));
+check('Indonesian "Provinsi" detects as geo',
+  det(['Tanggal', 'Campaign name', 'Provinsi', 'Cost', 'Impressions', 'Clicks']).breakdownKind === 'geo');
+check('bare "Platform" detects as the platform kind',
+  det(['Date', 'Campaign name', 'Platform', 'Cost', 'Impressions', 'Clicks']).breakdownKind === 'platform',
+  det(['Date', 'Campaign name', 'Platform', 'Cost', 'Impressions', 'Clicks']));
+
+// --- 3c-bis. Bundled province map resolves the names exports actually use -----
+// The province set used to be a pre-2000 vintage: Banten was stored as
+// "PROBANTEN" with no alias, so a workbook reporting Banten never shaded it.
+console.log('\n[3c-bis] geo_data.html province matching');
+const geoSrc = fs.readFileSync(path.join(__dirname, '..', 'geo_data.html'), 'utf8');
+const BD_GEO = JSON.parse(geoSrc.match(/window\.BD_GEO = (\{[\s\S]*\});\s*<\/script>/)[1]);
+// Mirrors geoNorm + geoIndex in dashboard.html.
+const geoNorm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .replace(/[^a-z0-9]+/g, ' ').trim();
+const geoIdx = {};
+BD_GEO.idn.features.forEach(f => {
+  const p = f.properties;
+  [p.name, p.iso, p.iso2, p.iso3].concat(p.aliases || [])
+    .forEach(a => { if (a) geoIdx[geoNorm(a)] = f; });
+});
+check('province set covers the 33 provinces with polygons',
+  BD_GEO.idn.features.length === 33, BD_GEO.idn.features.length);
+check('world set left untouched (180 countries)',
+  BD_GEO.world.features.length === 180, BD_GEO.world.features.length);
+// The English spellings a Meta Indonesian regional export uses.
+[['Jakarta', 'DKI Jakarta'], ['East Java', 'Jawa Timur'], ['Banten', 'Banten'],
+ ['West Java', 'Jawa Barat'], ['Central Java', 'Jawa Tengah'], ['North Sumatra', 'Sumatera Utara'],
+ ['Riau Islands', 'Kepulauan Riau'], ['West Sulawesi', 'Sulawesi Barat'],
+ ['Yogyakarta', 'Yogyakarta'], ['West Papua', 'Papua Barat']].forEach(([input, expect]) => {
+  const f = geoIdx[geoNorm(input)];
+  check('geo alias "' + input + '" resolves to ' + expect,
+    !!f && f.properties.name === expect, f && f.properties.name);
+});
+// Provinces created by splitting a parent are deliberately NOT aliased: shading
+// the parent would attribute the data to a region the export never named.
+['Kalimantan Utara', 'Papua Tengah', 'Papua Selatan', 'Papua Pegunungan', 'Papua Barat Daya']
+  .forEach(n => {
+    check('split-created province "' + n + '" stays table-only', !geoIdx[geoNorm(n)],
+      geoIdx[geoNorm(n)] && geoIdx[geoNorm(n)].properties.name);
+  });
+check('every province carries a centroid',
+  BD_GEO.idn.features.every(f => Array.isArray(f.properties.centroid) &&
+    f.properties.centroid.length === 2 && isFinite(f.properties.centroid[0])));
+// A centroid outside Indonesia's bounding box means the ring maths is wrong.
+check('centroids fall inside Indonesia',
+  BD_GEO.idn.features.every(f => {
+    const [lon, lat] = f.properties.centroid;
+    return lon > 94 && lon < 142 && lat > -12 && lat < 7;
+  }), BD_GEO.idn.features.filter(f => {
+    const [lon, lat] = f.properties.centroid;
+    return !(lon > 94 && lon < 142 && lat > -12 && lat < 7);
+  }).map(f => f.properties.name + ' ' + f.properties.centroid));
+
+// --- 3d. One tab, several dimensions -----------------------------------------
+// A tab carrying Age and Gender, or Platform and Placement, used to lose its
+// second dimension: detection returned only the first match and dedupeSources_
+// collapsed a second mapping of the same tab.
+console.log('\n[3d] a tab with two dimensions becomes one source per dimension');
+const META = ['Currency', 'Amount spent (IDR)', 'Reach', 'Impressions', 'Frequency',
+  'Post engagements', 'Link clicks', 'Website leads', 'Website contacts',
+  'Messaging conversations started'];
+const metaTab = extra => ['Day', 'Campaign name', 'Ad set name', 'Ad name'].concat(extra).concat(META);
+function srcOf(name, headers) {
+  const d = vm.runInContext('detectPlatform_(' + JSON.stringify(headers) + ')', sandbox);
+  return {
+    name, sourceType: d.sourceType, platform: d.platform, breakdownKind: d.breakdownKind || null,
+    columnMap: vm.runInContext('detectColumnMap_(' + JSON.stringify(headers) + ',' +
+      JSON.stringify(d.sourceType) + ')', sandbox),
+    headers
+  };
+}
+const split = list => vm.runInContext('splitMultiDimSources_', sandbox)(list);
+
+const wb = [
+  srcOf('Daily', metaTab([])),
+  srcOf('Platform', metaTab(['Platform', 'Placement'])),
+  srcOf('Region', metaTab(['Region'])),
+  srcOf('Demographics', metaTab(['Age', 'Gender']))
+];
+check('every Meta breakdown tab first reads as an ads tab',
+  wb.every(s => s.sourceType === 'ads'), wb.map(s => s.sourceType));
+const wbOut = split(wb);
+const wbAds = wbOut.filter(s => s.sourceType === 'ads');
+const wbBd = wbOut.filter(s => s.sourceType === 'breakdown');
+// The defect this guards: four ads sources over the same spend counted it 4x.
+check('only the campaign-level tab stays ads',
+  wbAds.length === 1 && wbAds[0].name === 'Daily', wbAds.map(s => s.name));
+check('segmented tabs become breakdown sources',
+  wbBd.length === 4, wbBd.map(s => s.name + ':' + s.breakdownKind));
+check('age and gender both survive from one tab',
+  ['age', 'gender'].every(k => wbBd.some(s => s.name === 'Demographics' && s.breakdownKind === k)),
+  wbBd.filter(s => s.name === 'Demographics').map(s => s.breakdownKind));
+const wbPlace = wbBd.filter(s => s.breakdownKind === 'placement')[0];
+check('placement nests under platform via subDimension',
+  wbPlace && wbPlace.columnMap.dimension === 'Placement' && wbPlace.columnMap.subDimension === 'Platform',
+  wbPlace && wbPlace.columnMap);
+check('lead-gen result columns map to all three conversion roles',
+  wbPlace && wbPlace.columnMap.conversions === 'Website leads' &&
+  wbPlace.columnMap.conversions2 === 'Website contacts' &&
+  wbPlace.columnMap.conversions3 === 'Messaging conversations started');
+check('currency-suffixed spend header maps to cost',
+  wbPlace && wbPlace.columnMap.cost === 'Amount spent (IDR)', wbPlace && wbPlace.columnMap.cost);
+check('reach and engagements map on a breakdown source',
+  wbPlace && wbPlace.columnMap.reach === 'Reach' && wbPlace.columnMap.engagements === 'Post engagements');
+
+// With no clean campaign-level tab there is nothing to carry the KPIs, so the
+// segmented tabs stay as ads rather than leaving the dashboard with no numbers.
+const noClean = split([srcOf('Region', metaTab(['Region']))]);
+check('no clean ads tab: segmented tab stays ads',
+  noClean.length === 1 && noClean[0].sourceType === 'ads', noClean.map(s => s.sourceType));
+
+// dedupeSources_ keys on the dimension now, so two mappings of one tab coexist.
+const dedupe = vm.runInContext('dedupeSources_', sandbox);
+const dupErrs = [];
+const twoDims = dedupe([
+  {name: 'Demographics', sourceType: 'breakdown', breakdownKind: 'age', columnMap: {dimension: 'Age'}},
+  {name: 'Demographics', sourceType: 'breakdown', breakdownKind: 'gender', columnMap: {dimension: 'Gender'}}
+], dupErrs);
+check('two dimensions of one tab both survive dedupe',
+  twoDims.length === 2 && dupErrs.length === 0, dupErrs);
+const sameErrs = [];
+const sameDim = dedupe([
+  {name: 'Demographics', sourceType: 'breakdown', breakdownKind: 'age', columnMap: {dimension: 'Age'}},
+  {name: 'Demographics', sourceType: 'breakdown', breakdownKind: 'age', columnMap: {dimension: 'Age'}}
+], sameErrs);
+check('a genuine duplicate is still dropped with an error',
+  sameDim.length === 1 && sameErrs.length === 1, sameErrs);
 
 const gTotalCost = F.Google.rows.reduce((s, r) => s + r[3], 0);
 const adsGoogleCost = adsObjs.filter(r => r.platform === 'Google').reduce((s, r) => s + r.cost, 0);

@@ -284,11 +284,14 @@ var ROLES = {
   mmp: ['date', 'campaign', 'sessions', 'installs', 'purchases', 'purchases2', 'revenue', 'arpu', 'dauMau', 'unique0', 'unique7', 'unique14', 'unique21', 'unique28', 'totalAttr', 'uninstalls'],
   web: ['date', 'campaign', 'event', 'sessions', 'newUsers', 'purchases'],
   store: ['date', 'campaign', 'product', 'category', 'orders', 'units', 'revenue'],
-  breakdown: ['date', 'campaign', 'dimension', 'cost', 'impressions', 'clicks', 'conversions', 'revenue']
+  breakdown: ['date', 'campaign', 'dimension', 'cost', 'impressions', 'clicks',
+              'conversions', 'revenue', 'subDimension', 'reach', 'engagements',
+              'conversions2', 'conversions3']
 };
 // Breakdown kinds -> label + the dashboard section id each one feeds.
 var BREAKDOWN_KINDS = [['geo', 'Geolocation'], ['age', 'Age / Age group'], ['gender', 'Gender'],
-  ['device', 'Device / OS'], ['placement', 'Placement'], ['creative', 'Creative / Ad'], ['other', 'Other']];
+  ['device', 'Device / OS'], ['placement', 'Placement'], ['platform', 'Platform / Network'],
+  ['creative', 'Creative / Ad'], ['other', 'Other']];
 var ROLE_LABELS = {
   date: 'Date', campaign: 'Campaign', adset: 'Adset / Ad Group', cost: 'Cost / Spend',
   impressions: 'Impressions', clicks: 'Clicks', views: 'Views / ThruPlay', engagements: 'Engagements',
@@ -298,7 +301,8 @@ var ROLE_LABELS = {
   unique14: 'Unique Users D14', unique21: 'Unique Users D21', unique28: 'Unique Users D28',
   totalAttr: 'Total Attributions', uninstalls: 'Uninstalls', event: 'Event Name', newUsers: 'New Users',
   product: 'Product', category: 'Category', orders: 'Orders', units: 'Units Sold',
-  dimension: 'Breakdown Dimension'
+  dimension: 'Breakdown Dimension', subDimension: 'Sub-dimension (optional)',
+  reach: 'Reach', conversions2: 'Conversions (2nd col)', conversions3: 'Conversions (3rd col)'
 };
 // Derived from the shared registry: a hand-maintained copy drifted from the
 // dashboard's, and any KPI missing here was wiped from visibleKpis on save.
@@ -312,6 +316,7 @@ var SECTION_KEYS = [
   ['platformCards', 'Platform Cards'], ['topCampaigns', 'Top Campaigns'],
   ['geo', 'Geolocation Performance'], ['age', 'Age Breakdown'], ['gender', 'Gender Breakdown'],
   ['device', 'Device / OS Breakdown'], ['placement', 'Placement Breakdown'],
+  ['platformMix', 'Platform Mix'],
   ['campaignTable', 'Campaign Breakdown'], ['adsetTable', 'Adset / Ad Group Breakdown'],
   ['creativeTable', 'Creative / Ad Breakdown'], ['productTable', 'Product Breakdown'],
   ['dailyTable', 'Daily Breakdown'], ['dataEntry', 'Data Entry'], ['ai', 'AI Assistant']

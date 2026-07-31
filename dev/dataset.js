@@ -206,21 +206,50 @@ function build(opts) {
   // --- Report-style breakdown tabs (age, gender, geo, device, placement, creative) ---
   // Each tab is one dimension + metrics, the shape ad platforms export. 30 recent days.
   var bdDates = dates.slice(-30);
+  // values is either a flat list of dimension values, or, when opts.subHeader is
+  // set, a list of [subValue, dimValue] pairs. The pair form is the shape Meta
+  // exports for platform and placement together, which is what the Platform Mix
+  // section reads.
   function breakdownTab(dimHeader, values, opts) {
     opts = opts || {};
     var header = ['Date'];
     if (opts.campaign) header.push('Campaign name');
-    header = header.concat([dimHeader, 'Cost', 'Impressions', 'Clicks', 'Conversions', 'Revenue']);
+    if (opts.subHeader) header.push(opts.subHeader);
+    header = header.concat([dimHeader, 'Cost', 'Impressions', 'Reach', 'Clicks',
+      'Post engagements', 'Conversions', 'Revenue']);
     var out = [header];
     bdDates.forEach(function (d) {
       values.forEach(function (v, vi) {
         var impr = n(9000 - vi * 700, 0.9);
+        var reach = Math.round(impr / (1.05 + rnd() * 0.25));
         var clicks = Math.round(impr * (0.01 + rnd() * 0.03));
+        var eng = Math.round(clicks * (1.5 + rnd() * 3));
         var conv = Math.round(clicks * (0.03 + rnd() * 0.08));
         var row = [iso(d)];
         if (opts.campaign) row.push(opts.campaign[vi % opts.campaign.length]);
-        row.push(v, n(120000 - vi * 8000, 0.7), impr, clicks, conv, n(conv * 90000, 0.6));
+        if (opts.subHeader) { row.push(v[0]); row.push(v[1]); }
+        else row.push(v);
+        row.push(n(120000 - vi * 8000, 0.7), impr, reach, clicks, eng, conv,
+          opts.noRevenue ? '' : n(conv * 90000, 0.6));
         out.push(row);
+      });
+    });
+    return out;
+  }
+  // Two dimensions in one tab, the shape that used to lose its second dimension
+  // entirely. Age is first in header order, so Gender was the one dropped.
+  function twoDimTab(headerA, headerB, pairs) {
+    var out = [['Date', headerA, headerB, 'Cost', 'Impressions', 'Reach', 'Clicks',
+      'Post engagements', 'Conversions', 'Revenue']];
+    bdDates.forEach(function (d) {
+      pairs.forEach(function (p, pi) {
+        var impr = n(7000 - pi * 400, 0.9);
+        var reach = Math.round(impr / (1.05 + rnd() * 0.25));
+        var clicks = Math.round(impr * (0.01 + rnd() * 0.03));
+        var eng = Math.round(clicks * (1.5 + rnd() * 3));
+        var conv = Math.round(clicks * (0.03 + rnd() * 0.08));
+        out.push([iso(d), p[0], p[1], n(90000 - pi * 5000, 0.7), impr, reach, clicks,
+          eng, conv, n(conv * 90000, 0.6)]);
       });
     });
     return out;
@@ -236,6 +265,19 @@ function build(opts) {
   tabs['Creative Report'] = breakdownTab('Ad name',
     ['Serum Hero 15s', 'Sunscreen UGC', 'Bundle Promo Static', 'Lip Cream Demo', 'Live Selling Cut'],
     {campaign: ['2026_DBD_Shop_Meta_Feed_Purchase_Retarget_Purchase_CPP_Retargeting', '2026_DBD_Shop_TikTok_Shop_Purchase_Broad_Purchase_CPP_LiveSelling']});
+  // Placement nested under platform: what the Platform Mix cards read.
+  tabs['Platform Placement'] = breakdownTab('Placement', [
+    ['instagram', 'Feed'], ['instagram', 'Instagram Stories'], ['instagram', 'Instagram Reels'],
+    ['instagram', 'Explore home'], ['facebook', 'Feed'], ['facebook', 'Facebook Reels'],
+    ['facebook', 'Facebook Stories']
+  ], {subHeader: 'Platform'});
+  // Age and gender in one tab, in Bahasa Indonesia, covering both the
+  // two-dimensions-per-tab case and the non-English header case at once.
+  tabs['Demografi'] = twoDimTab('Umur', 'Jenis Kelamin', [
+    ['18-24', 'Perempuan'], ['18-24', 'Laki-laki'], ['25-34', 'Perempuan'], ['25-34', 'Laki-laki'],
+    ['35-44', 'Perempuan'], ['35-44', 'Laki-laki'], ['45-54', 'Perempuan'], ['55-64', 'Laki-laki'],
+    ['65+', 'Perempuan'], ['65+', 'Tidak diketahui']
+  ]);
 
   // Campaign grouping (label -> campaign).
   var grp = [['Campaign', 'Campaign Name']];

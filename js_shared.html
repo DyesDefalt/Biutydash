@@ -257,8 +257,17 @@ var BD = (function() {
     },
     leadgen: {
       name: 'Lead Generation',
-      labels: {purchases: 'Leads (ads)', webPurchases: 'Leads (web)', mmp_purchases: 'Qualified leads', web_purchases: 'Leads', web_sessions: 'Landing sessions'},
-      kpis: ['cost', 'impressions', 'clicks', 'web_sessions', 'web_purchases', 'mmp_purchases'],
+      labels: {purchases: 'Leads (ads)', webPurchases: 'Leads (web)', mmp_purchases: 'Qualified leads', web_purchases: 'Leads (web analytics)', web_sessions: 'Landing sessions', conversions: 'Leads'},
+      // conversions, reach, frequency and landingViews lead here because a
+      // lead-gen workbook is often ad-platform only: the previous list was all
+      // GA4 and MMP metrics, so a Meta-only export showed spend, impressions and
+      // clicks and nothing at all about leads.
+      kpis: ['cost', 'impressions', 'reach', 'frequency', 'clicks', 'landingViews',
+             'conversions', 'web_sessions', 'web_purchases', 'mmp_purchases'],
+      // Only these two hold their place at zero. The rest of the list is
+      // opportunistic: it fills in when a buyer has GA4 or an MMP joined, and
+      // stays out of the way when they do not.
+      pin: ['cost', 'conversions'],
       sections: {retention: false, productTable: false},
       breakdown: {dim: 'platform', metric: 'cost', title: 'Spend by Platform'},
       benchmarks: {ctrGood: 2, ctrGreat: 5, roasBreakEven: 100, c2iGood: 5, s2pGood: 3, uninstallHigh: 25}
@@ -442,9 +451,16 @@ var BD = (function() {
   var METRICS = [
     {key: 'cost', label: 'Spend (Cost)', format: 'currency', agg: 'sum'},
     {key: 'impressions', label: 'Impressions', format: 'number', agg: 'sum'},
+    {key: 'reach', label: 'Reach', format: 'number', agg: 'sum'},
+    // Impressions per person reached. Never summed: it is a ratio of two sums.
+    {key: 'frequency', ratio: 1, label: 'Frequency', format: 'ratio', agg: 'ratio'},
     {key: 'clicks', label: 'Clicks', format: 'number', agg: 'sum'},
+    {key: 'landingViews', label: 'Landing Page Views', format: 'number', agg: 'sum'},
     {key: 'views', label: 'Views / ThruPlay', format: 'number', agg: 'sum'},
     {key: 'engagements', label: 'Engagements', format: 'number', agg: 'sum'},
+    // The generic ads result, for exports whose outcome is neither an install nor
+    // a purchase. Verticals relabel it ("Leads" for lead generation).
+    {key: 'conversions', label: 'Results (Ads)', format: 'number', agg: 'sum'},
     {key: 'installs', label: 'Installs (Ads)', format: 'number', agg: 'sum'},
     {key: 'purchases', label: 'Purchases (Ads)', format: 'number', agg: 'sum'},
     {key: 'webPurchases', label: 'Web Purchases (Ads)', format: 'number', agg: 'sum'},

@@ -91,6 +91,18 @@ check('store has multiple categories', (() => {
   return new Set(payload.store.rows.map(r => r[ci])).size >= 4;
 })(), payload.store.cols);
 check('grouping present', (payload.groupings || []).length > 0, payload.meta && payload.meta.groupCount);
+// The Meta lead-gen shape: results spread over three columns, none called
+// "Conversions". These reaching the payload is what stops the KPI row and every
+// cost-per-result reading zero.
+(function () {
+  const col = k => payload.ads.cols.indexOf(k);
+  const sum = k => col(k) < 0 ? null : payload.ads.rows.reduce((s, r) => s + (r[col(k)] || 0), 0);
+  check('ads payload carries reach', sum('reach') > 0, sum('reach'));
+  check('ads payload carries landing page views', sum('landingViews') > 0, sum('landingViews'));
+  check('ads payload carries all three result columns',
+    sum('conversions') > 0 && sum('conversions2') > 0 && sum('conversions3') > 0,
+    {c1: sum('conversions'), c2: sum('conversions2'), c3: sum('conversions3')});
+})();
 check('breakdown rows present', payload.breakdown.rows.length > 0, payload.meta && payload.meta.breakdownRows);
 var _bki = payload.breakdown.cols.indexOf('kind');
 var _kinds = {};
@@ -98,9 +110,9 @@ payload.breakdown.rows.forEach(function (r) { _kinds[r[_bki]] = 1; });
 ['age', 'gender', 'device', 'placement', 'geo', 'creative'].forEach(function (k) {
   check('breakdown kind present: ' + k, !!_kinds[k], Object.keys(_kinds));
 });
-// ads = platform + sheet prefixes + 13 roles; breakdown = kind + platform + 13.
+// ads = platform + sheet prefixes + 17 roles; breakdown = kind + platform + 13.
 check('payload fixed-column counts match role lists',
-  payload.ads.fixed === 15 && payload.mmp.fixed === 16 && payload.web.fixed === 6 &&
+  payload.ads.fixed === 19 && payload.mmp.fixed === 16 && payload.web.fixed === 6 &&
   payload.store.fixed === 7 && payload.breakdown.fixed === 15,
   {ads: payload.ads.fixed, mmp: payload.mmp.fixed, web: payload.web.fixed,
    store: payload.store.fixed, breakdown: payload.breakdown.fixed});
@@ -309,6 +321,32 @@ if (!CHROME) {
     pZero.ads.rows.forEach(r => { r[ci] = 0; });
     const domZ = dumpDom(dashFor('app', null, false, pZero));
     check('kpi: zero spend still renders the hero card', /kpi-card hero/.test(domZ) && /val zero/.test(domZ));
+  }
+
+  // The lead-generation preset against an ad-platform-only workbook: no GA4, no
+  // MMP, no store. Its KPI list used to be all GA4 and MMP metrics, so a
+  // Meta-only export showed spend, impressions and clicks and nothing about
+  // leads. A label div can contain the aggregation badge, so the capture has to
+  // allow nested tags.
+  {
+    const pAds = JSON.parse(JSON.stringify(payload));
+    pAds.mmp.rows = []; pAds.web.rows = []; pAds.store.rows = [];
+    const domL = dumpDom(dashFor('leadgen', null, false, pAds));
+    const grid = (domL.match(/id="kpiGrid"[\s\S]*?<\/section>/) || [domL])[0];
+    const kpiLabels = (grid.match(/<div class="lbl">[\s\S]*?<\/div>/g) || [])
+      // Drop the aggregation badge outright; its "i" would otherwise survive the
+      // tag strip and be read as part of the label.
+      .map(s => s.replace(/<span class="agg-badge"[\s\S]*?<\/span>/g, '')
+                 .replace(/<[^>]*>/g, '').trim());
+    check('leadgen: a Leads KPI card renders', kpiLabels.indexOf('Leads') !== -1, kpiLabels);
+    check('leadgen: reach and frequency render',
+      kpiLabels.indexOf('Reach') !== -1 && kpiLabels.indexOf('Frequency') !== -1, kpiLabels);
+    check('leadgen: landing page views render', kpiLabels.indexOf('Landing Page Views') !== -1, kpiLabels);
+    // vertical.pin keeps only spend and leads at zero; the optional GA4 and MMP
+    // entries must not leave dead cards behind on a workbook that lacks them.
+    check('leadgen: absent web and app metrics leave no zero cards',
+      kpiLabels.indexOf('Landing sessions') === -1 && kpiLabels.indexOf('Qualified leads') === -1 &&
+      kpiLabels.indexOf('Leads (web analytics)') === -1, kpiLabels);
   }
 
   // Breakdown sections (data present in the rich dataset for every kind).

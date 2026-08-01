@@ -280,7 +280,8 @@ var PLATFORMS = ['Google', 'Meta', 'TikTok', 'LinkedIn', 'X', 'Microsoft Ads', '
 // Must mirror DataService.gs SOURCE_ROLES. Drift guard: dev/test_ui.js Part A
 // asserts the payload's fixed-column counts against these exact lengths.
 var ROLES = {
-  ads: ['date', 'campaign', 'adset', 'cost', 'impressions', 'clicks', 'views', 'engagements', 'installs', 'purchases', 'webPurchases', 'conversions', 'revenue'],
+  ads: ['date', 'campaign', 'adset', 'cost', 'impressions', 'clicks', 'views', 'engagements', 'installs', 'purchases', 'webPurchases', 'conversions', 'revenue',
+        'reach', 'landingViews', 'conversions2', 'conversions3'],
   mmp: ['date', 'campaign', 'sessions', 'installs', 'purchases', 'purchases2', 'revenue', 'arpu', 'dauMau', 'unique0', 'unique7', 'unique14', 'unique21', 'unique28', 'totalAttr', 'uninstalls'],
   web: ['date', 'campaign', 'event', 'sessions', 'newUsers', 'purchases'],
   store: ['date', 'campaign', 'product', 'category', 'orders', 'units', 'revenue'],
@@ -302,7 +303,8 @@ var ROLE_LABELS = {
   totalAttr: 'Total Attributions', uninstalls: 'Uninstalls', event: 'Event Name', newUsers: 'New Users',
   product: 'Product', category: 'Category', orders: 'Orders', units: 'Units Sold',
   dimension: 'Breakdown Dimension', subDimension: 'Sub-dimension (optional)',
-  reach: 'Reach', conversions2: 'Conversions (2nd col)', conversions3: 'Conversions (3rd col)'
+  reach: 'Reach', landingViews: 'Landing Page Views',
+  conversions2: 'Results (2nd col)', conversions3: 'Results (3rd col)'
 };
 // Derived from the shared registry: a hand-maintained copy drifted from the
 // dashboard's, and any KPI missing here was wiped from visibleKpis on save.

@@ -496,10 +496,19 @@ function initDashboard(data) {
   G.fmts = BD.makeFormatters(G.display);
   G.state.comparePrev = G.display.comparePrevious !== false; // default on unless saved off
   var naming = G.config.naming || {delimiter: '_', dimensions: [], goalRules: []};
+  // Mirrors defaultGoalRules() in ConfigService.gs; used when a config predates
+  // the rules or a buyer cleared them.
   G.goalRules = naming.goalRules && naming.goalRules.length ? naming.goalRules : [
-    {pattern: 'Purchase', goal: 'Purchase'}, {pattern: 'Log In|Login', goal: 'Login'},
-    {pattern: 'Install|CPI', goal: 'Install'}, {pattern: 'Click|CPC', goal: 'Clicks'},
-    {pattern: 'View|CPV', goal: 'Views'}, {pattern: 'Reach|CPM', goal: 'Reach'}
+    {pattern: 'Purchase|Sales|Checkout', goal: 'Purchase'},
+    {pattern: 'Log In|Login|Sign ?up|Register', goal: 'Login'},
+    {pattern: 'Install|CPI|App Promo', goal: 'Install'},
+    {pattern: 'Lead|Form|Contact|CPL', goal: 'Lead'},
+    {pattern: 'Whatsapp|WA|Message|Messaging|Chat|DM', goal: 'Message'},
+    {pattern: 'Hiring|Recruit|Career|Loker', goal: 'Hiring'},
+    {pattern: 'Traffic|Click|CPC|Landing', goal: 'Clicks'},
+    {pattern: 'Engage|Interaction', goal: 'Engagement'},
+    {pattern: 'View|CPV|Video', goal: 'Views'},
+    {pattern: 'Reach|CPM|Awareness|Branding', goal: 'Reach'}
   ];
   G.dims = (naming.dimensions || []).filter(function(d) { return d.name && d.position; });
   G.delimiter = naming.delimiter || '_';
@@ -548,6 +557,15 @@ function initDashboard(data) {
     if (G.dims.length) {
       r.dims = {};
       G.dims.forEach(function(d) { r.dims[d.name] = BD.dimValue(r.campaign, d.position, G.delimiter); });
+    }
+    // Meta spreads one campaign's outcome over several columns (website leads,
+    // website contacts, messaging conversations started). Fold them into the one
+    // result figure before anything else reads it, and clear the extras so no
+    // consumer can count them a second time.
+    if (r.conversions2 || r.conversions3) {
+      r.conversions = (r.conversions || 0) + (r.conversions2 || 0) + (r.conversions3 || 0);
+      r.conversions2 = 0;
+      r.conversions3 = 0;
     }
     // Route generic "Conversions" (e.g. Google Ads) into install/purchase
     // buckets by goal. The generic column is cleared on the branch that
@@ -974,8 +992,10 @@ function bdUsableMetrics(rows) {
 }
 
 /* ---------- Aggregation ---------- */
-var ADS_SUM = ['cost', 'impressions', 'clicks', 'views', 'engagements', 'installs',
-               'purchases', 'webPurchases', 'conversions', 'revenue'];
+// conversions2/3 are absent on purpose: they are folded into conversions when the
+// rows are read, so summing them here would count the same result twice.
+var ADS_SUM = ['cost', 'impressions', 'reach', 'clicks', 'landingViews', 'views',
+               'engagements', 'installs', 'purchases', 'webPurchases', 'conversions', 'revenue'];
 var MMP_SUM = ['sessions', 'installs', 'purchasesTotal', 'revenue', 'unique0', 'unique7',
                'unique14', 'unique21', 'unique28', 'totalAttr', 'uninstalls'];
 var WEB_SUM = ['sessions', 'newUsers', 'purchases'];
@@ -1017,7 +1037,7 @@ function extraCols_(block, fallback) {
 function aggregate(sets) {
   var a = {_avg: {}};
   ADS_SUM.forEach(function(k) { a[k] = 0; });
-  var adsExtras = extraCols_(G.raw.ads, 15); // after platform + sheet + fixed roles
+  var adsExtras = extraCols_(G.raw.ads, 19); // after platform + sheet + fixed roles
   sets.ads.forEach(function(r) {
     ADS_SUM.forEach(function(k) { a[k] += r[k] || 0; });
     adsExtras.forEach(function(k) { accumulateExtra_(a, k, r[k]); });
@@ -1055,6 +1075,9 @@ function aggregate(sets) {
   delete a._avg;
 
   a.roas = BD.safeDiv(a.mmp_revenue, a.cost) * 100;
+  // Impressions per person reached. Derived here rather than summed: adding a
+  // frequency column across rows produces a number that means nothing.
+  a.frequency = BD.safeDiv(a.impressions, a.reach);
   a.store_aov = BD.safeDiv(a.store_revenue, a.store_orders);
   a.store_roas = BD.safeDiv(a.store_revenue, a.cost) * 100;
   G.customMetrics.forEach(function(cm) {
@@ -1748,8 +1771,13 @@ function renderKPIs(agg, sets) {
   var visible = G.display.visibleKpis || {};
   var prev = G.cur && G.cur.prev ? G.cur.prev.agg : null;
   var daily = dailyOf(sets);
+  // A preset may name more KPIs than a given workbook can fill. vertical.pin is
+  // the subset that holds its place at zero, so a preset can list optional
+  // metrics without leaving dead cards on the grid; without it the whole kpis
+  // list pins, which is the older behaviour every other preset still relies on.
   var pinned = {};
-  if (G.vertical.kpis && G.vertical.kpis.length) G.vertical.kpis.forEach(function(k) { pinned[k] = 1; });
+  var pinList = (G.vertical.pin && G.vertical.pin.length) ? G.vertical.pin : G.vertical.kpis;
+  if (pinList && pinList.length) pinList.forEach(function(k) { pinned[k] = 1; });
   var html = '';
   order.forEach(function(key) {
     if (visible[key] === false) return;
@@ -2255,7 +2283,10 @@ function generateAIInsights() {
 // Goals ride fixed categorical slots so the objective chart stays consistent;
 // platform slices reuse the entity-keyed platform colors; anything else takes
 // slots in display order.
-var GOAL_SLOT = {Clicks: 0, Reach: 1, Install: 2, Views: 3, Login: 6, Purchase: 7};
+// Lead and Message take the two free slots; the rarer goals fall through to
+// positional colours rather than a ninth generated hue.
+var GOAL_SLOT = {Clicks: 0, Reach: 1, Install: 2, Views: 3, Lead: 4, Message: 5,
+                 Login: 6, Purchase: 7};
 function breakdownSliceColor(key, i) {
   var dark = document.documentElement.dataset.theme !== 'light';
   if (G.breakdown && G.breakdown.dim === 'platform') return platformColor(key);
@@ -2911,18 +2942,58 @@ function geoNorm(s) {
   return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]+/g, ' ').trim();
 }
-// Build a lookup: normalized region name / alias / iso -> feature, for a set.
+
+// Administrative wording that carries no identity. Meta writes Indonesian
+// regions as "Special Region of Yogyakarta", "Riau Islands Province" and
+// "Papua (province)", none of which matched an alias list holding the bare
+// names; stripping the qualifier lets one alias cover every phrasing rather
+// than enumerating each platform's wording.
+var GEO_QUALIFIER_RE = /\b(province|provinces|prov|region|regions|special (capital )?(region|district|territory)( of)?|autonomous|administrative|kabupaten|daerah istimewa|daerah khusus ibukota)\b/g;
+// Tier 1: drop administrative wording ("Riau Islands Province" -> "riau islands",
+// "Special Region of Yogyakarta" -> "yogyakarta").
+function geoNormQual(s) {
+  return geoNorm(s).replace(GEO_QUALIFIER_RE, ' ').replace(/\s+/g, ' ').trim();
+}
+// Tier 2: also drop a trailing "islands", for "Bangka-Belitung Islands" against
+// a bundled name of "Bangka-Belitung". Kept strictly below tier 1 because it is
+// lossy: "riau islands" reduces to "riau", which is a different province, so it
+// must only be reached once tier 1 has failed.
+function geoNormIsle(s) {
+  return geoNormQual(s).replace(/\bislands?$/, '').trim();
+}
+
+// Build the lookup for a feature set: three maps, consulted strictest first.
+// A key that two different features would claim is refused outright rather than
+// resolved by iteration order, so a loose match can never quietly attribute one
+// province's numbers to another.
 function geoIndex(fc) {
-  var idx = {};
+  var strict = {}, qual = {}, isle = {};
+  function put(map, key, f) {
+    if (!key) return;
+    if (map[key] === undefined) map[key] = f;
+    else if (map[key] !== f) map[key] = null;   // ambiguous
+  }
   (fc.features || []).forEach(function(f) {
     var p = f.properties || {};
     // iso is the ISO 3166-2 subdivision code on province features (ID-JK);
     // iso2/iso3 are the country codes on the world set.
     [p.name, p.iso, p.iso2, p.iso3].concat(p.aliases || []).forEach(function(a) {
-      if (a) idx[geoNorm(a)] = f;
+      if (!a) return;
+      strict[geoNorm(a)] = f;
+      put(qual, geoNormQual(a), f);
+      put(isle, geoNormIsle(a), f);
     });
   });
-  return idx;
+  // Exposed as one object so callers keep treating the index as opaque.
+  return {strict: strict, qual: qual, isle: isle};
+}
+
+// Look a region up, strictest form first.
+function geoLookup(idx, name) {
+  if (!idx) return null;
+  return idx.strict[geoNorm(name)] ||
+         idx.qual[geoNormQual(name)] ||
+         idx.isle[geoNormIsle(name)] || null;
 }
 // Pick the feature set that best matches the data's region names.
 function geoPickSet(rows) {
@@ -2934,7 +3005,7 @@ function geoPickSet(rows) {
   var best = null, bestHits = 0;
   sets.forEach(function(s) {
     var hits = 0;
-    rows.forEach(function(r) { if (s.idx[geoNorm(r.dimension)]) hits++; });
+    rows.forEach(function(r) { if (geoLookup(s.idx, r.dimension)) hits++; });
     if (hits > bestHits) { bestHits = hits; best = s; }
   });
   return best && bestHits ? best : null;
@@ -2991,15 +3062,35 @@ function geoRamp(accent) {
   }
   return out;
 }
-// Equal-interval buckets over the observed non-zero range. Returns the step index
-// for a value, or -1 for no data. Equal interval rather than quantile: with four
-// or five regions in the data, quantile edges land on single observations and the
-// legend stops describing anything.
-function geoBucket(v, min, max) {
+// Bucket edges for the observed non-zero values, as an ascending array of upper
+// bounds. Ad spend by region is heavily skewed: one capital can hold half the
+// budget while thirty provinces sit near zero, and equal-interval bucketing then
+// paints the whole country the palest step and says nothing. Quantiles fix that
+// but need enough distinct values to be meaningful, so equal interval stays for
+// the small case, where quantile edges would land on single observations.
+var GEO_QUANTILE_MIN_VALUES = 8;
+function geoScale(values) {
+  var vals = values.filter(function(v) { return v > 0; }).sort(function(a, b) { return a - b; });
+  if (!vals.length) return {edges: [], min: 0, max: 0};
+  var min = vals[0], max = vals[vals.length - 1];
+  var edges = [];
+  var distinct = vals.filter(function(v, i) { return i === 0 || v !== vals[i - 1]; }).length;
+  if (distinct >= GEO_QUANTILE_MIN_VALUES) {
+    for (var q = 1; q < GEO_STEPS; q++) {
+      edges.push(vals[Math.min(vals.length - 1, Math.floor((q / GEO_STEPS) * vals.length))]);
+    }
+    // Collapse duplicate edges so a repeated value cannot create an empty bucket.
+    edges = edges.filter(function(e, i) { return i === 0 || e !== edges[i - 1]; });
+  } else {
+    for (var i = 1; i < GEO_STEPS; i++) edges.push(min + ((max - min) * i) / GEO_STEPS);
+  }
+  return {edges: edges, min: min, max: max};
+}
+// Step index for a value, or -1 for no data.
+function geoBucket(v, scale) {
   if (!v) return -1;
-  if (max <= min) return GEO_STEPS - 1;
-  var i = Math.floor(((v - min) / (max - min)) * GEO_STEPS);
-  return Math.max(0, Math.min(GEO_STEPS - 1, i));
+  for (var i = 0; i < scale.edges.length; i++) if (v <= scale.edges[i]) return i;
+  return Math.min(GEO_STEPS - 1, scale.edges.length);
 }
 
 // The metrics the map tooltip always lists, whatever the select is on. Hovering a
@@ -3028,21 +3119,20 @@ function renderGeo(sets) {
   }
   var byRegion = {}, matched = 0;
   rows.forEach(function(r) {
-    var f = picked.idx[geoNorm(r.dimension)];
+    var f = geoLookup(picked.idx, r.dimension);
     // The whole aggregated row, not one value: the tooltip needs every metric.
     if (f) { byRegion[f.properties.name] = r; matched++; }
   });
-  var vals = Object.keys(byRegion).map(function(k) { return byRegion[k][mk.key] || 0; })
-    .filter(function(v) { return v > 0; });
-  var max = vals.length ? Math.max.apply(null, vals) : 0;
-  var min = vals.length ? Math.min.apply(null, vals) : 0;
+  var vals = Object.keys(byRegion).map(function(k) { return byRegion[k][mk.key] || 0; });
+  var gscale = geoScale(vals);
+  var max = gscale.max, min = gscale.min;
   var W = 720, H = 380, pad = 8;
   var proj = geoProject(picked.fc.features, W, H, pad);
   var ramp = geoRamp(chartTheme().accent || '#00D9A3');
   var paths = picked.fc.features.map(function(f) {
     var name = f.properties.name;
     var row = byRegion[name];
-    var b = geoBucket(row ? row[mk.key] || 0 : 0, min, max);
+    var b = geoBucket(row ? row[mk.key] || 0 : 0, gscale);
     // No-data regions used to take the wrap's own background, so they vanished and
     // the shaded ones read as specks floating in an empty box. They need to be
     // visible enough to draw the country, and flat enough not to join the ramp.
@@ -3059,9 +3149,14 @@ function renderGeo(sets) {
   if (note) note.textContent = matched + ' of ' + rows.length + ' regions shown on map';
   if (scale) {
     var f0 = bdFmt(mk);
+    // Each swatch carries the upper bound of its bucket, so a shade on the map
+    // can be read back to a range rather than only to "somewhere in between".
     scale.innerHTML = max > 0
       ? '<div class="geo-scale"><span>' + BD.esc(mk.label) + '</span><span>' + f0(min) + '</span>' +
-        '<span class="sw">' + ramp.map(function(c) { return '<i style="background:' + c + '"></i>'; }).join('') + '</span>' +
+        '<span class="sw">' + ramp.map(function(c, i) {
+          var upper = i < gscale.edges.length ? f0(gscale.edges[i]) : f0(max);
+          return '<i style="background:' + c + '" title="up to ' + BD.esc(upper) + '"></i>';
+        }).join('') + '</span>' +
         '<span>' + f0(max) + '</span></div>'
       : '';
   }
@@ -3141,7 +3236,7 @@ function renderGeoTop(rows, mk, picked) {
   host.innerHTML = '<div class="geo-top-h">Top ' + top.length + ' by ' + BD.esc(mk.label) + '</div>' +
     top.map(function(r, i) {
       // The map key, so hovering a row lights the matching shape.
-      var f = picked ? picked.idx[geoNorm(r.dimension)] : null;
+      var f = picked ? geoLookup(picked.idx, r.dimension) : null;
       var key = f ? f.properties.name : r.dimension;
       var share = total ? (r[mk.key] / total) * 100 : 0;
       var prev = prevBy[geoNorm(r.dimension)];

@@ -996,7 +996,9 @@ function appendManualRow(entry) {
 
     var row = headers.map(function() { return ''; });
     var placed = 0;
-    ['impressions', 'clicks', 'cost', 'conversions', 'revenue'].forEach(function(field) {
+    // Mirrors ENTRY_FIELDS in dashboard.html. A field the tab does not map is
+    // skipped below, so listing one costs nothing where it is absent.
+    ['impressions', 'reach', 'clicks', 'landingViews', 'cost', 'conversions', 'revenue'].forEach(function(field) {
       if (entry[field] === undefined || entry[field] === null || entry[field] === '') return;
       if (!colMap[field]) return;
       var idx = headers.indexOf(colMap[field]);

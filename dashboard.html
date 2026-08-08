@@ -3510,9 +3510,14 @@ function entrySources() {
     return (s.sourceType || 'ads') === 'ads' && s.columnMap && s.columnMap.date && s.columnMap.campaign;
   });
 }
+// Reach and landing page views sit here because they are ads roles a tab can
+// map; a field the destination tab does not map is disabled with a note, so
+// listing them costs nothing on a tab that has neither.
 var ENTRY_FIELDS = [
   {key: 'impressions', label: 'Impressions'},
+  {key: 'reach', label: 'Reach'},
   {key: 'clicks', label: 'Clicks'},
+  {key: 'landingViews', label: 'Landing Page Views'},
   {key: 'cost', label: 'Spend'},
   {key: 'conversions', label: 'Conversions'},
   {key: 'revenue', label: 'Revenue'}

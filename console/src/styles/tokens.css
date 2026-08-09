@@ -1,0 +1,102 @@
+/* Design tokens.
+ *
+ * Values are copied verbatim from the supplied reference console
+ * (Databridge Console.dc.html) rather than re-derived by eye, so the console
+ * matches the Databridge.id member area it will live inside. Do not "tidy" a
+ * hex here; change the reference first.
+ *
+ * Geist is self-hosted. The starter scaffold linked fonts.googleapis.com, which
+ * fails behind a CSP or offline, and a silent fallback to system-ui changes
+ * every column width in a dense table.
+ */
+
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/Geist-Variable.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('/fonts/GeistMono-Variable.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Dark is the product default. */
+  --bg: #07111F;
+  --side: #050D18;
+  --surf: #0E1B30;
+  --elev: #12223A;
+  --bd: #1B2C47;
+  --bd2: #25395C;
+  --tx: #E9EFF8;
+  --tx2: #94A6C0;
+  --tx3: #5E7391;
+  --mint: #00D9A3;
+  --mint-soft: rgba(0, 217, 163, .12);
+  --pos: #34D399;
+  --warn: #F5B546;
+  --crit: #FF6B6B;
+  --info: #5B9DF9;
+
+  /* Status tints, used behind pills and rows. Kept separate from the accent so
+     severity never competes with "this is the active thing". */
+  --pos-soft: rgba(52, 211, 153, .13);
+  --warn-soft: rgba(245, 181, 70, .14);
+  --crit-soft: rgba(255, 107, 107, .14);
+  --info-soft: rgba(91, 157, 249, .13);
+
+  /* Text that sits on a filled mint surface. White on #00D9A3 is about 1.8:1
+     and fails AA, so it is never white. */
+  --on-mint: #06131F;
+
+  --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius: 11px;
+  --radius-sm: 8px;
+  --radius-pill: 999px;
+
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px;
+  --sp-5: 20px; --sp-6: 24px; --sp-7: 32px; --sp-8: 40px;
+
+  --fs-2xs: 10.5px; --fs-xs: 11.5px; --fs-sm: 13px;
+  --fs-base: 14px;  --fs-md: 16px;   --fs-lg: 19px;
+  --fs-xl: 24px;    --fs-2xl: 30px;
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 8px 24px rgba(0, 0, 0, .25);
+  --ring: 0 0 0 2px var(--mint);
+}
+
+html[data-theme='light'] {
+  --bg: #F6F5F1;
+  --side: #EFEDE7;
+  --surf: #FFFEFB;
+  --elev: #F7F5F0;
+  --bd: #E2DED3;
+  --bd2: #D2CDBE;
+  --tx: #111820;
+  --tx2: #5B6573;
+  --tx3: #8B95A3;
+  --mint: #00A47B;
+  --mint-soft: rgba(0, 164, 123, .1);
+  --pos: #0F9D6B;
+  --warn: #B0770B;
+  --crit: #CE423C;
+  --info: #2A6BCC;
+
+  --pos-soft: rgba(15, 157, 107, .1);
+  --warn-soft: rgba(176, 119, 11, .11);
+  --crit-soft: rgba(206, 66, 60, .1);
+  --info-soft: rgba(42, 107, 204, .1);
+
+  /* Stays the dark ink in this theme too. White measures 3.18:1 on #00A47B,
+     under the 4.5:1 minimum; the navy measures 5.89:1. */
+  --on-mint: #06131F;
+
+  --shadow: 0 1px 2px rgba(17, 24, 32, .05), 0 8px 24px rgba(17, 24, 32, .06);
+}

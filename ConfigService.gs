@@ -140,17 +140,61 @@ function migrateLegacyConfig(old) {
   };
 }
 
+// Rules are tried in order against the whole campaign name, so the more specific
+// outcomes come first. Lead generation, messaging and traffic are here because
+// they are what a campaign is usually named after outside ecommerce and apps;
+// without them a whole account of "Brand Leads - Core Scaling" campaigns
+// classified as Other, and the objective chart and conversion routing had
+// nothing to work with.
+function defaultGoalRules() {
+  return [
+    {pattern: 'Purchase|Sales|Checkout', goal: 'Purchase'},
+    {pattern: 'Log In|Login|Sign ?up|Register', goal: 'Login'},
+    {pattern: 'Install|CPI|App Promo', goal: 'Install'},
+    {pattern: 'Lead|Form|Contact|CPL', goal: 'Lead'},
+    {pattern: 'Whatsapp|WA|Message|Messaging|Chat|DM', goal: 'Message'},
+    {pattern: 'Hiring|Recruit|Career|Loker', goal: 'Hiring'},
+    {pattern: 'Traffic|Click|CPC|Landing', goal: 'Clicks'},
+    {pattern: 'Engage|Interaction', goal: 'Engagement'},
+    {pattern: 'View|CPV|Video', goal: 'Views'},
+    {pattern: 'Reach|CPM|Awareness|Branding', goal: 'Reach'}
+  ];
+}
+
 function defaultNaming() {
   return {
     delimiter: '_',
     dimensions: [],
-    goalRules: [
-      {pattern: 'Purchase', goal: 'Purchase'},
-      {pattern: 'Log In|Login', goal: 'Login'},
-      {pattern: 'Install|CPI', goal: 'Install'},
-      {pattern: 'Click|CPC', goal: 'Clicks'},
-      {pattern: 'View|CPV', goal: 'Views'},
-      {pattern: 'Reach|CPM', goal: 'Reach'}
-    ]
+    goalRules: defaultGoalRules()
   };
+}
+
+// Guess the separator a set of campaign names uses. The shipped default was
+// always "_", so an account naming its campaigns "Brand Leads - Core Scaling -
+// Jul2026" split into a single token and every naming-convention dimension read
+// the whole name back.
+//
+// Multi-character candidates are tried first: a name containing " - " also
+// contains "-", and splitting on the bare hyphen would cut "Skylar Leads - Core
+// Scaling" into pieces that end in a space. A candidate has to appear in most of
+// the names to win, so one oddly named campaign cannot decide it.
+var DELIMITER_CANDIDATES = [' - ', ' | ', ' / ', ' :: ', '_', '|', '::'];
+function detectDelimiter_(names) {
+  names = (names || []).filter(function(n) { return n && String(n).trim(); });
+  if (names.length < 2) return '_';
+  var best = null, bestScore = 0;
+  DELIMITER_CANDIDATES.forEach(function(d) {
+    var inCount = 0, pieces = 0;
+    names.forEach(function(n) {
+      var parts = String(n).split(d);
+      if (parts.length > 1) { inCount++; pieces += parts.length - 1; }
+    });
+    var coverage = inCount / names.length;
+    if (coverage < 0.6) return;
+    // Coverage decides; piece count only breaks ties, so a separator present in
+    // every name beats one that appears many times in a few names.
+    var score = coverage * 100 + pieces / names.length;
+    if (score > bestScore) { bestScore = score; best = d; }
+  });
+  return best || '_';
 }

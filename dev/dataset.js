@@ -91,15 +91,24 @@ function build(opts) {
       });
     });
 
+  // Carries the lead-gen result columns as well as the app ones. A Meta export
+  // spreads one campaign's outcome over several columns and calls none of them
+  // "Conversions", which is the shape that used to report zero results.
   tabs['Daily Meta Ads'] = aoa(
-    ['Date', 'Campaign name', 'Ad set name', 'Cost', 'Reach', 'Impressions', 'Frequency', 'Post engagements', 'Link clicks', 'ThruPlay actions', 'Mobile app installs', 'Mobile app purchases'],
+    ['Date', 'Campaign name', 'Ad set name', 'Cost', 'Reach', 'Impressions', 'Frequency',
+     'Post engagements', 'Link clicks', 'Landing page views', 'ThruPlay actions',
+     'Mobile app installs', 'Mobile app purchases',
+     'Website leads', 'Website contacts', 'Messaging conversations started'],
     function (d, out) {
       CAMPS.Meta.forEach(function (c, ci) {
         var impr = n(90000 + ci * 15000, 0.8);
         var isApp = /_App_/.test(c);
+        var clicks = n(impr * 0.008, 0.6);
         out.push([iso(d), c, 'AS-' + (ci + 1), n(1200000, 0.7), Math.round(impr * 0.75), impr,
-          Math.round((1.1 + rnd() * 0.6) * 100) / 100, n(impr * 0.04, 0.5), n(impr * 0.008, 0.6),
-          n(impr * 0.06, 0.5), isApp ? n(120, 0.9) : 0, isApp ? n(40, 1.2) : 0]);
+          Math.round((1.1 + rnd() * 0.6) * 100) / 100, n(impr * 0.04, 0.5), clicks,
+          Math.round(clicks * (0.3 + rnd() * 0.3)),
+          n(impr * 0.06, 0.5), isApp ? n(120, 0.9) : 0, isApp ? n(40, 1.2) : 0,
+          isApp ? 0 : n(9, 1.1), isApp ? 0 : n(4, 1.2), isApp ? 0 : n(3, 1.3)]);
       });
     });
 

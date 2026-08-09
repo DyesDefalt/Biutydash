@@ -7,8 +7,16 @@ var MAX_ROWS_PER_SHEET = 50000;
 
 // Canonical roles per source type. Order defines payload column order.
 var SOURCE_ROLES = {
+  // reach, landingViews and conversions2/3 are appended so existing column
+  // indices are undisturbed. They exist because a Meta lead-gen export carries
+  // none of the roles above for its actual result: the outcome sits in "Website
+  // leads", "Website contacts" and "Messaging conversations started", reach and
+  // frequency are its headline delivery metrics, and landing page views are the
+  // step between a click and a lead. Without them such a workbook reported zero
+  // conversions and no cost per result on every card, table and alert.
   ads: ['date', 'campaign', 'adset', 'cost', 'impressions', 'clicks', 'views',
-        'engagements', 'installs', 'purchases', 'webPurchases', 'conversions', 'revenue'],
+        'engagements', 'installs', 'purchases', 'webPurchases', 'conversions', 'revenue',
+        'reach', 'landingViews', 'conversions2', 'conversions3'],
   mmp: ['date', 'campaign', 'sessions', 'installs', 'purchases', 'purchases2',
         'revenue', 'arpu', 'dauMau', 'unique0', 'unique7', 'unique14', 'unique21',
         'unique28', 'totalAttr', 'uninstalls'],
@@ -52,7 +60,18 @@ function getSheetHeaders(sheetName) {
   if (!sheet) return [];
   var lastCol = sheet.getLastColumn();
   if (lastCol === 0) return [];
-  return sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
+  // Trailing blanks are dropped rather than stringified. An exported sheet often
+  // reports more columns than it has headers, and String(null) turned each one
+  // into the literal text "null": nine of them showed up in every column-mapping
+  // dropdown in the sidebar and were offered to the detection patterns.
+  var raw = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var out = [];
+  for (var i = 0; i < raw.length; i++) {
+    var h = raw[i] === null || raw[i] === undefined ? '' : String(raw[i]).trim();
+    out.push(h);
+  }
+  while (out.length && out[out.length - 1] === '') out.pop();
+  return out;
 }
 
 function getSheetData_(sheetName) {
@@ -240,6 +259,33 @@ function getDashboardData() {
       }
     }
   }
+  // A config saved before segmented tabs were understood still registers each
+  // breakdown export as its own ads source, which counts the same spend once per
+  // tab and leaves every audience section empty. It does not correct itself when
+  // the script files are updated, so the same rewrite the zero-config path uses
+  // runs over a saved config too. It is conservative in the same way: nothing
+  // moves unless a campaign-level tab of the same platform stays behind to carry
+  // the KPIs.
+  var upgradeNote = '';
+  if (config && config.sources && config.sources.length) {
+    var before = config.sources.length;
+    var withHeaders = config.sources.map(function(src) {
+      var copy = {};
+      Object.keys(src).forEach(function(k) { copy[k] = src[k]; });
+      copy.headers = (src.sourceType || 'ads') === 'mmp' || (src.sourceType || 'ads') === 'web' ||
+                     (src.sourceType || 'ads') === 'store' ? [] : getSheetHeaders(src.name);
+      return copy;
+    });
+    var rewritten = splitMultiDimSources_(withHeaders);
+    rewritten.forEach(function(src) { delete src.headers; });
+    if (rewritten.length !== before) {
+      config.sources = rewritten;
+      upgradeNote = 'Sheets holding a breakdown (region, age, gender, platform or placement) ' +
+        'were reading as campaign-level ad sources, which counted their spend more than once. ' +
+        'They now feed the audience sections instead. Open the sidebar and press Save to keep this.';
+    }
+  }
+
   var tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'Etc/GMT';
   var out = {
     ads: {cols: [], rows: [], fixed: SOURCE_ROLES.ads.length + 2},
@@ -254,7 +300,23 @@ function getDashboardData() {
   };
   if (configError) out.meta.errors.push(configError);
   if (autoSaveError) out.meta.errors.push(autoSaveError);
+  if (upgradeNote) out.meta.errors.push(upgradeNote);
   if (!config || !config.sources || config.sources.length === 0) return out;
+
+  // A config saved before the separator was detected still carries "_". Only
+  // correct it when it is still the untouched default and the names disagree,
+  // so a buyer who deliberately chose a separator keeps it.
+  if (config.naming && (!config.naming.delimiter || config.naming.delimiter === '_')) {
+    var guess = detectDelimiter_(campaignSamplesFrom_(config.sources, 400));
+    if (guess !== '_') {
+      config.naming.delimiter = guess;
+      out.meta.errors.push('Campaign names look separated by "' + guess +
+        '", not "_". The naming-convention split now uses it. Set it yourself in the sidebar under Naming.');
+    }
+  }
+  if (config.naming && (!config.naming.goalRules || !config.naming.goalRules.length)) {
+    config.naming.goalRules = defaultGoalRules();
+  }
 
   // Reading one tab twice doubles every total it feeds. This happens without
   // anyone noticing: the zero-config scan persists a source, then the buyer adds
@@ -508,15 +570,19 @@ function detectBreakdownKind_(header) {
 // Unique campaign names from configured ads sources (sidebar previews:
 // naming convention builder, goal rule matching, AI classification).
 function getCampaignSamples(limit) {
-  limit = limit || 2000;
   var config = getConfig();
   if (!config || !config.sources) return [];
+  return campaignSamplesFrom_(config.sources, limit || 2000);
+}
+
+// Distinct campaign names across a source list. Scans the campaign column of
+// EVERY source that maps one (ads, mmp, web, store, breakdown), so
+// naming-convention and goal rules cover all datasets, not just the ad platforms.
+function campaignSamplesFrom_(sources, limit) {
+  limit = limit || 2000;
   var seen = {};
   var names = [];
-  // Scan the campaign column of EVERY source that maps one (ads, mmp, web, store,
-  // breakdown), so naming-convention and goal rules cover all datasets, not just
-  // the ad platforms.
-  config.sources.forEach(function(src) {
+  (sources || []).forEach(function(src) {
     if (names.length >= limit) return;
     var col = (src.columnMap || {}).campaign;
     if (!col) return;
@@ -558,12 +624,24 @@ function splitMultiDimSources_(sources) {
     var type = src.sourceType || 'ads';
     if (type !== 'ads' && type !== 'breakdown') { out.push(src); return; }
     var segs = segmentDims_(src.headers);
-    // One segment on a tab already routed to breakdown needs no rewrite, as long
-    // as the mapped dimension column is that segment.
     if (!segs.length) { out.push(src); return; }
     if (type === 'ads' && !cleanByPlatform[src.platform]) { out.push(src); return; }
-    if (type === 'breakdown' && segs.length === 1 &&
-        (src.columnMap || {}).dimension === segs[0].header) { out.push(src); return; }
+    // A breakdown source is the finished product of this rewrite when its mapped
+    // dimension column is one of the tab's segments AND its kind is that
+    // segment's kind. Both halves matter. The function runs again on every load
+    // over a saved config, so testing the column alone re-split an age-and-gender
+    // tab into four sources each time, two of which dedupeSources_ then rejected
+    // as duplicates. Testing only the single-segment case let a platform and
+    // placement tab through with kind "platform" against a Placement column, and
+    // the nesting that the Platform Mix cards read was silently dropped.
+    if (type === 'breakdown') {
+      var mapped = (src.columnMap || {}).dimension;
+      var settled = false;
+      segs.forEach(function(d) {
+        if (d.header === mapped && d.kind === src.breakdownKind) settled = true;
+      });
+      if (settled) { out.push(src); return; }
+    }
 
     var cm = detectColumnMap_(src.headers, 'breakdown');
     if (!cm.dimension && !cm.cost && !cm.impressions && !cm.clicks) { out.push(src); return; }
@@ -632,10 +710,14 @@ function autoConfigureFromTabs_() {
   sources = splitMultiDimSources_(sources);
   sources.forEach(function(src) { delete src.headers; });
   if (!sources.length) return null;
+  // Read the separator off the campaign names rather than assuming "_", so the
+  // naming-convention dimensions have something real to split on.
+  var naming = defaultNaming(); // ConfigService.gs
+  naming.delimiter = detectDelimiter_(campaignSamplesFrom_(sources, 400));
   return {
     sources: sources,
     groupingSheet: grouping,
-    naming: defaultNaming(), // ConfigService.gs
+    naming: naming,
     customMetrics: [],
     display: {
       brandName: 'Ad Performance', accentColor: '#00D9A3', currency: 'Rp',
@@ -666,8 +748,17 @@ var DETECT_PATTERNS = {
     engagements: [/^post engagements$/i, /^engagements$/i, /tweet engagements/i],
     installs:    [/^mobile app installs$/i, /^app installs$/i, /app.*install/i],
     purchases:   [/^mobile app purchases$/i, /^purchase events$/i, /^purchases$/i],
-    conversions: [/^conversions$/i, /^total conversions$/i],
-    revenue:     [/^revenue$/i, /conversion value/i]
+    // A lead-gen export names its result rather than calling it "conversions".
+    conversions: [/^conversions$/i, /^total conversions$/i, /^results$/i,
+                  /^website leads$/i, /^on-facebook leads$/i, /^leads$/i],
+    revenue:     [/^revenue$/i, /conversion value/i],
+    reach:       [/^reach$/i, /^people reached$/i],
+    landingViews: [/^landing page views$/i, /^landing page view$/i],
+    // Meta splits one campaign's outcome across several columns; all of them sum
+    // into one result figure client side.
+    conversions2: [/^website contacts$/i, /^contacts$/i],
+    conversions3: [/^messaging conversations started$/i, /^conversations started$/i,
+                   /^new messaging connections$/i]
   },
   mmp: {
     date:      [/^date$/i],
@@ -905,7 +996,9 @@ function appendManualRow(entry) {
 
     var row = headers.map(function() { return ''; });
     var placed = 0;
-    ['impressions', 'clicks', 'cost', 'conversions', 'revenue'].forEach(function(field) {
+    // Mirrors ENTRY_FIELDS in dashboard.html. A field the tab does not map is
+    // skipped below, so listing one costs nothing where it is absent.
+    ['impressions', 'reach', 'clicks', 'landingViews', 'cost', 'conversions', 'revenue'].forEach(function(field) {
       if (entry[field] === undefined || entry[field] === null || entry[field] === '') return;
       if (!colMap[field]) return;
       var idx = headers.indexOf(colMap[field]);

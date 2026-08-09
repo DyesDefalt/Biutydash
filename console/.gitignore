@@ -1,0 +1,5 @@
+# dist/ is deliberately NOT ignored: the built console is committed so it can be
+# dropped into a member area, or served from Cloudflare or Vercel, with no
+# toolchain. See HANDOFF.md.
+node_modules/
+dist-shots/

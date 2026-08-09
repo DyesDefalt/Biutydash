@@ -265,6 +265,46 @@ check('every province carries a centroid',
   BD_GEO.idn.features.every(f => Array.isArray(f.properties.centroid) &&
     f.properties.centroid.length === 2 && isFinite(f.properties.centroid[0])));
 // A centroid outside Indonesia's bounding box means the ring maths is wrong.
+// Meta writes Indonesian regions in English with administrative qualifiers.
+// These are the exact spellings a real regional export uses, run through the
+// real geoIndex/geoLookup lifted out of dashboard.html.
+(function () {
+  const dashSrc = fs.readFileSync(path.join(__dirname, '..', 'dashboard.html'), 'utf8');
+  function fn(name) {
+    const i = dashSrc.indexOf('function ' + name + '(');
+    if (i < 0) throw new Error('missing ' + name);
+    let depth = 0;
+    for (let k = dashSrc.indexOf('{', i); k < dashSrc.length; k++) {
+      if (dashSrc[k] === '{') depth++;
+      else if (dashSrc[k] === '}' && --depth === 0) return dashSrc.slice(i, k + 1);
+    }
+    throw new Error('unbalanced ' + name);
+  }
+  const geoCtx = {console};
+  vm.createContext(geoCtx);
+  vm.runInContext([dashSrc.match(/var GEO_QUALIFIER_RE = [^\n]+/)[0],
+    fn('geoNorm'), fn('geoNormQual'), fn('geoNormIsle'), fn('geoIndex'), fn('geoLookup')].join('\n'), geoCtx);
+  geoCtx.FC = BD_GEO.idn;
+  geoCtx.IDX = vm.runInContext('geoIndex(FC)', geoCtx);
+  const look = n => { geoCtx.N = n; const f = vm.runInContext('geoLookup(IDX, N)', geoCtx); return f && f.properties.name; };
+  [['Special Region of Yogyakarta', 'Yogyakarta'],
+   ['Papua (province)', 'Papua'],
+   ['Bangka–Belitung Islands', 'Bangka-Belitung'],   // en dash, as exported
+   ['Jakarta', 'DKI Jakarta'],
+   ['North Sumatra', 'Sumatera Utara']].forEach(([input, expect]) => {
+    check('geo qualifier "' + input + '" resolves to ' + expect, look(input) === expect, look(input));
+  });
+  // The one that must not go wrong: stripping "Islands" would make this Riau,
+  // a different province, so the tiers have to resolve it before that point.
+  check('"Riau Islands Province" resolves to Kepulauan Riau, not Riau',
+    look('Riau Islands Province') === 'Kepulauan Riau', look('Riau Islands Province'));
+  check('plain "Riau" still resolves to Riau', look('Riau') === 'Riau', look('Riau'));
+  check('a split-created province stays unmatched through every tier',
+    look('North Kalimantan') === null || look('North Kalimantan') === undefined,
+    look('North Kalimantan'));
+  check('"Unknown" never matches a province', !look('Unknown'), look('Unknown'));
+})();
+
 check('centroids fall inside Indonesia',
   BD_GEO.idn.features.every(f => {
     const [lon, lat] = f.properties.centroid;
@@ -273,6 +313,61 @@ check('centroids fall inside Indonesia',
     const [lon, lat] = f.properties.centroid;
     return !(lon > 94 && lon < 142 && lat > -12 && lat < 7);
   }).map(f => f.properties.name + ' ' + f.properties.centroid));
+
+// --- 3c-ter. Meta lead-gen metrics and campaign naming ------------------------
+// A lead-gen export names neither its result nor its separator the way the
+// defaults assumed: results sit in "Website leads"/"Website contacts"/"Messaging
+// conversations started", and campaigns read "Brand Leads - Core Scaling -
+// Jul2026". The dashboard reported zero conversions and classified every
+// campaign as goal Other.
+console.log('\n[3c-ter] lead-gen metrics and naming');
+const META_ADS = ['Day', 'Campaign name', 'Ad set name', 'Ad name', 'Currency',
+  'Amount spent (IDR)', 'Reach', 'Impressions', 'Frequency', 'Post engagements',
+  'Link clicks', 'Landing page views', 'Website leads', 'Website contacts',
+  'Messaging conversations started'];
+const adsMap = vm.runInContext('detectColumnMap_(' + JSON.stringify(META_ADS) + ', "ads")', sandbox);
+check('ads: currency-suffixed spend maps', adsMap.cost === 'Amount spent (IDR)', adsMap.cost);
+check('ads: reach maps', adsMap.reach === 'Reach', adsMap.reach);
+check('ads: landing page views map', adsMap.landingViews === 'Landing page views', adsMap.landingViews);
+check('ads: the three result columns map to conversions 1/2/3',
+  adsMap.conversions === 'Website leads' && adsMap.conversions2 === 'Website contacts' &&
+  adsMap.conversions3 === 'Messaging conversations started',
+  [adsMap.conversions, adsMap.conversions2, adsMap.conversions3]);
+// Frequency must never become a role: it is impressions/reach and summing it is
+// meaningless. The client derives it instead.
+check('ads: frequency is deliberately not a role',
+  vm.runInContext('SOURCE_ROLES.ads.indexOf("frequency")', sandbox) === -1);
+
+const detectDelim = names => vm.runInContext('detectDelimiter_', sandbox)(names);
+const REAL_NAMES = ['Skylar Leads - Core Scaling - Jul2026', 'Skylar_Traffic_2026 - Jul2026',
+  'Skylar Whatsapp Leads - Core Scaling - Jul2026', 'Skylar Leads - Retargeting - Jul2026',
+  'Skylar Leads Contact - Core Scaling - Jul2026', 'Skylar Leads Contact - Retargeting - Jul2026',
+  'Skylar_Hiring'];
+check('delimiter detected as " - " despite an underscore in two names',
+  detectDelim(REAL_NAMES) === ' - ', JSON.stringify(detectDelim(REAL_NAMES)));
+check('an underscore convention still detects as "_"',
+  detectDelim(['2026_Brand_Shop_Meta_Feed_Purchase', '2026_Brand_App_Google_UAC_Install',
+               '2026_Brand_Shop_TikTok_InFeed_Clicks']) === '_');
+check('a single name is not enough to guess a delimiter',
+  detectDelim(['Only - One']) === '_');
+// The bare hyphen must not win over " - ": splitting on it would cut the tokens
+// mid-phrase and leave trailing spaces.
+check('multi-character separators beat the bare hyphen',
+  detectDelim(['Alpha - Beta', 'Gamma - Delta', 'Epsilon - Zeta']) === ' - ');
+
+const goalRules = vm.runInContext('defaultGoalRules()', sandbox);
+function goalFor(n) {
+  for (const r of goalRules) { if (new RegExp(r.pattern, 'i').test(n)) return r.goal; }
+  return 'Other';
+}
+check('lead campaigns classify as Lead', goalFor('Skylar Leads - Core Scaling - Jul2026') === 'Lead',
+  goalFor('Skylar Leads - Core Scaling - Jul2026'));
+check('traffic campaigns classify as Clicks', goalFor('Skylar_Traffic_2026 - Jul2026') === 'Clicks');
+check('hiring campaigns classify as Hiring', goalFor('Skylar_Hiring') === 'Hiring');
+check('purchase still wins over lead when both appear',
+  goalFor('2026_Shop_Purchase_Lead_Retarget') === 'Purchase');
+check('no real campaign name falls through to Other',
+  REAL_NAMES.every(n => goalFor(n) !== 'Other'), REAL_NAMES.filter(n => goalFor(n) === 'Other'));
 
 // --- 3d. One tab, several dimensions -----------------------------------------
 // A tab carrying Age and Gender, or Platform and Placement, used to lose its
@@ -326,6 +421,17 @@ check('currency-suffixed spend header maps to cost',
 check('reach and engagements map on a breakdown source',
   wbPlace && wbPlace.columnMap.reach === 'Reach' && wbPlace.columnMap.engagements === 'Post engagements');
 
+// The rewrite runs again on every load over a saved config, so it has to be a
+// no-op the second time. Checking only the single-segment case meant an
+// age-and-gender tab was re-split into four sources on each load, two of which
+// dedupe then rejected as duplicates and reported as an error to the buyer.
+const twice = split(wbOut.map(s => Object.assign({}, s)));
+check('splitting an already-split config changes nothing',
+  twice.length === wbOut.length &&
+  twice.every((s, i) => s.name === wbOut[i].name && s.sourceType === wbOut[i].sourceType &&
+                        s.breakdownKind === wbOut[i].breakdownKind &&
+                        s.columnMap.dimension === wbOut[i].columnMap.dimension),
+  twice.map(s => s.name + ':' + s.breakdownKind + ':' + s.columnMap.dimension));
 // With no clean campaign-level tab there is nothing to carry the KPIs, so the
 // segmented tabs stay as ads rather than leaving the dashboard with no numbers.
 const noClean = split([srcOf('Region', metaTab(['Region']))]);
@@ -348,6 +454,11 @@ const sameDim = dedupe([
 ], sameErrs);
 check('a genuine duplicate is still dropped with an error',
   sameDim.length === 1 && sameErrs.length === 1, sameErrs);
+// The re-split above must also survive dedupe cleanly: the symptom a buyer saw
+// was a "configured more than once" notice on every single load.
+const twiceErrs = [];
+dedupe(twice, twiceErrs);
+check('a re-split config raises no duplicate errors', twiceErrs.length === 0, twiceErrs);
 
 const gTotalCost = F.Google.rows.reduce((s, r) => s + r[3], 0);
 const adsGoogleCost = adsObjs.filter(r => r.platform === 'Google').reduce((s, r) => s + r.cost, 0);

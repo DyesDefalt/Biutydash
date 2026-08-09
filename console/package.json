@@ -12,7 +12,8 @@
     "validate": "npm run build && npm run test && npm run check:rules && npm run check:demo && npm run check:render",
     "check:render": "node scripts/render_check.mjs",
     "shots": "node scripts/render_check.mjs --shots",
-    "fixture": "node scripts/make_fixture.mjs"
+    "fixture": "node scripts/make_fixture.mjs && node scripts/export_analysis.mjs",
+    "export:analysis": "node scripts/export_analysis.mjs"
   },
   "license": "ISC",
   "dependencies": {

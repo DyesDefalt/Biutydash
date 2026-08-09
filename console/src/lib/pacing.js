@@ -99,16 +99,25 @@ export function budgetAbsorption(row, asOf) {
 
 /**
  * Yesterday against the expected daily figure.
+ *
  * Signed: positive is overspending, negative is underspending. The caller needs
  * the direction, not just the magnitude, because the two demand opposite actions.
+ *
+ * `dowFactor` seasonally adjusts the expectation. A booked daily budget is flat,
+ * delivery is not, and comparing a Sunday against a flat figure marks the whole
+ * portfolio as underpacing every Sunday. Both figures are returned — the booked
+ * one and the one actually used — because a media team needs to see the number
+ * they agreed as well as the number they are being judged against.
  */
-export function dailyPacing(row) {
-  const expected = row.expected_daily_spend;
+export function dailyPacing(row, dowFactor = 1) {
+  const booked = row.expected_daily_spend;
   const actual = row.yesterday_spend;
-  if (!isReported(expected) || expected <= 0 || !isReported(actual)) return null;
+  if (!isReported(booked) || booked <= 0 || !isReported(actual)) return null;
+  const f = isReported(dowFactor) && dowFactor > 0 ? dowFactor : 1;
+  const expected = booked * f;
   const gap = actual - expected;
   const gapPct = (gap / expected) * 100;
-  return { expected, actual, gap, gapPct, ...classify(gapPct) };
+  return { booked, expected, dowFactor: f, seasonal: f !== 1, actual, gap, gapPct, ...classify(gapPct) };
 }
 
 /**
@@ -185,6 +194,89 @@ export function cprPerformance(row) {
     status,
     label: status === 'good' ? 'At or under target'
       : status === 'warn' ? 'Above target' : 'Critically above target'
+  };
+}
+
+/**
+ * Where the flight lands, as a range rather than a point.
+ *
+ * A single projected total reads as a forecast when it is really one draw from a
+ * noisy process: nine days into a thirty-one day flight, ordinary week-to-week
+ * variation moves the end-of-flight number by millions. The range is the honest
+ * version, and it is what stops someone re-planning a budget off a number that
+ * was never that precise.
+ *
+ * Two refinements over a flat run rate:
+ *   - day-of-week weighting, because weekends do not spend like Tuesdays. It is
+ *     only applied with at least two of each weekday observed; below that the
+ *     factors are fitted to single days and are worse than no adjustment.
+ *   - a band from the observed day-to-day spread, widened by the square root of
+ *     the remaining days, since independent daily variation partly cancels
+ *     rather than accumulating in a straight line.
+ */
+const DOW_MIN_OBSERVATIONS = 2;
+const BAND_Z = 1.28; // ~80% interval; a wider one is not credible on 9 days
+
+export function projectionRange(row, asOf, profile = null) {
+  const a = budgetAbsorption(row, asOf);
+  if (!a || !isReported(a.spent) || !a.progress || a.progress.elapsedDays <= 0) return null;
+
+  const series = (row.daily || []).filter(d => isReported(d?.spend));
+  const remaining = a.progress.remainingDays;
+  if (!series.length || remaining <= 0) {
+    return { expected: a.projectedTotal, low: a.projectedTotal, high: a.projectedTotal,
+             dowWeighted: false, remainingDays: remaining, spread: null };
+  }
+
+  const spends = series.map(d => d.spend);
+  const flatRate = spends.reduce((x, y) => x + y, 0) / spends.length;
+
+  // Day-of-week factors from the campaign's own history.
+  const byDow = new Map();
+  for (const d of series) {
+    const dow = new Date(String(d.date).slice(0, 10) + 'T00:00:00Z').getUTCDay();
+    if (!byDow.has(dow)) byDow.set(dow, []);
+    byDow.get(dow).push(d.spend);
+  }
+  const own = [...byDow.values()].filter(v => v.length >= DOW_MIN_OBSERVATIONS).length >= 5;
+  // The campaign's own weekday shape when it has enough history; otherwise the
+  // portfolio profile, which is fitted across every campaign and is the only
+  // thing with enough observations early in a flight.
+  const factor = (dow) => {
+    if (own) {
+      const v = byDow.get(dow);
+      if (v && v.length && flatRate !== 0) {
+        return (v.reduce((x, y) => x + y, 0) / v.length) / flatRate;
+      }
+    }
+    if (profile?.usable) return profile.factors[dow];
+    return 1;
+  };
+  const enough = own || Boolean(profile?.usable);
+
+  // Walk the remaining days forward from the last observed date.
+  const lastDate = asDate(series[series.length - 1].date) || asDate(asOf);
+  let forecast = 0;
+  for (let i = 1; i <= remaining; i++) {
+    const d = new Date(lastDate.getTime() + i * DAY);
+    forecast += flatRate * factor(d.getUTCDay());
+  }
+
+  const m = spends.reduce((x, y) => x + y, 0) / spends.length;
+  const sd = spends.length > 1
+    ? Math.sqrt(spends.reduce((x, y) => x + (y - m) ** 2, 0) / (spends.length - 1))
+    : 0;
+  const band = BAND_Z * sd * Math.sqrt(remaining);
+
+  return {
+    expected: a.spent + forecast,
+    low: a.spent + Math.max(0, forecast - band),
+    high: a.spent + forecast + band,
+    dowWeighted: enough,
+    dowSource: own ? 'campaign' : (profile?.usable ? 'portfolio' : 'none'),
+    remainingDays: remaining,
+    spread: sd,
+    planned: a.planned
   };
 }
 

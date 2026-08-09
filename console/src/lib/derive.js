@@ -11,6 +11,7 @@
 import { isReported } from './schema.js';
 import { aggregate } from './metrics.js';
 import { budgetAbsorption, dailyPacing, kpiAttainment, cprPerformance, worstStatus, flightProgress } from './pacing.js';
+import { dowProfile, factorFor } from './seasonality.js';
 
 const DAY = 86400000;
 
@@ -55,10 +56,14 @@ function rowStatus(progress, pacing, kpi, cpr) {
   return worstStatus(...s);
 }
 
-/** Everything a view needs about one campaign, computed once. */
-export function deriveRow(row, asOf) {
+/** Everything a view needs about one campaign, computed once.
+ *  `profile` is the portfolio weekday profile; the tables and the engine must
+ *  use the same one or a row's pill and its finding will disagree. */
+export function deriveRow(row, asOf, profile = null) {
   const absorption = budgetAbsorption(row, asOf);
-  const pacing = dailyPacing(row);
+  const series = Array.isArray(row.daily) ? row.daily : [];
+  const judgedDate = series.length ? series[series.length - 1]?.date : asOf;
+  const pacing = dailyPacing(row, factorFor(profile, judgedDate));
   const kpi = kpiAttainment(row, asOf);
   const cpr = cprPerformance(row);
   const progress = flightProgress(row, asOf);
@@ -79,6 +84,7 @@ export function deriveRow(row, asOf) {
     actualCpr,
     spendGap: pacing ? pacing.gap : null,
     spendGapPct: pacing ? pacing.gapPct : null,
+    expectedDailyAdjusted: pacing ? pacing.expected : null,
     pacingStatus: pacing ? pacing.status : 'unknown',
     kpiStatus: kpi ? kpi.status : 'unknown',
     cprStatus: cpr ? cpr.status : 'unknown',
@@ -100,7 +106,10 @@ export function deriveRow(row, asOf) {
 }
 
 export function deriveAll(rows, asOf) {
-  return (rows || []).map(r => deriveRow(r, asOf));
+  const profile = dowProfile(rows);
+  const out = (rows || []).map(r => deriveRow(r, asOf, profile));
+  out.profile = profile;
+  return out;
 }
 
 /* ---------- filtering ---------- */

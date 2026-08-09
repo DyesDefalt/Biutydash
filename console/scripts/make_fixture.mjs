@@ -32,6 +32,17 @@ const rand = rng(20260809);
 const jitter = (v, pct) => v * (1 + (rand() * 2 - 1) * pct);
 
 const PERIOD = { start: '2026-08-01', end: '2026-08-31', as_of: '2026-08-09' };
+
+/* Weekly seasonality, indexed by JS day-of-week (0 = Sunday).
+ *
+ * Delivery is not flat across the week, and pretending it was made the
+ * projection band absurdly tight — under one percent on a three-week forecast,
+ * which no media planner would believe. Indonesian consumer traffic dips into
+ * the weekend and peaks midweek. These factors are illustrative rather than
+ * measured; they exist so the day-of-week weighting and the projection range
+ * have a real shape to work against instead of smooth synthetic noise. */
+const DOW_FACTOR = [0.82, 1.02, 1.09, 1.11, 1.06, 1.04, 0.86];
+const dowFactor = (isoDate) => DOW_FACTOR[new Date(isoDate + 'T00:00:00Z').getUTCDay()];
 const DAY = 86400000;
 const iso = d => d.toISOString().slice(0, 10);
 function daysBetween(a, b) {
@@ -120,7 +131,7 @@ function buildDaily(row, scenario, elapsed, shape) {
     // Day-to-day noise is kept under the 10% pacing threshold so an on-track
     // campaign is not flagged half the time by ordinary variation; the spike and
     // collapse scenarios are what the anomaly detector is meant to catch.
-    let spend = jitter(row.expected_daily_spend * pace, 0.06);
+    let spend = jitter(row.expected_daily_spend * pace * dowFactor(date), 0.06);
     // A drifting campaign gets steadily more expensive per result.
     const driftMul = scenario.drift ? 1 + scenario.drift * i : 1;
     let result = (spend / (row.cpr_target * scenario.cprMul * driftMul));
@@ -226,7 +237,12 @@ function buildBreakdowns(row, shape) {
                 { k: 'South Sulawesi', w: .05 }, { k: 'Bali', w: .04 }, { k: 'Other', w: .05 }]),
     placement: mk([{ k: 'Feed', w: .42 }, { k: 'Stories', w: .21 }, { k: 'Reels', w: .24 },
                    { k: 'Search', w: .08 }, { k: 'Other', w: .05 }]),
-    device: mk([{ k: 'Android', w: .72 }, { k: 'iOS', w: .24 }, { k: 'Desktop', w: .04 }])
+    device: mk([{ k: 'Android', w: .72 }, { k: 'iOS', w: .24 }, { k: 'Desktop', w: .04 }]),
+    // Audience segment is on the weekly review list every media team runs, and
+    // it is what tells you how much budget sits at each funnel level.
+    audience: mk([{ k: 'Broad', w: .46 }, { k: 'Lookalike 1%', w: .21 },
+                  { k: 'Interest - Tech', w: .14 }, { k: 'Retargeting - Site', w: .12 },
+                  { k: 'Customer list', w: .07 }])
   };
 }
 
@@ -269,10 +285,11 @@ rows.push({
   const shape = delivery();
   const daily = [];
   for (let i = 0; i < days; i++) {
-    const spend = Math.round(jitter(expected, 0.06));
+    const date = iso(new Date(new Date(start + 'T00:00:00Z').getTime() + i * DAY));
+    const spend = Math.round(jitter(expected * dowFactor(date), 0.06));
     const result = Math.round(spend / 1850);
     const impressions = Math.round(spend / jitter(shape.cpm, 0.08) * 1000);
-    daily.push({ date: iso(new Date(new Date(start + 'T00:00:00Z').getTime() + i * DAY)),
+    daily.push({ date,
       spend, result, impressions,
       clicks: Math.round(impressions * jitter(shape.ctr, 0.18)),
       cpr: result > 0 ? Math.round(spend / result) : null });
@@ -300,6 +317,15 @@ const payload = {
   is_demo_data: true,
   currency: 'Rp',
   period: PERIOD,
+  // How long each metric family takes to stop moving, and how much of the past
+  // the pipeline re-pulls each morning so restatements land. See schema.js.
+  // as_of is the last complete day of data; last_refresh is when the pipeline
+  // pulled it — the morning after. Settling time is counted from the pull.
+  data_freshness: {
+    settle_days: { spend: 1, result: 3 },
+    refresh_window_days: 7,
+    last_refresh: '2026-08-10T06:30:00+07:00'
+  },
   kpi_targets: clean
 };
 

@@ -43,9 +43,43 @@ in the URL so a slice of the portfolio can be linked and shared.
 | Anomaly | Z-score of yesterday against the trailing window, per campaign per metric | \|z\|>2.5 warn, >3.5 critical |
 | Trend | Least-squares slope of cost per result over 7 days | >3%/day info, >8%/day warn |
 
-Over the shipped fixture that produces **42 findings — 12 critical, 28 warning,
-2 informational** across 33 live campaigns, with two campaigns correctly skipped
+Over the shipped fixture that produces **38 findings — 13 critical, 24 warning,
+1 informational** across 33 live campaigns, with two campaigns correctly skipped
 (one has not started, one has finished) and one reporting nothing at all.
+
+### Three things the engine does that a naive version would not
+
+**1. It knows the recent past is still moving.** Platforms restate data for days
+after the fact — Google's own freshness guide puts clicks and cost on an hourly
+objective but conversions on a model-dependent one, and revises clicks later for
+invalid traffic; TikTok conversion figures are commonly 90–95% complete at 24–48
+hours; Meta's own guidance is not to read conversion data under 48 hours old.
+`data_freshness` in the contract states how long each metric family takes to
+settle and how much of the past the pipeline re-pulls. Yesterday stays visible
+and stays in the engine, because a media team needs it — but findings resting on
+an unsettled figure are tagged **provisional**, and the console says once, at the
+top, how many days are still moving. Nothing is hidden and nothing is silently
+trusted.
+
+**2. It compares yesterday against a weekday-adjusted expectation.** A booked
+daily budget is flat; delivery is not. Comparing a Sunday to a flat figure marks
+the whole portfolio as underpacing every Sunday — a weekly wave of alerts that
+are all false and all predictable. `seasonality.js` fits day-of-week factors
+across the whole portfolio (per campaign there is never enough data early in a
+flight) and pacing scales the expectation by them. Both figures are shown: the
+booked one that was agreed, and the adjusted one being judged against. On the
+shipped fixture this alone takes findings from 58 to 38 and criticals from 23 to
+13, without loosening a single threshold.
+
+**3. It names the cause, not just the symptom.** "Cost per result is 26% over
+target" is a symptom. `attribution.js` decomposes the overrun across a breakdown
+dimension — the arithmetic is exact, `contribution_s = results_s × (cpr_s −
+target)`, so segments sum to the campaign figure — and names the segment
+carrying it, with the two numbers that make it the culprit: how much of the
+spend it holds and how far over target it runs. Shares are expressed against the
+gross overrun rather than the net, because segments under target offset the ones
+over and a net share can exceed 100%, which reads as a broken number. When no
+segment carries at least 25% of the overrun, nothing is claimed.
 
 ### The AI seam
 
@@ -86,10 +120,13 @@ console/
     lib/metrics.js                 metric registry, aggregation, formatting
     lib/pacing.js                  absorption, pacing, KPI, CPR
     lib/anomaly.js                 z-score, trend slope, streaks
+    lib/seasonality.js             day-of-week profile fitted across the portfolio
+    lib/attribution.js             root cause: where an overrun actually sits
     lib/engine.js                  detectors, ranking, checklist, highlights
     lib/derive.js                  per-row derivation, filtering, aggregation
     lib/ai-adapter.js              the AI interface and DisabledProvider
     lib/engine.test.mjs            18 unit tests
+    lib/freshness.test.mjs         18 more: freshness, seasonality, attribution
     components/ui.jsx              cards, pills, bars, sparkline, table
     components/charts.jsx          bar series and share bar, plain SVG
     components/findings.jsx        finding row and checklist item
@@ -99,6 +136,7 @@ console/
   scripts/validate_demo.py         fixture, tokens and required controls
   scripts/check_rules.mjs          product rules from CLAUDE.md and README.md
   scripts/render_check.mjs         headless render checks, and screenshots
+  scripts/export_analysis.mjs      writes public/data/analysis.json for agents
 ```
 
 ### Two defects in the starter, fixed here
@@ -136,6 +174,13 @@ validates it at runtime.
 | `breakdowns{}` | `{age\|gender\|region\|placement\|device\|creative\|audience: [{dimension, ...metrics}]}` | The Breakdowns screen. Unknown dimension keys are rendered generically rather than dropped, so a new platform dimension is additive. |
 | `period` | `{start, end, as_of}` | So "expected to date" is computed rather than assumed. |
 | `currency` | string, payload or row level | Defaults to `Rp`. |
+| `data_freshness` | `{settle_days: {spend, result}, refresh_window_days, last_refresh}` | How long each metric family takes to stop moving, and how much of the past you re-pull. Defaults to `{spend: 1, result: 3}` and a 7-day window if absent. **A refresh window shorter than the longest settle window is a validation error**, because a restated figure would then never be corrected. |
+
+`period.as_of` is the last complete day of data; `data_freshness.last_refresh` is
+when the pipeline pulled it. Settling time is counted from the pull, so with a
+next-morning refresh yesterday has had one day to settle. If `last_refresh` is
+absent the console assumes that conventional next-morning pull rather than
+treating the last day as if it had had no time to settle at all.
 
 ### Rules that are not negotiable in the mapping
 
@@ -172,15 +217,19 @@ dist/assets/index-D8wcSnjL.js   252.30 kB │ gzip: 76.97 kB
 ✓ built in 128ms
 
 $ npm test
-1..18
-# tests 18
+# tests 36
 # suites 0
-# pass 18
+# pass 36
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 115.10474
+# duration_ms 115.475616
+
+$ node scripts/export_analysis.mjs
+Wrote public/data/analysis.json
+38 findings (13 critical, 24 warn, 1 info), 7 with a named root cause
+12 checklist items, 26 held back
 
 $ npm run check:rules
 PASS Campaign ID and campaign_id appear nowhere but the guard that rejects them, in src and in dist
@@ -194,23 +243,19 @@ PASS all product rules
 
 $ npm run check:demo
 PASS demo fixture: 35 rows, schema v2, is_demo_data true
-PASS fixture edge cases present: 35 campaign rows, 294 daily points, 5 breakdown dimensions
+PASS fixture edge cases present: 35 campaign rows, 294 daily points, 6 breakdown dimensions
 PASS required global controls: DATE RANGE, PLATFORM, CHANNEL, CAMPAIGN GROUP, METRICS GOAL, PACING STATUS, Reset filters
 PASS required screens: Overview, KPI Targets, Daily Monitor, TikTok Actuals, Meta Actuals, Google Actuals, Insights / Alerts
 PASS Databridge tokens exact in both themes, Geist self-hosted, no font CDN
-PASS Campaign ID fields absent from application files and fixture
+PASS Campaign ID fields absent from application files, fixture and analysis export
+PASS data freshness declared: settle {'spend': 1, 'result': 3}, refresh window 7 days
 PASS checked against src/ and the built dist/
 
 $ npm run check:render
 dark 1400px /overview              settled     7 em dashes  body 1400px in 1400px
 dark 1400px /targets               settled     0 em dashes  body 1400px in 1400px
 dark 1400px /monitor               settled     6 em dashes  body 1400px in 1400px
-dark 1400px /actuals/tiktok        settled     0 em dashes  body 1400px in 1400px
-dark 1400px /actuals/meta          settled     8 em dashes  body 1400px in 1400px
-dark 1400px /actuals/google        settled     8 em dashes  body 1400px in 1400px
-dark 1400px /breakdowns            settled     1 em dashes  body 1400px in 1400px
-dark 1400px /insights              settled     1 em dashes  body 1400px in 1400px
-… 24 further rows, 900px and light theme …
+… 29 further rows, 900px and light theme …
 
 PASS rendered checks — 8 screens × 2 themes × 2 widths, no console errors, no horizontal body scroll
 ```
@@ -245,6 +290,18 @@ without a rewrite rule. Routing is hash-based for the same reason: a history-API
 router 404s on refresh behind a plain static host.
 
 `dist/` is committed so it can be served with no toolchain. `dist-shots/` is not.
+
+### `public/data/analysis.json` — the agent-readable surface
+
+An agent should not have to drive a browser to find out what needs attention.
+`npm run export:analysis` runs the same library the UI imports over the same
+payload and writes the ranked findings, the checklist, the root causes, the
+weekday profile and the freshness state to `public/data/analysis.json`. It is
+derived, never authored, so it cannot disagree with the screen, and it refuses
+to write a file containing an identifier.
+
+That is the natural thing for an MCP server or a scheduled digest to read. When
+you wire real data, run the same script against the real payload.
 
 `release/Smartfren-Console-v1.zip` is the whole project — sources, fixture,
 scripts and the built `dist/` — as a single archive, for handing to someone who
@@ -283,6 +340,13 @@ greater than one. It stays in the registry for a conversion-only view.
 date range. The screen says so. If the platforms can supply breakdowns per day,
 that is a v3 change (`breakdowns[].daily[]`) and the range would then apply.
 
+**The one thing to get right in the pipeline.** Re-pull the whole
+`refresh_window_days` trailing window every morning and overwrite those days —
+do not append yesterday and leave the rest frozen. Platforms broadly stop
+revising after about 72 hours, so a 7-day window is comfortable, and re-fetching
+it is what makes the corrections land. The console validates that the window
+covers the longest settle period and refuses the payload if it does not.
+
 ---
 
 ## 7. Assumptions
@@ -302,12 +366,28 @@ that is a v3 change (`breakdowns[].daily[]`) and the range would then apply.
 4. **Money at risk is a comparable magnitude, not an accounting figure.** It is
    the variance for pacing and absorption, and the premium over target for CPR.
    It exists to rank findings against each other; do not put it in a report.
-5. **Checklist ticks are local to the browser** (`localStorage`), and nothing is
-   written back to any platform. A tick that looked like it had been shared with
-   the team, or like it had paused a campaign, would be worse than no tick.
+5. **Checklist ticks and snoozes are local to the browser** (`localStorage`), and
+   nothing is written back to any platform. A tick that looked like it had been
+   shared with the team, or like it had paused a campaign, would be worse than
+   no tick. Insights shows an **actionable rate** from what you tick versus what
+   you snooze: practitioner guidance puts a healthy feed at roughly 30–50%
+   actionable and calls anything under 10% noise. It is there so the thresholds
+   in `schema.js` can be argued about with a number rather than a feeling. If
+   you move the ticks server-side, that rate becomes the metric worth tracking
+   over time.
 6. **The trend detector reads `daily[].cpr` when present**, rather than
    recomputing it from two noisy numbers. If your feed does not carry it, it is
    recomputed and the detector gets slightly noisier.
+7. **The weekday profile needs three observations of each weekday** before it is
+   used at all; below that pacing falls back to the flat booked figure and the
+   Daily Monitor says so. In practice that means about three weeks of portfolio
+   history, or one week across enough campaigns. It is refitted on every load
+   rather than stored, so it tracks a changing media mix on its own.
+8. **Root cause explains where the overrun *is*, not what *changed*.** Breakdowns
+   arrive as flight-to-date totals, so the decomposition cannot answer "what
+   moved yesterday". Day-level breakdowns (`breakdowns[].daily[]`) would give
+   that, and it is a contract change rather than a maths change — worth costing
+   against what the platforms will actually return.
 
 ---
 

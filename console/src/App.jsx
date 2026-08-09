@@ -12,8 +12,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { validatePayload, availableDimensions } from './lib/schema.js';
-import { analyse, summarise, checklist, highlights } from './lib/engine.js';
+import { validatePayload, availableDimensions, freshnessOf } from './lib/schema.js';
+import { analyse, summarise, checklist, highlights, unsettledWindow } from './lib/engine.js';
 import { isAIEnabled } from './lib/ai-adapter.js';
 import {
   deriveAll, applyFilters, optionsFor, FILTER_DEFAULTS,
@@ -114,6 +114,7 @@ export default function App() {
 
   const asOf = payload?.period?.as_of || null;
   const currency = payload?.currency || 'Rp';
+  const freshness = useMemo(() => (payload ? freshnessOf(payload) : null), [payload]);
 
   const all = useMemo(
     () => (validation?.ok ? deriveAll(payload.kpi_targets, asOf) : []),
@@ -132,11 +133,14 @@ export default function App() {
     () => applyFilters(all, effectiveFilters), [all, effectiveFilters]);
 
   const analysis = useMemo(
-    () => (rows.length ? analyse(rows, asOf) : { findings: [], failures: [], skipped: [] }),
-    [rows, asOf]);
+    () => (rows.length ? analyse(rows, asOf, freshness) : { findings: [], failures: [], skipped: [] }),
+    [rows, asOf, freshness]);
+
+  const unsettled = useMemo(
+    () => (asOf && freshness ? unsettledWindow(asOf, freshness) : null), [asOf, freshness]);
 
   const shared = {
-    rows, all, asOf, currency, analysis,
+    rows, all, asOf, currency, analysis, freshness, unsettled,
     filters: effectiveFilters, setFilter,
     period: payload?.period || null
   };
@@ -211,6 +215,10 @@ export default function App() {
             </div>
           ) : (
             <>
+              {unsettled && (unsettled.resultDays > 0 || unsettled.spendDays > 0) ? (
+                <FreshnessNotice unsettled={unsettled} asOf={asOf} />
+              ) : null}
+
               {validation.warnings.length ? (
                 <details className="notice notice-warn">
                   <summary>{validation.warnings.length} data warning{validation.warnings.length > 1 ? 's' : ''} — some features are limited</summary>
@@ -230,6 +238,36 @@ export default function App() {
           )}
         </div>
       </main>
+    </div>
+  );
+}
+
+/**
+ * Stated once, at the top, rather than repeated on every card.
+ *
+ * The recent past is still moving: platforms restate spend and especially
+ * results for a few days after the fact. The pipeline re-pulls a trailing window
+ * every morning so those corrections land, but yesterday itself is genuinely
+ * incomplete at read time — not wrong, just unfinished — and the only honest
+ * thing to do is show it and say so.
+ */
+function FreshnessNotice({ unsettled, asOf }) {
+  const parts = [];
+  if (unsettled.resultDays > 0) {
+    parts.push(`results for the last ${unsettled.resultDays} day${unsettled.resultDays > 1 ? 's' : ''}`);
+  }
+  if (unsettled.spendDays > 0) {
+    parts.push(`spend for the last ${unsettled.spendDays} day${unsettled.spendDays > 1 ? 's' : ''}`);
+  }
+  return (
+    <div className="notice notice-info">
+      <strong>Some figures are still settling.</strong>
+      <p>
+        Ad platforms revise the recent past, so {parts.join(' and ')} may still rise.
+        Data runs to {fmtDate(asOf)} and the pipeline re-pulls the last{' '}
+        {unsettled.refreshWindowDays} days each morning, so anything older than that is settled.
+        Provisional figures are marked wherever they are shown; nothing is hidden.
+      </p>
     </div>
   );
 }

@@ -428,6 +428,43 @@ tbody tr:hover td.stick { background: var(--elev); }
 .evidence dt { font: 600 var(--fs-2xs) var(--font-mono); color: var(--tx3); letter-spacing: .4px; }
 .evidence dd { margin: 0; color: var(--tx); font-size: var(--fs-xs); }
 
+/* Provisional: a figure the platform has not finished reporting. Marked with
+   its own tone so it is not confused with a severity. */
+.tag-prov {
+  color: var(--info);
+  border-color: color-mix(in srgb, var(--info) 40%, transparent);
+  background: var(--info-soft);
+}
+.notice-info { border-left-color: var(--info); background: var(--info-soft); }
+.notice p { margin-top: 6px; line-height: 1.6; }
+
+.finding-tools { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+
+/* The named cause sits between the claim and the action, because that is the
+   order someone reads it in: what is wrong, why, what to do. */
+.cause {
+  margin-top: 9px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--elev);
+  border: 1px solid var(--bd);
+  color: var(--tx2);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+.cause b { color: var(--mint); font-family: var(--font-mono); font-size: var(--fs-2xs); letter-spacing: .5px; }
+.cause strong { color: var(--tx); }
+.check-cause { color: var(--tx3); font-size: var(--fs-xs); }
+.check-cause strong { color: var(--tx2); }
+
+.signal-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.signal-value { font-size: var(--fs-lg); font-weight: 700; margin-top: 6px; }
+.signal-grid p { color: var(--tx3); font-size: var(--fs-xs); margin-top: 3px; }
+
 /* ---------- checklist ---------- */
 
 .checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -490,6 +527,7 @@ tbody tr:hover td.stick { background: var(--elev); }
 
 @media (max-width: 1000px) {
   .split { grid-template-columns: 1fr; }
+  .signal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 760px) {

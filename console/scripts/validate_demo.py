@@ -119,6 +119,34 @@ require(any(r.get('daily') for r in rows),
 require(any(r.get('breakdowns') for r in rows),
         'no campaign carries breakdowns; the Breakdowns screen is untested')
 
+# Data freshness. Ad platforms restate the recent past; without this block the
+# console cannot tell a settled figure from one that is still arriving.
+freshness = data.get('data_freshness')
+require(isinstance(freshness, dict), 'the payload declares no data_freshness block')
+if isinstance(freshness, dict):
+    settle = freshness.get('settle_days') or {}
+    require('spend' in settle and 'result' in settle,
+            'data_freshness.settle_days must cover spend and result')
+    window = freshness.get('refresh_window_days')
+    require(isinstance(window, int) and window >= max(settle.values() or [0]),
+            'data_freshness.refresh_window_days must cover the longest settle window, '
+            'or a restated figure is never corrected')
+    require(bool(freshness.get('last_refresh')),
+            'data_freshness.last_refresh is missing; settling time is measured from the pull')
+
+# The derived analysis an agent reads instead of scraping the UI.
+analysis_path = root / 'public' / 'data' / 'analysis.json'
+require(analysis_path.exists(),
+        'public/data/analysis.json is missing — run `npm run export:analysis`')
+if analysis_path.exists():
+    analysis = json.loads(read(analysis_path))
+    require(analysis.get('is_demo_data') is True, 'analysis.json is not labelled demo data')
+    require(bool(analysis.get('findings')), 'analysis.json carries no findings')
+    require('campaign_id' not in read(analysis_path),
+            'analysis.json carries campaign_id; Campaign Name is the identity')
+    require(analysis.get('seasonality', {}).get('usable') is not None,
+            'analysis.json does not report whether a weekday profile was fitted')
+
 daily_points = sum(len(r.get('daily') or []) for r in rows)
 notes.append(f'{len(rows)} campaign rows, {daily_points} daily points, '
              f'{len({d for r in rows for d in (r.get("breakdowns") or {})})} breakdown dimensions')
@@ -213,5 +241,7 @@ print(f'PASS fixture edge cases present: {notes[0]}')
 print(f'PASS required global controls: {", ".join(controls)}')
 print(f'PASS required screens: {", ".join(screens)}')
 print('PASS Databridge tokens exact in both themes, Geist self-hosted, no font CDN')
-print('PASS Campaign ID fields absent from application files and fixture')
+print('PASS Campaign ID fields absent from application files, fixture and analysis export')
+print(f'PASS data freshness declared: settle {freshness["settle_days"]}, '
+      f'refresh window {freshness["refresh_window_days"]} days')
 print('PASS checked against src/ and the built dist/')

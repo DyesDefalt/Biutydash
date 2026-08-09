@@ -13,9 +13,10 @@
  * are decided here.
  */
 
-import { isReported } from './schema.js';
-import { budgetAbsorption, dailyPacing, kpiAttainment, cprPerformance, flightProgress } from './pacing.js';
+import { isReported, DEFAULT_FRESHNESS, isProvisional, settlingReference, daysSince } from './schema.js';
+import { budgetAbsorption, dailyPacing, kpiAttainment, cprPerformance, flightProgress, projectionRange } from './pacing.js';
 import { zScore, trend, streak, Z_THRESHOLD } from './anomaly.js';
+import { dowProfile, factorFor, WEEKDAY_NAMES } from './seasonality.js';
 import { fmtCurrencyCompact, fmtSignedPercent, fmtNumber } from './metrics.js';
 
 export const SEVERITY = { critical: 3, warn: 2, info: 1, good: 0 };
@@ -29,6 +30,51 @@ export const SEVERITY = { critical: 3, warn: 2, info: 1, good: 0 };
 const PROJECTION_MIN_DAYS = 5;
 const PROJECTION_MIN_FRACTION = 0.25;
 
+/**
+ * Which of a row's figures are still settling.
+ *
+ * Yesterday stays in the engine — a media team needs to see what happened
+ * yesterday, and hiding it would be its own kind of dishonesty. What changes is
+ * that a finding resting on a figure the platform has not finished reporting is
+ * marked as such, so an incomplete number is never read as a settled one.
+ *
+ * The flag is deliberately narrow: it marks findings whose conclusion turns on
+ * the *latest day* — yesterday's pace, yesterday's spike. Flight-to-date figures
+ * always include the unsettled tail, so flagging every one of them would mark
+ * every finding in the console and mean nothing. That is a property of the
+ * snapshot, not of a finding, and the UI states it once at the top instead.
+ */
+export function provisionalState(row, asOf, freshness = DEFAULT_FRESHNESS) {
+  const settle = freshness?.settle_days || DEFAULT_FRESHNESS.settle_days;
+  const reference = settlingReference(freshness, asOf);
+  const series = row?.daily || [];
+  const last = series.length ? series[series.length - 1]?.date : asOf;
+  return {
+    reference,
+    latestDay: last,
+    spend: isProvisional(last, reference, settle.spend),
+    result: isProvisional(last, reference, settle.result),
+    settle
+  };
+}
+
+/**
+ * How much of the snapshot is still moving, for the one-line notice the console
+ * shows rather than repeating on every card.
+ */
+export function unsettledWindow(asOf, freshness = DEFAULT_FRESHNESS) {
+  const settle = freshness?.settle_days || DEFAULT_FRESHNESS.settle_days;
+  const reference = settlingReference(freshness, asOf);
+  const lag = daysSince(asOf, reference) ?? 0;
+  const days = (key) => Math.max(0, (settle[key] ?? 0) - lag);
+  return {
+    reference,
+    spendDays: days('spend'),
+    resultDays: days('result'),
+    refreshWindowDays: freshness?.refresh_window_days ?? DEFAULT_FRESHNESS.refresh_window_days
+  };
+}
+
 function finding(f) {
   return {
     severity: 'info',
@@ -41,6 +87,8 @@ function finding(f) {
     action: '',
     moneyAtRisk: 0,
     daysRunning: 0,
+    // Set when the finding rests on a figure inside its settle window.
+    provisional: false,
     ...f
   };
 }
@@ -61,13 +109,16 @@ function scopeOf(row) {
  * independent, so one throwing or returning nothing cannot silence the others.
  */
 
-function detectPacing(row) {
-  const p = dailyPacing(row);
+function detectPacing(row, asOf, ctx) {
+  const p = dailyPacing(row, ctx?.dowFactor);
   if (!p || p.status === 'good' || p.status === 'unknown') return [];
   const over = p.gap > 0;
+  // The streak is measured against each day's own seasonal expectation too, or
+  // a Saturday would break a genuine overspending streak by arithmetic alone.
   const days = streak(row.daily || [], d => {
     if (!isReported(d?.spend) || !isReported(row.expected_daily_spend) || row.expected_daily_spend <= 0) return false;
-    const g = ((d.spend - row.expected_daily_spend) / row.expected_daily_spend) * 100;
+    const exp = row.expected_daily_spend * factorFor(ctx?.profile, d.date);
+    const g = ((d.spend - exp) / exp) * 100;
     return over ? g > 10 : g < -10;
   });
   return [finding({
@@ -76,18 +127,26 @@ function detectPacing(row) {
     scope: scopeOf(row),
     title: `${row.campaign_name} is ${fmtSignedPercent(p.gapPct)} against daily pace`,
     why: `Yesterday spent ${fmtCurrencyCompact(p.actual)} against ${fmtCurrencyCompact(p.expected)} expected` +
+         (p.seasonal
+           ? ` for a ${WEEKDAY_NAMES[new Date(String(ctx?.judgedDate || '').slice(0, 10) + 'T00:00:00Z').getUTCDay()] || 'that day'}` +
+             ` (${fmtCurrencyCompact(p.booked)} booked, ×${p.dowFactor.toFixed(2)} weekday factor)`
+           : '') +
          (days > 1 ? `, ${days} days running` : ''),
-    evidence: { gapPct: p.gapPct, expected: p.expected, actual: p.actual, daysRunning: days },
-    formats: { expected: 'currency', actual: 'currency' },
+    evidence: {
+      gapPct: p.gapPct, expected: p.expected, booked: p.booked,
+      dowFactor: p.dowFactor, actual: p.actual, daysRunning: days
+    },
+    formats: { expected: 'currency', booked: 'currency', actual: 'currency' },
     action: over
       ? `Reduce daily budget toward ${fmtCurrencyCompact(p.expected)} or raise the plan if the spend is intended`
       : `Raise daily budget toward ${fmtCurrencyCompact(p.expected)} or check delivery limits`,
     moneyAtRisk: Math.abs(p.gap),
-    daysRunning: days
+    daysRunning: days,
+    provisional: Boolean(ctx?.provisional?.spend)
   })];
 }
 
-function detectAbsorption(row, asOf) {
+function detectAbsorption(row, asOf, ctx) {
   const a = budgetAbsorption(row, asOf);
   if (!a || !isReported(a.variancePct) || a.progress.notStarted) return [];
   const mag = Math.abs(a.variancePct);
@@ -125,25 +184,40 @@ function detectAbsorption(row, asOf) {
                           a.progress.fraction >= PROJECTION_MIN_FRACTION;
   if (isReported(a.projectedVariance) && a.planned > 0 && enoughFlightRun) {
     const projPct = (a.projectedVariance / a.planned) * 100;
+    // The range says how much the projection is worth believing. When the plan
+    // sits inside it, the flight could still land on target through ordinary
+    // variation, and calling that an overspend today would be overclaiming.
+    const range = projectionRange(row, asOf, ctx?.profile);
+    const planInsideRange = range && a.planned >= range.low && a.planned <= range.high;
     if (Math.abs(projPct) > 15 && a.progress.remainingDays > 0) {
       out.push(finding({
         kind: projPct > 0 ? 'projected_overspend' : 'projected_underspend',
         // Confidence grows with the flight. Early on, even a large projected
         // variance is a warning to watch rather than something to act on today.
-        severity: Math.abs(projPct) > 30 && a.progress.fraction >= 0.5 ? 'critical' : 'warn',
+        severity: planInsideRange ? 'info'
+          : Math.abs(projPct) > 30 && a.progress.fraction >= 0.5 ? 'critical' : 'warn',
         scope: scopeOf(row),
         title: `${row.campaign_name} is on track to ${projPct > 0 ? 'overspend' : 'underspend'} by ${fmtCurrencyCompact(Math.abs(a.projectedVariance))}`,
-        why: `At the current run rate of ${fmtCurrencyCompact(a.runRate)} per day, the flight ends at ` +
-             `${fmtCurrencyCompact(a.projectedTotal)} against a plan of ${fmtCurrencyCompact(a.planned)}`,
-        evidence: { projectedTotal: a.projectedTotal, projectedVariance: a.projectedVariance, runRate: a.runRate, projPct },
+        why: `At the current run rate of ${fmtCurrencyCompact(a.runRate)} per day, the flight ends ` +
+             (range
+               ? `between ${fmtCurrencyCompact(range.low)} and ${fmtCurrencyCompact(range.high)}` +
+                 (range.dowWeighted ? ' (day-of-week weighted)' : '')
+               : `at ${fmtCurrencyCompact(a.projectedTotal)}`) +
+             ` against a plan of ${fmtCurrencyCompact(a.planned)}` +
+             (planInsideRange ? '. The plan is inside that range, so this is a watch item rather than a miss' : ''),
+        evidence: {
+          projectedTotal: a.projectedTotal, projectedVariance: a.projectedVariance,
+          runRate: a.runRate, projPct,
+          ...(range ? { projectedLow: range.low, projectedHigh: range.high } : {})
+        },
         formats: {
           projectedTotal: 'currencyCompact', projectedVariance: 'currencyCompact',
-          runRate: 'currencyCompact'
+          runRate: 'currencyCompact', projectedLow: 'currencyCompact', projectedHigh: 'currencyCompact'
         },
         action: projPct > 0
           ? `Cap daily spend at ${fmtCurrencyCompact(a.requiredDailySpend)} to stay inside the plan`
           : `Lift daily spend to ${fmtCurrencyCompact(a.requiredDailySpend)} or the budget will not be absorbed`,
-        moneyAtRisk: Math.abs(a.projectedVariance),
+        moneyAtRisk: planInsideRange ? 0 : Math.abs(a.projectedVariance),
         daysRunning: a.progress.elapsedDays
       }));
     }
@@ -151,7 +225,7 @@ function detectAbsorption(row, asOf) {
   return out;
 }
 
-function detectKpi(row, asOf) {
+function detectKpi(row, asOf, ctx) {
   const k = kpiAttainment(row, asOf);
   if (!k || k.status === 'good' || k.status === 'unknown') return [];
   return [finding({
@@ -171,7 +245,7 @@ function detectKpi(row, asOf) {
   })];
 }
 
-function detectCpr(row) {
+function detectCpr(row, asOf, ctx) {
   const c = cprPerformance(row);
   if (!c || c.status === 'good' || c.status === 'unknown') return [];
   return [finding({
@@ -189,7 +263,7 @@ function detectCpr(row) {
   })];
 }
 
-function detectAnomaly(row) {
+function detectAnomaly(row, asOf, ctx) {
   const out = [];
   const series = row.daily || [];
   for (const key of ['spend', 'result']) {
@@ -213,13 +287,14 @@ function detectAnomaly(row) {
         ? `Check what changed on this campaign yesterday before the pattern sets`
         : `Look at what worked here and whether it can be repeated elsewhere`,
       moneyAtRisk: key === 'spend' && up ? Math.max(0, z.latest - z.baseline) : 0,
-      daysRunning: 1
+      daysRunning: 1,
+      provisional: Boolean(ctx?.provisional?.[key])
     }));
   }
   return out;
 }
 
-function detectTrend(row) {
+function detectTrend(row, asOf, ctx) {
   const t = trend(row.daily || [], 'cpr', 7);
   if (!t || !isReported(t.pctPerDay)) return [];
   // Only a sustained rise in cost per result. A fall is good news and is
@@ -236,7 +311,8 @@ function detectTrend(row) {
     formats: { first: 'currency', last: 'currency' },
     action: 'Refresh creative or widen the audience before it breaches the target',
     moneyAtRisk: 0,
-    daysRunning: t.n
+    daysRunning: t.n,
+    provisional: Boolean(ctx?.provisional?.result)
   })];
 }
 
@@ -277,25 +353,37 @@ export function isLive(row, asOf) {
  * what it could compute rather than showing nothing because one campaign had a
  * shape nobody anticipated.
  */
-export function analyse(rows, asOf) {
+export function analyse(rows, asOf, freshness = DEFAULT_FRESHNESS) {
   const findings = [];
   const failures = [];
   const skipped = [];
+  // Fitted once over every row in view, including ones the engine will skip:
+  // a finished campaign still tells you what a Saturday looks like.
+  const profile = dowProfile(rows);
   for (const row of rows || []) {
     if (!isLive(row, asOf)) {
       const p = flightProgress(row, asOf);
       skipped.push({ campaign_name: row?.campaign_name, reason: p?.notStarted ? 'not started' : 'flight finished' });
       continue;
     }
+    const series = row?.daily || [];
+    const judgedDate = series.length ? series[series.length - 1]?.date : asOf;
+    const ctx = {
+      provisional: provisionalState(row, asOf, freshness),
+      freshness,
+      profile,
+      judgedDate,
+      dowFactor: factorFor(profile, judgedDate)
+    };
     for (const detect of DETECTORS) {
       try {
-        findings.push(...detect(row, asOf));
+        findings.push(...detect(row, asOf, ctx));
       } catch (err) {
         failures.push({ campaign_name: row?.campaign_name, detector: detect.name, message: String(err && err.message || err) });
       }
     }
   }
-  return { findings: rank(findings), failures, skipped };
+  return { findings: rank(findings), failures, skipped, profile };
 }
 
 /** Counts for the header cards. */
@@ -305,6 +393,7 @@ export function summarise(findings) {
   return {
     ...by,
     total: findings.length,
+    provisional: findings.filter(f => f.provisional).length,
     moneyAtRisk: findings.reduce((a, f) => a + (f.moneyAtRisk || 0), 0)
   };
 }

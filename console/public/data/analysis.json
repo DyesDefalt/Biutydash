@@ -1,0 +1,1121 @@
+{
+  "schema_version": 2,
+  "is_demo_data": true,
+  "generated_from": "public/data/demo-dashboard.json",
+  "period": {
+    "start": "2026-08-01",
+    "end": "2026-08-31",
+    "as_of": "2026-08-09"
+  },
+  "currency": "Rp",
+  "data_freshness": {
+    "settle_days": {
+      "spend": 1,
+      "result": 3
+    },
+    "refresh_window_days": 7,
+    "last_refresh": "2026-08-10T06:30:00+07:00",
+    "source": "payload",
+    "unsettled_result_days": 2,
+    "unsettled_spend_days": 0,
+    "note": "Figures inside the unsettled window may still rise; findings resting on them are flagged provisional. The pipeline re-pulls the refresh window each morning."
+  },
+  "seasonality": {
+    "usable": true,
+    "factors": [
+      0.8345798692601909,
+      1.0184473321403802,
+      1.0853519813771102,
+      1.107316881006436,
+      1.0603105519830618,
+      1.0387850670014767,
+      0.8552083172313445
+    ],
+    "observations": 288,
+    "note": "Day-of-week factors fitted across the portfolio. Pacing compares yesterday against the booked daily budget scaled by the factor for that weekday."
+  },
+  "summary": {
+    "critical": 13,
+    "warn": 24,
+    "info": 1,
+    "total": 38,
+    "provisional": 4,
+    "moneyAtRisk": 391364210.1623407
+  },
+  "checklist": {
+    "limit": 38,
+    "held_back": 26,
+    "items": [
+      {
+        "priority": 1,
+        "severity": "critical",
+        "kind": "kpi_behind",
+        "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_TIKTOK_Clicks_03",
+        "action": "Review targeting and creative, or rebalance budget toward the campaigns beating their Clicks plan",
+        "money_at_risk": 20502122.580645163
+      },
+      {
+        "priority": 2,
+        "severity": "critical",
+        "kind": "absorption_behind",
+        "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_TIKTOK_Clicks_03",
+        "action": "Set daily spend to about Rp6,68jt for the remaining 22 days to land on plan",
+        "money_at_risk": 17588260.935483873
+      },
+      {
+        "priority": 3,
+        "severity": "critical",
+        "kind": "cpr_above_target",
+        "campaign_name": "2026_Smartfren_MyFren_App_Growth_Q3_TIKTOK_AppInstall_02",
+        "action": "Pause or reduce the weakest adsets, or shift budget to campaigns under their target cost",
+        "money_at_risk": 13421322.999999998
+      },
+      {
+        "priority": 4,
+        "severity": "critical",
+        "kind": "overpacing",
+        "campaign_name": "2026_Smartfren_MyFren_App_Growth_Q3_TIKTOK_AppInstall_02",
+        "action": "Reduce daily budget toward Rp5,8jt or raise the plan if the spend is intended",
+        "money_at_risk": 13085961.28514896
+      },
+      {
+        "priority": 5,
+        "severity": "critical",
+        "kind": "spike",
+        "campaign_name": "2026_Smartfren_MyFren_App_Growth_Q3_TIKTOK_AppInstall_02",
+        "action": "Check what changed on this campaign yesterday before the pattern sets",
+        "money_at_risk": 11863164.25
+      },
+      {
+        "priority": 6,
+        "severity": "critical",
+        "kind": "kpi_behind",
+        "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_01",
+        "action": "Review targeting and creative, or rebalance budget toward the campaigns beating their Clicks plan",
+        "money_at_risk": 10994193.612903226
+      },
+      {
+        "priority": 7,
+        "severity": "critical",
+        "kind": "absorption_ahead",
+        "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_03",
+        "action": "Set daily spend to about Rp3,25jt for the remaining 22 days to land on plan",
+        "money_at_risk": 10074976.709677417
+      },
+      {
+        "priority": 8,
+        "severity": "critical",
+        "kind": "cpr_above_target",
+        "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_03",
+        "action": "Pause or reduce the weakest adsets, or shift budget to campaigns under their target cost",
+        "money_at_risk": 8964723
+      },
+      {
+        "priority": 9,
+        "severity": "critical",
+        "kind": "cpr_above_target",
+        "campaign_name": "2026_Smartfren_Brand_Always_On_2026_YT_Reach_01",
+        "action": "Pause or reduce the weakest adsets, or shift budget to campaigns under their target cost",
+        "money_at_risk": 6574210.999999998
+      },
+      {
+        "priority": 10,
+        "severity": "critical",
+        "kind": "underpacing",
+        "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_TIKTOK_Clicks_03",
+        "action": "Raise daily budget toward Rp4,91jt or check delivery limits",
+        "money_at_risk": 1537395.1740975566
+      },
+      {
+        "priority": 11,
+        "severity": "critical",
+        "kind": "overpacing",
+        "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_03",
+        "action": "Reduce daily budget toward Rp3,1jt or raise the plan if the spend is intended",
+        "money_at_risk": 877698.8940454475
+      },
+      {
+        "priority": 12,
+        "severity": "critical",
+        "kind": "overpacing",
+        "campaign_name": "2026_Smartfren_Brand_Always_On_2026_DEMAND GEN_Session_04",
+        "action": "Reduce daily budget toward Rp3,52jt or raise the plan if the spend is intended",
+        "money_at_risk": 716371.1804425749
+      }
+    ]
+  },
+  "findings": [
+    {
+      "priority": 1,
+      "severity": "critical",
+      "kind": "kpi_behind",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_TIKTOK_Clicks_03",
+      "platform": "TIKTOK",
+      "channel": "TIKTOK",
+      "campaign_group": "SF 5G July - Aug 2026",
+      "metric_type": "Clicks",
+      "title": "2026_Smartfren_SF_5G_July_-_Aug_2026_TIKTOK_Clicks_03 is -38.8% against its Clicks plan",
+      "why": "15.397 delivered against 25.141 expected by now, of 86.598 planned",
+      "action": "Review targeting and creative, or rebalance budget toward the campaigns beating their Clicks plan",
+      "evidence": {
+        "gapPct": -38.75827258006985,
+        "actual": 15397,
+        "expectedToDate": 25141.354838709678,
+        "planned": 86598
+      },
+      "money_at_risk": 20502122.580645163,
+      "days_running": 9
+    },
+    {
+      "priority": 2,
+      "severity": "critical",
+      "kind": "absorption_behind",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_TIKTOK_Clicks_03",
+      "platform": "TIKTOK",
+      "channel": "TIKTOK",
+      "campaign_group": "SF 5G July - Aug 2026",
+      "metric_type": "Clicks",
+      "title": "2026_Smartfren_SF_5G_July_-_Aug_2026_TIKTOK_Clicks_03 has absorbed -33.2% of the budget it should have by now",
+      "why": "Rp35,31jt of Rp182,2jt spent with 9 of 31 days elapsed (Rp52,9jt expected)",
+      "action": "Set daily spend to about Rp6,68jt for the remaining 22 days to land on plan",
+      "evidence": {
+        "variancePct": -33.249738157348546,
+        "spent": 35309181,
+        "planned": 182202300,
+        "expectedToDate": 52897441.93548387,
+        "elapsedDays": 9,
+        "totalDays": 31,
+        "projectedTotal": 121620512.33333334
+      },
+      "money_at_risk": 17588260.935483873,
+      "days_running": 9
+    },
+    {
+      "priority": 3,
+      "severity": "critical",
+      "kind": "cpr_above_target",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_MyFren_App_Growth_Q3_TIKTOK_AppInstall_02",
+      "platform": "TIKTOK",
+      "channel": "TIKTOK",
+      "campaign_group": "MyFren App Growth Q3",
+      "metric_type": "App Install",
+      "title": "2026_Smartfren_MyFren_App_Growth_Q3_TIKTOK_AppInstall_02 costs +21.8% more per result than target",
+      "why": "Rp20rb actual against Rp17rb target cost per app install",
+      "action": "Pause or reduce the weakest adsets, or shift budget to campaigns under their target cost",
+      "evidence": {
+        "gapPct": 21.757883111540714,
+        "actual": 20437.06068027211,
+        "target": 16785
+      },
+      "money_at_risk": 13421322.999999998,
+      "days_running": 0,
+      "root_cause": {
+        "dimension": "device",
+        "segment": "Android",
+        "share_of_overrun_pct": 86.47999621540802,
+        "share_of_spend_pct": 74.97313504042455,
+        "cpr": 23068.19827939369,
+        "target": 16785
+      }
+    },
+    {
+      "priority": 4,
+      "severity": "critical",
+      "kind": "overpacing",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_MyFren_App_Growth_Q3_TIKTOK_AppInstall_02",
+      "platform": "TIKTOK",
+      "channel": "TIKTOK",
+      "campaign_group": "MyFren App Growth Q3",
+      "metric_type": "App Install",
+      "title": "2026_Smartfren_MyFren_App_Growth_Q3_TIKTOK_AppInstall_02 is +225.5% against daily pace",
+      "why": "Yesterday spent Rp18,89jt against Rp5,8jt expected for a Sunday (Rp6,95jt booked, ×0.83 weekday factor)",
+      "action": "Reduce daily budget toward Rp5,8jt or raise the plan if the spend is intended",
+      "evidence": {
+        "gapPct": 225.45649953621268,
+        "expected": 5804206.71485104,
+        "booked": 6954645,
+        "dowFactor": 0.8345798692601909,
+        "actual": 18890168,
+        "daysRunning": 1
+      },
+      "money_at_risk": 13085961.28514896,
+      "days_running": 1
+    },
+    {
+      "priority": 5,
+      "severity": "critical",
+      "kind": "spike",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_MyFren_App_Growth_Q3_TIKTOK_AppInstall_02",
+      "platform": "TIKTOK",
+      "channel": "TIKTOK",
+      "campaign_group": "MyFren App Growth Q3",
+      "metric_type": "App Install",
+      "title": "2026_Smartfren_MyFren_App_Growth_Q3_TIKTOK_AppInstall_02 spend spiked yesterday",
+      "why": "18.890.168 against a 8-day norm of 7.027.004 (14.8 standard deviations)",
+      "action": "Check what changed on this campaign yesterday before the pattern sets",
+      "evidence": {
+        "metric": "spend",
+        "z": 14.773390646745574,
+        "latest": 18890168,
+        "baseline": 7027003.75,
+        "n": 8
+      },
+      "money_at_risk": 11863164.25,
+      "days_running": 1
+    },
+    {
+      "priority": 6,
+      "severity": "critical",
+      "kind": "kpi_behind",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_01",
+      "platform": "META",
+      "channel": "META",
+      "campaign_group": "SF 5G July - Aug 2026",
+      "metric_type": "Clicks",
+      "title": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_01 is -20.3% against its Clicks plan",
+      "why": "21.616 delivered against 27.121 expected by now, of 93.418 planned",
+      "action": "Review targeting and creative, or rebalance budget toward the campaigns beating their Clicks plan",
+      "evidence": {
+        "gapPct": -20.29896688955971,
+        "actual": 21616,
+        "expectedToDate": 27121.354838709678,
+        "planned": 93418
+      },
+      "money_at_risk": 10994193.612903226,
+      "days_running": 9
+    },
+    {
+      "priority": 7,
+      "severity": "critical",
+      "kind": "absorption_ahead",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_03",
+      "platform": "META",
+      "channel": "META",
+      "campaign_group": "SF 5G July - Aug 2026",
+      "metric_type": "Clicks",
+      "title": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_03 has absorbed +30.2% of the budget it should have by now",
+      "why": "Rp43,45jt of Rp114,97jt spent with 9 of 31 days elapsed (Rp33,38jt expected)",
+      "action": "Set daily spend to about Rp3,25jt for the remaining 22 days to land on plan",
+      "evidence": {
+        "variancePct": 30.184789227873566,
+        "spent": 43452638,
+        "planned": 114967500,
+        "expectedToDate": 33377661.290322583,
+        "elapsedDays": 9,
+        "totalDays": 31,
+        "projectedTotal": 149670197.55555555
+      },
+      "money_at_risk": 10074976.709677417,
+      "days_running": 9
+    },
+    {
+      "priority": 8,
+      "severity": "critical",
+      "kind": "cpr_above_target",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_03",
+      "platform": "META",
+      "channel": "META",
+      "campaign_group": "SF 5G July - Aug 2026",
+      "metric_type": "Clicks",
+      "title": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_03 costs +26.0% more per result than target",
+      "why": "Rp3rb actual against Rp2rb target cost per clicks",
+      "action": "Pause or reduce the weakest adsets, or shift budget to campaigns under their target cost",
+      "evidence": {
+        "gapPct": 25.993809715664167,
+        "actual": 2647.129942126104,
+        "target": 2101
+      },
+      "money_at_risk": 8964723,
+      "days_running": 0,
+      "root_cause": {
+        "dimension": "device",
+        "segment": "Android",
+        "share_of_overrun_pct": 78.58983201425038,
+        "share_of_spend_pct": 75.73641213681894,
+        "cpr": 2763.6436849177026,
+        "target": 2101
+      }
+    },
+    {
+      "priority": 9,
+      "severity": "critical",
+      "kind": "cpr_above_target",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_Brand_Always_On_2026_YT_Reach_01",
+      "platform": "YT",
+      "channel": "GOOGLE",
+      "campaign_group": "Brand Always On 2026",
+      "metric_type": "Reach",
+      "title": "2026_Smartfren_Brand_Always_On_2026_YT_Reach_01 costs +22.7% more per result than target",
+      "why": "Rp113 actual against Rp92 target cost per reach",
+      "action": "Pause or reduce the weakest adsets, or shift budget to campaigns under their target cost",
+      "evidence": {
+        "gapPct": 22.710211252766136,
+        "actual": 112.89339435254485,
+        "target": 92
+      },
+      "money_at_risk": 6574210.999999998,
+      "days_running": 0,
+      "root_cause": {
+        "dimension": "placement",
+        "segment": "Feed",
+        "share_of_overrun_pct": 52.64524889705925,
+        "share_of_spend_pct": 46.141260837400644,
+        "cpr": 122.29173008625064,
+        "target": 92
+      }
+    },
+    {
+      "priority": 10,
+      "severity": "critical",
+      "kind": "underpacing",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_TIKTOK_Clicks_03",
+      "platform": "TIKTOK",
+      "channel": "TIKTOK",
+      "campaign_group": "SF 5G July - Aug 2026",
+      "metric_type": "Clicks",
+      "title": "2026_Smartfren_SF_5G_July_-_Aug_2026_TIKTOK_Clicks_03 is -31.3% against daily pace",
+      "why": "Yesterday spent Rp3,37jt against Rp4,91jt expected for a Sunday (Rp5,88jt booked, ×0.83 weekday factor), 9 days running",
+      "action": "Raise daily budget toward Rp4,91jt or check delivery limits",
+      "evidence": {
+        "gapPct": -31.341906744016555,
+        "expected": 4905238.174097557,
+        "booked": 5877494,
+        "dowFactor": 0.8345798692601909,
+        "actual": 3367843,
+        "daysRunning": 9
+      },
+      "money_at_risk": 1537395.1740975566,
+      "days_running": 9
+    },
+    {
+      "priority": 11,
+      "severity": "critical",
+      "kind": "overpacing",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_03",
+      "platform": "META",
+      "channel": "META",
+      "campaign_group": "SF 5G July - Aug 2026",
+      "metric_type": "Clicks",
+      "title": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_03 is +28.4% against daily pace",
+      "why": "Yesterday spent Rp3,97jt against Rp3,1jt expected for a Sunday (Rp3,71jt booked, ×0.83 weekday factor), 9 days running",
+      "action": "Reduce daily budget toward Rp3,1jt or raise the plan if the spend is intended",
+      "evidence": {
+        "gapPct": 28.357259412869247,
+        "expected": 3095147.1059545525,
+        "booked": 3708629,
+        "dowFactor": 0.8345798692601909,
+        "actual": 3972846,
+        "daysRunning": 9
+      },
+      "money_at_risk": 877698.8940454475,
+      "days_running": 9
+    },
+    {
+      "priority": 12,
+      "severity": "critical",
+      "kind": "overpacing",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_Brand_Always_On_2026_DEMAND GEN_Session_04",
+      "platform": "DEMAND GEN",
+      "channel": "GOOGLE",
+      "campaign_group": "Brand Always On 2026",
+      "metric_type": "Session",
+      "title": "2026_Smartfren_Brand_Always_On_2026_DEMAND GEN_Session_04 is +20.3% against daily pace",
+      "why": "Yesterday spent Rp4,24jt against Rp3,52jt expected for a Sunday (Rp4,22jt booked, ×0.83 weekday factor), 7 days running",
+      "action": "Reduce daily budget toward Rp3,52jt or raise the plan if the spend is intended",
+      "evidence": {
+        "gapPct": 20.327033717763456,
+        "expected": 3524228.819557425,
+        "booked": 4222758,
+        "dowFactor": 0.8345798692601909,
+        "actual": 4240600,
+        "daysRunning": 7
+      },
+      "money_at_risk": 716371.1804425749,
+      "days_running": 7
+    },
+    {
+      "priority": 13,
+      "severity": "critical",
+      "kind": "collapse",
+      "provisional": true,
+      "campaign_name": "2026_Smartfren_SF_Unlimited_Booster_META_Conversion_01",
+      "platform": "META",
+      "channel": "META",
+      "campaign_group": "SF Unlimited Booster",
+      "metric_type": "Conversion",
+      "title": "2026_Smartfren_SF_Unlimited_Booster_META_Conversion_01 result dropped sharply yesterday",
+      "why": "20 against a 8-day norm of 128 (-7.8 standard deviations)",
+      "action": "Check what changed on this campaign yesterday before the pattern sets",
+      "evidence": {
+        "metric": "result",
+        "z": -7.756206334736334,
+        "latest": 20,
+        "baseline": 128.25,
+        "n": 8
+      },
+      "money_at_risk": 0,
+      "days_running": 1
+    },
+    {
+      "priority": 14,
+      "severity": "warn",
+      "kind": "projected_underspend",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_TIKTOK_Clicks_03",
+      "platform": "TIKTOK",
+      "channel": "TIKTOK",
+      "campaign_group": "SF 5G July - Aug 2026",
+      "metric_type": "Clicks",
+      "title": "2026_Smartfren_SF_5G_July_-_Aug_2026_TIKTOK_Clicks_03 is on track to underspend by Rp60,58jt",
+      "why": "At the current run rate of Rp3,92jt per day, the flight ends between Rp118,62jt and Rp124,77jt (day-of-week weighted) against a plan of Rp182,2jt",
+      "action": "Lift daily spend to Rp6,68jt or the budget will not be absorbed",
+      "evidence": {
+        "projectedTotal": 121620512.33333334,
+        "projectedVariance": -60581787.66666666,
+        "runRate": 3923242.3333333335,
+        "projPct": -33.24973815734854,
+        "projectedLow": 118619937.56509082,
+        "projectedHigh": 124765833.81035624
+      },
+      "money_at_risk": 60581787.66666666,
+      "days_running": 9
+    },
+    {
+      "priority": 15,
+      "severity": "warn",
+      "kind": "projected_overspend",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_MyFren_App_Growth_Q3_TIKTOK_AppInstall_02",
+      "platform": "TIKTOK",
+      "channel": "TIKTOK",
+      "campaign_group": "MyFren App Growth Q3",
+      "metric_type": "App Install",
+      "title": "2026_Smartfren_MyFren_App_Growth_Q3_TIKTOK_AppInstall_02 is on track to overspend by Rp43,11jt",
+      "why": "At the current run rate of Rp8,35jt per day, the flight ends between Rp234,69jt and Rp283,02jt (day-of-week weighted) against a plan of Rp215,59jt",
+      "action": "Cap daily spend at Rp6,39jt to stay inside the plan",
+      "evidence": {
+        "projectedTotal": 258699126.44444445,
+        "projectedVariance": 43105126.44444445,
+        "runRate": 8345133.111111111,
+        "projPct": 19.99365772908543,
+        "projectedLow": 234687467.79604387,
+        "projectedHigh": 283018675.9773577
+      },
+      "money_at_risk": 43105126.44444445,
+      "days_running": 9
+    },
+    {
+      "priority": 16,
+      "severity": "warn",
+      "kind": "projected_overspend",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_03",
+      "platform": "META",
+      "channel": "META",
+      "campaign_group": "SF 5G July - Aug 2026",
+      "metric_type": "Clicks",
+      "title": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_03 is on track to overspend by Rp34,7jt",
+      "why": "At the current run rate of Rp4,83jt per day, the flight ends between Rp145,82jt and Rp153,69jt (day-of-week weighted) against a plan of Rp114,97jt",
+      "action": "Cap daily spend at Rp3,25jt to stay inside the plan",
+      "evidence": {
+        "projectedTotal": 149670197.55555555,
+        "projectedVariance": 34702697.55555555,
+        "runRate": 4828070.888888889,
+        "projPct": 30.184789227873576,
+        "projectedLow": 145823554.6012724,
+        "projectedHigh": 153694970.56440794
+      },
+      "money_at_risk": 34702697.55555555,
+      "days_running": 9
+    },
+    {
+      "priority": 17,
+      "severity": "warn",
+      "kind": "projected_underspend",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_01",
+      "platform": "META",
+      "channel": "META",
+      "campaign_group": "SF 5G July - Aug 2026",
+      "metric_type": "Clicks",
+      "title": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_01 is on track to underspend by Rp31,92jt",
+      "why": "At the current run rate of Rp4,99jt per day, the flight ends between Rp150,49jt and Rp158,96jt (day-of-week weighted) against a plan of Rp186,56jt",
+      "action": "Lift daily spend to Rp6,44jt or the budget will not be absorbed",
+      "evidence": {
+        "projectedTotal": 154634062.22222224,
+        "projectedVariance": -31920937.77777776,
+        "runRate": 4988195.555555556,
+        "projPct": -17.11073826902402,
+        "projectedLow": 150493733.49130118,
+        "projectedHigh": 158958428.7535323
+      },
+      "money_at_risk": 31920937.77777776,
+      "days_running": 9
+    },
+    {
+      "priority": 18,
+      "severity": "warn",
+      "kind": "projected_underspend",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_Unlimited_Booster_SEM_Conversion_03",
+      "platform": "SEM",
+      "channel": "GOOGLE",
+      "campaign_group": "SF Unlimited Booster",
+      "metric_type": "Conversion",
+      "title": "2026_Smartfren_SF_Unlimited_Booster_SEM_Conversion_03 is on track to underspend by Rp20,17jt",
+      "why": "At the current run rate of Rp3,23jt per day, the flight ends between Rp97,78jt and Rp102,87jt (day-of-week weighted) against a plan of Rp120,43jt",
+      "action": "Lift daily spend to Rp4,15jt or the budget will not be absorbed",
+      "evidence": {
+        "projectedTotal": 100262662.77777778,
+        "projectedVariance": -20165037.222222224,
+        "runRate": 3234279.4444444445,
+        "projPct": -16.744517434296448,
+        "projectedLow": 97776294.09607628,
+        "projectedHigh": 102868359.11377224
+      },
+      "money_at_risk": 20165037.222222224,
+      "days_running": 9
+    },
+    {
+      "priority": 19,
+      "severity": "warn",
+      "kind": "absorption_ahead",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_MyFren_App_Growth_Q3_TIKTOK_AppInstall_02",
+      "platform": "TIKTOK",
+      "channel": "TIKTOK",
+      "campaign_group": "MyFren App Growth Q3",
+      "metric_type": "App Install",
+      "title": "2026_Smartfren_MyFren_App_Growth_Q3_TIKTOK_AppInstall_02 has absorbed +20.0% of the budget it should have by now",
+      "why": "Rp75,11jt of Rp215,59jt spent with 9 of 31 days elapsed (Rp62,59jt expected)",
+      "action": "Set daily spend to about Rp6,39jt for the remaining 22 days to land on plan",
+      "evidence": {
+        "variancePct": 19.993657729085427,
+        "spent": 75106198,
+        "planned": 215594000,
+        "expectedToDate": 62591806.451612905,
+        "elapsedDays": 9,
+        "totalDays": 31,
+        "projectedTotal": 258699126.44444445
+      },
+      "money_at_risk": 12514391.548387095,
+      "days_running": 9
+    },
+    {
+      "priority": 20,
+      "severity": "warn",
+      "kind": "absorption_behind",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_01",
+      "platform": "META",
+      "channel": "META",
+      "campaign_group": "SF 5G July - Aug 2026",
+      "metric_type": "Clicks",
+      "title": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_01 has absorbed -17.1% of the budget it should have by now",
+      "why": "Rp44,89jt of Rp186,56jt spent with 9 of 31 days elapsed (Rp54,16jt expected)",
+      "action": "Set daily spend to about Rp6,44jt for the remaining 22 days to land on plan",
+      "evidence": {
+        "variancePct": -17.11073826902404,
+        "spent": 44893760,
+        "planned": 186555000,
+        "expectedToDate": 54161129.03225807,
+        "elapsedDays": 9,
+        "totalDays": 31,
+        "projectedTotal": 154634062.22222224
+      },
+      "money_at_risk": 9267369.032258071,
+      "days_running": 9
+    },
+    {
+      "priority": 21,
+      "severity": "warn",
+      "kind": "kpi_behind",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_Brand_Always_On_2026_YT_Reach_01",
+      "platform": "YT",
+      "channel": "GOOGLE",
+      "campaign_group": "Brand Always On 2026",
+      "metric_type": "Reach",
+      "title": "2026_Smartfren_Brand_Always_On_2026_YT_Reach_01 is -19.8% against its Reach plan",
+      "why": "314.655 delivered against 392.346 expected by now, of 1.351.415 planned",
+      "action": "Review targeting and creative, or rebalance budget toward the campaigns beating their Reach plan",
+      "evidence": {
+        "gapPct": -19.80171400593699,
+        "actual": 314655,
+        "expectedToDate": 392346.29032258067,
+        "planned": 1351415
+      },
+      "money_at_risk": 7147598.7096774215,
+      "days_running": 9
+    },
+    {
+      "priority": 22,
+      "severity": "warn",
+      "kind": "kpi_behind",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_Unlimited_Booster_META_Conversion_01",
+      "platform": "META",
+      "channel": "META",
+      "campaign_group": "SF Unlimited Booster",
+      "metric_type": "Conversion",
+      "title": "2026_Smartfren_SF_Unlimited_Booster_META_Conversion_01 is -13.2% against its Conversion plan",
+      "why": "1.046 delivered against 1.205 expected by now, of 4.152 planned",
+      "action": "Review targeting and creative, or rebalance budget toward the campaigns beating their Conversion plan",
+      "evidence": {
+        "gapPct": -13.225219439092276,
+        "actual": 1046,
+        "expectedToDate": 1205.4193548387098,
+        "planned": 4152
+      },
+      "money_at_risk": 7031031.225806455,
+      "days_running": 9
+    },
+    {
+      "priority": 23,
+      "severity": "warn",
+      "kind": "kpi_behind",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_Unlimited_Booster_SEM_Conversion_03",
+      "platform": "SEM",
+      "channel": "GOOGLE",
+      "campaign_group": "SF Unlimited Booster",
+      "metric_type": "Conversion",
+      "title": "2026_Smartfren_SF_Unlimited_Booster_SEM_Conversion_03 is -20.0% against its Conversion plan",
+      "why": "701 delivered against 876 expected by now, of 3.018 planned",
+      "action": "Review targeting and creative, or rebalance budget toward the campaigns beating their Conversion plan",
+      "evidence": {
+        "gapPct": -19.994845740372583,
+        "actual": 701,
+        "expectedToDate": 876.1935483870968,
+        "planned": 3018
+      },
+      "money_at_risk": 6989697.000000002,
+      "days_running": 9
+    },
+    {
+      "priority": 24,
+      "severity": "warn",
+      "kind": "absorption_behind",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_Unlimited_Booster_SEM_Conversion_03",
+      "platform": "SEM",
+      "channel": "GOOGLE",
+      "campaign_group": "SF Unlimited Booster",
+      "metric_type": "Conversion",
+      "title": "2026_Smartfren_SF_Unlimited_Booster_SEM_Conversion_03 has absorbed -16.7% of the budget it should have by now",
+      "why": "Rp29,11jt of Rp120,43jt spent with 9 of 31 days elapsed (Rp34,96jt expected)",
+      "action": "Set daily spend to about Rp4,15jt for the remaining 22 days to land on plan",
+      "evidence": {
+        "variancePct": -16.744517434296455,
+        "spent": 29108515,
+        "planned": 120427700,
+        "expectedToDate": 34962880.64516129,
+        "elapsedDays": 9,
+        "totalDays": 31,
+        "projectedTotal": 100262662.77777778
+      },
+      "money_at_risk": 5854365.645161293,
+      "days_running": 9
+    },
+    {
+      "priority": 25,
+      "severity": "warn",
+      "kind": "cpr_above_target",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_Unlimited_Booster_META_Conversion_01",
+      "platform": "META",
+      "channel": "META",
+      "campaign_group": "SF Unlimited Booster",
+      "metric_type": "Conversion",
+      "title": "2026_Smartfren_SF_Unlimited_Booster_META_Conversion_01 costs +11.0% more per result than target",
+      "why": "Rp49rb actual against Rp44rb target cost per conversion",
+      "action": "Pause or reduce the weakest adsets, or shift budget to campaigns under their target cost",
+      "evidence": {
+        "gapPct": 10.995475581963571,
+        "actual": 48953.444550669214,
+        "target": 44104
+      },
+      "money_at_risk": 5072518.999999997,
+      "days_running": 0,
+      "root_cause": {
+        "dimension": "device",
+        "segment": "Android",
+        "share_of_overrun_pct": 76.88461250701664,
+        "share_of_spend_pct": 75.08217654722206,
+        "cpr": 51884.01619433198,
+        "target": 44104
+      }
+    },
+    {
+      "priority": 26,
+      "severity": "warn",
+      "kind": "cpr_above_target",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_TIKTOK_Clicks_01",
+      "platform": "TIKTOK",
+      "channel": "TIKTOK",
+      "campaign_group": "SF 5G July - Aug 2026",
+      "metric_type": "Clicks",
+      "title": "2026_Smartfren_SF_5G_July_-_Aug_2026_TIKTOK_Clicks_01 costs +13.0% more per result than target",
+      "why": "Rp2rb actual against Rp2rb target cost per clicks",
+      "action": "Pause or reduce the weakest adsets, or shift budget to campaigns under their target cost",
+      "evidence": {
+        "gapPct": 13.004560072123212,
+        "actual": 2047.6426285068726,
+        "target": 1812
+      },
+      "money_at_risk": 5005992.000000002,
+      "days_running": 0,
+      "root_cause": {
+        "dimension": "device",
+        "segment": "Android",
+        "share_of_overrun_pct": 93.97797683878883,
+        "share_of_spend_pct": 71.53899575449447,
+        "cpr": 2205.808690104905,
+        "target": 1812
+      }
+    },
+    {
+      "priority": 27,
+      "severity": "warn",
+      "kind": "cpr_above_target",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_Brand_Always_On_2026_DEMAND GEN_Session_04",
+      "platform": "DEMAND GEN",
+      "channel": "GOOGLE",
+      "campaign_group": "Brand Always On 2026",
+      "metric_type": "Session",
+      "title": "2026_Smartfren_Brand_Always_On_2026_DEMAND GEN_Session_04 costs +13.0% more per result than target",
+      "why": "Rp7rb actual against Rp6rb target cost per session",
+      "action": "Pause or reduce the weakest adsets, or shift budget to campaigns under their target cost",
+      "evidence": {
+        "gapPct": 13.018652966807498,
+        "actual": 7112.263831201196,
+        "target": 6293
+      },
+      "money_at_risk": 4931148.999999998,
+      "days_running": 0,
+      "root_cause": {
+        "dimension": "device",
+        "segment": "Android",
+        "share_of_overrun_pct": 90.4763370668993,
+        "share_of_spend_pct": 72.40851074366516,
+        "cpr": 7562.125640400098,
+        "target": 6293
+      }
+    },
+    {
+      "priority": 28,
+      "severity": "warn",
+      "kind": "cpr_above_target",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_MyFren_App_Growth_Q3_UAC_AppInstall_04",
+      "platform": "UAC",
+      "channel": "GOOGLE",
+      "campaign_group": "MyFren App Growth Q3",
+      "metric_type": "App Install",
+      "title": "2026_Smartfren_MyFren_App_Growth_Q3_UAC_AppInstall_04 costs +12.9% more per result than target",
+      "why": "Rp18rb actual against Rp16rb target cost per app install",
+      "action": "Pause or reduce the weakest adsets, or shift budget to campaigns under their target cost",
+      "evidence": {
+        "gapPct": 12.93660367530591,
+        "actual": 17955.790618336887,
+        "target": 15899
+      },
+      "money_at_risk": 4823174,
+      "days_running": 0,
+      "root_cause": {
+        "dimension": "device",
+        "segment": "Android",
+        "share_of_overrun_pct": 80.76164487758692,
+        "share_of_spend_pct": 73.2020707196315,
+        "cpr": 21389.801526717558,
+        "target": 15899
+      }
+    },
+    {
+      "priority": 29,
+      "severity": "warn",
+      "kind": "absorption_ahead",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_Brand_Always_On_2026_DEMAND GEN_Session_04",
+      "platform": "DEMAND GEN",
+      "channel": "GOOGLE",
+      "campaign_group": "Brand Always On 2026",
+      "metric_type": "Session",
+      "title": "2026_Smartfren_Brand_Always_On_2026_DEMAND GEN_Session_04 has absorbed +12.6% of the budget it should have by now",
+      "why": "Rp42,81jt of Rp130,91jt spent with 9 of 31 days elapsed (Rp38jt expected)",
+      "action": "Set daily spend to about Rp4jt for the remaining 22 days to land on plan",
+      "evidence": {
+        "variancePct": 12.640220617162749,
+        "spent": 42808716,
+        "planned": 130905500,
+        "expectedToDate": 38004822.58064517,
+        "elapsedDays": 9,
+        "totalDays": 31,
+        "projectedTotal": 147452244
+      },
+      "money_at_risk": 4803893.419354834,
+      "days_running": 9
+    },
+    {
+      "priority": 30,
+      "severity": "warn",
+      "kind": "absorption_ahead",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_TIKTOK_Clicks_01",
+      "platform": "TIKTOK",
+      "channel": "TIKTOK",
+      "campaign_group": "SF 5G July - Aug 2026",
+      "metric_type": "Clicks",
+      "title": "2026_Smartfren_SF_5G_July_-_Aug_2026_TIKTOK_Clicks_01 has absorbed +11.7% of the budget it should have by now",
+      "why": "Rp43,5jt of Rp134,12jt spent with 9 of 31 days elapsed (Rp38,94jt expected)",
+      "action": "Set daily spend to about Rp4,12jt for the remaining 22 days to land on plan",
+      "evidence": {
+        "variancePct": 11.715768034466512,
+        "spent": 43500120,
+        "planned": 134120500,
+        "expectedToDate": 38938209.67741936,
+        "elapsedDays": 9,
+        "totalDays": 31,
+        "projectedTotal": 149833746.6666667
+      },
+      "money_at_risk": 4561910.322580643,
+      "days_running": 9
+    },
+    {
+      "priority": 31,
+      "severity": "warn",
+      "kind": "absorption_ahead",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_MyFren_App_Growth_Q3_UAC_AppInstall_04",
+      "platform": "UAC",
+      "channel": "GOOGLE",
+      "campaign_group": "MyFren App Growth Q3",
+      "metric_type": "App Install",
+      "title": "2026_Smartfren_MyFren_App_Growth_Q3_UAC_AppInstall_04 has absorbed +11.7% of the budget it should have by now",
+      "why": "Rp42,11jt of Rp129,84jt spent with 9 of 31 days elapsed (Rp37,7jt expected)",
+      "action": "Set daily spend to about Rp3,99jt for the remaining 22 days to land on plan",
+      "evidence": {
+        "variancePct": 11.697815070392155,
+        "spent": 42106329,
+        "planned": 129844000,
+        "expectedToDate": 37696645.161290325,
+        "elapsedDays": 9,
+        "totalDays": 31,
+        "projectedTotal": 145032911
+      },
+      "money_at_risk": 4409683.838709675,
+      "days_running": 9
+    },
+    {
+      "priority": 32,
+      "severity": "warn",
+      "kind": "underpacing",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_01",
+      "platform": "META",
+      "channel": "META",
+      "campaign_group": "SF 5G July - Aug 2026",
+      "metric_type": "Clicks",
+      "title": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_01 is -14.8% against daily pace",
+      "why": "Yesterday spent Rp4,28jt against Rp5,02jt expected for a Sunday (Rp6,02jt booked, ×0.83 weekday factor), 9 days running",
+      "action": "Raise daily budget toward Rp5,02jt or check delivery limits",
+      "evidence": {
+        "gapPct": -14.805006261510659,
+        "expected": 5022420.698960511,
+        "booked": 6017903,
+        "dowFactor": 0.8345798692601909,
+        "actual": 4278851,
+        "daysRunning": 9
+      },
+      "money_at_risk": 743569.698960511,
+      "days_running": 9
+    },
+    {
+      "priority": 33,
+      "severity": "warn",
+      "kind": "underpacing",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_Unlimited_Booster_SEM_Conversion_03",
+      "platform": "SEM",
+      "channel": "GOOGLE",
+      "campaign_group": "SF Unlimited Booster",
+      "metric_type": "Conversion",
+      "title": "2026_Smartfren_SF_Unlimited_Booster_SEM_Conversion_03 is -19.3% against daily pace",
+      "why": "Yesterday spent Rp2,62jt against Rp3,24jt expected for a Sunday (Rp3,88jt booked, ×0.83 weekday factor), 9 days running",
+      "action": "Raise daily budget toward Rp3,24jt or check delivery limits",
+      "evidence": {
+        "gapPct": -19.325888998630155,
+        "expected": 3242146.6658065654,
+        "booked": 3884765,
+        "dowFactor": 0.8345798692601909,
+        "actual": 2615573,
+        "daysRunning": 9
+      },
+      "money_at_risk": 626573.6658065654,
+      "days_running": 9
+    },
+    {
+      "priority": 34,
+      "severity": "warn",
+      "kind": "overpacing",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_TIKTOK_Clicks_01",
+      "platform": "TIKTOK",
+      "channel": "TIKTOK",
+      "campaign_group": "SF 5G July - Aug 2026",
+      "metric_type": "Clicks",
+      "title": "2026_Smartfren_SF_5G_July_-_Aug_2026_TIKTOK_Clicks_01 is +13.2% against daily pace",
+      "why": "Yesterday spent Rp4,09jt against Rp3,61jt expected for a Sunday (Rp4,33jt booked, ×0.83 weekday factor), 3 days running",
+      "action": "Reduce daily budget toward Rp3,61jt or raise the plan if the spend is intended",
+      "evidence": {
+        "gapPct": 13.228318878883504,
+        "expected": 3610783.0977983996,
+        "booked": 4326468,
+        "dowFactor": 0.8345798692601909,
+        "actual": 4088429,
+        "daysRunning": 3
+      },
+      "money_at_risk": 477645.9022016004,
+      "days_running": 3
+    },
+    {
+      "priority": 35,
+      "severity": "warn",
+      "kind": "overpacing",
+      "provisional": false,
+      "campaign_name": "2026_Smartfren_MyFren_App_Growth_Q3_UAC_AppInstall_04",
+      "platform": "UAC",
+      "channel": "GOOGLE",
+      "campaign_group": "MyFren App Growth Q3",
+      "metric_type": "App Install",
+      "title": "2026_Smartfren_MyFren_App_Growth_Q3_UAC_AppInstall_04 is +12.2% against daily pace",
+      "why": "Yesterday spent Rp3,92jt against Rp3,5jt expected for a Sunday (Rp4,19jt booked, ×0.83 weekday factor), 7 days running",
+      "action": "Reduce daily budget toward Rp3,5jt or raise the plan if the spend is intended",
+      "evidence": {
+        "gapPct": 12.233997264812826,
+        "expected": 3495651.1356742177,
+        "booked": 4188516,
+        "dowFactor": 0.8345798692601909,
+        "actual": 3923309,
+        "daysRunning": 7
+      },
+      "money_at_risk": 427657.8643257823,
+      "days_running": 7
+    },
+    {
+      "priority": 36,
+      "severity": "warn",
+      "kind": "cpr_drifting",
+      "provisional": true,
+      "campaign_name": "2026_Smartfren_MyFren_App_Growth_Q3_TIKTOK_AppInstall_02",
+      "platform": "TIKTOK",
+      "channel": "TIKTOK",
+      "campaign_group": "MyFren App Growth Q3",
+      "metric_type": "App Install",
+      "title": "2026_Smartfren_MyFren_App_Growth_Q3_TIKTOK_AppInstall_02 cost per result is drifting up",
+      "why": "Rising about 17.3% per day over the last 7 days, from Rp17rb to Rp53rb",
+      "action": "Refresh creative or widen the audience before it breaches the target",
+      "evidence": {
+        "pctPerDay": 17.329793919290996,
+        "first": 16957,
+        "last": 52619,
+        "days": 7
+      },
+      "money_at_risk": 0,
+      "days_running": 7
+    },
+    {
+      "priority": 37,
+      "severity": "warn",
+      "kind": "cpr_drifting",
+      "provisional": true,
+      "campaign_name": "2026_Smartfren_SF_Unlimited_Booster_META_Conversion_01",
+      "platform": "META",
+      "channel": "META",
+      "campaign_group": "SF Unlimited Booster",
+      "metric_type": "Conversion",
+      "title": "2026_Smartfren_SF_Unlimited_Booster_META_Conversion_01 cost per result is drifting up",
+      "why": "Rising about 29.4% per day over the last 7 days, from Rp45rb to Rp249rb",
+      "action": "Refresh creative or widen the audience before it breaches the target",
+      "evidence": {
+        "pctPerDay": 29.42792812738848,
+        "first": 45134,
+        "last": 248862,
+        "days": 7
+      },
+      "money_at_risk": 0,
+      "days_running": 7
+    },
+    {
+      "priority": 38,
+      "severity": "info",
+      "kind": "cpr_drifting",
+      "provisional": true,
+      "campaign_name": "2026_Smartfren_Brand_Always_On_2026_YT_Reach_01",
+      "platform": "YT",
+      "channel": "GOOGLE",
+      "campaign_group": "Brand Always On 2026",
+      "metric_type": "Reach",
+      "title": "2026_Smartfren_Brand_Always_On_2026_YT_Reach_01 cost per result is drifting up",
+      "why": "Rising about 4.4% per day over the last 7 days, from Rp104 to Rp135",
+      "action": "Refresh creative or widen the audience before it breaches the target",
+      "evidence": {
+        "pctPerDay": 4.360812425328555,
+        "first": 104,
+        "last": 135,
+        "days": 7
+      },
+      "money_at_risk": 0,
+      "days_running": 7
+    }
+  ],
+  "highlights": [
+    {
+      "kind": "cpr_under_target",
+      "campaign_name": "2026_Smartfren_SF_Unlimited_Booster_META_Conversion_02",
+      "platform": "META",
+      "title": "2026_Smartfren_SF_Unlimited_Booster_META_Conversion_02 is -26.0% against its target cost per result",
+      "evidence": {
+        "gapPct": -26.046933092172313,
+        "actual": 31222.984848484848,
+        "target": 42220
+      }
+    },
+    {
+      "kind": "cpr_under_target",
+      "campaign_name": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_02",
+      "platform": "META",
+      "title": "2026_Smartfren_SF_5G_July_-_Aug_2026_META_Clicks_02 is -26.0% against its target cost per result",
+      "evidence": {
+        "gapPct": -26.000620336221015,
+        "actual": 1528.827183853674,
+        "target": 2066
+      }
+    }
+  ],
+  "not_judged": [
+    {
+      "campaign_name": "2026_Smartfren_MyFren_App_Growth_Q3_UAC_AppInstall_05_Upcoming",
+      "reason": "not started"
+    },
+    {
+      "campaign_name": "2026_Smartfren_Brand_Always_On_2026_YT_Reach_05_Completed",
+      "reason": "flight finished"
+    }
+  ],
+  "detector_failures": []
+}

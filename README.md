@@ -1,105 +1,65 @@
 # BiutyDash
 
-Version 1.0.0
+[![Google Apps Script](https://img.shields.io/badge/Google%20Apps%20Script-Sheets%20Native-1E3A5F?logo=google&logoColor=white)](Code.gs)
+[![Chart.js](https://img.shields.io/badge/UI-Chart.js%20%2B%20Dark%2FLight-0F766E)](dashboard.html)
+[![Zero Connectors](https://img.shields.io/badge/Privacy-Data%20Stays%20in%20Sheets-334155)](appsscript.json)
+[![Version](https://img.shields.io/badge/Version-1.0.0-475569)](package.json)
 
-An interactive, multi-platform ads dashboard that runs inside Google Sheets.
-Reads the daily exports you already download (Google, Meta, TikTok, LinkedIn,
-X, Microsoft, Apple Search Ads and more, plus GA4, AppsFlyer, organic YouTube,
-and store data from Shopify, WooCommerce, TikTok Shop or Shopee), joins them by
-campaign name, and renders KPI cards, funnels, retention, insights and
-breakdown tables in a dialog. Configured through a sidebar. No connectors,
-no subscription, data never leaves the spreadsheet.
+**An interactive, multi-platform paid media dashboard that runs natively inside Google Sheets.**
 
-Buyers: read `product/BUYER-GUIDE.md`. This file covers the codebase.
+BiutyDash reads the daily CSV/sheet exports media buyers already download across **Google Ads, Meta Ads, TikTok Ads, LinkedIn, X, Microsoft, Apple Search Ads**, plus **GA4, AppsFlyer MMP, organic YouTube**, and store data (**Shopify, WooCommerce, TikTok Shop, Shopee**). It joins every source by normalized campaign name and renders KPI cards, funnels, retention views, vertical insights and breakdown tables in a fast modal dialog — with zero third-party connectors, zero recurring SaaS fees, and all data staying inside the spreadsheet.
 
-## Files
+---
+
+## Highlights
+
+- **Cross-channel join without ETL servers:** Normalizes dates to ISO and numbers to floats in Apps Script, then joins ad platforms with MMP (`AppsFlyer`), web analytics (`GA4`), and commerce tabs by normalized campaign key.
+- **Aggregation-safe KPI engine:** Every metric carries an explicit aggregation rule. Base metrics sum; ratios (`CTR`, `CPC`, `CPM`, `ROAS`, `CPA`, `CVR`) are always recomputed from summed components and never summed across rows; averages (`ARPU`, `DAU/MAU`, `Frequency`) are labeled accurately; unique reach counts never falsely sum.
+- **6 vertical presets:** Built-in editable templates for *e-commerce*, *lead generation*, *mobile app*, *SaaS*, *local business*, and *brand awareness*.
+- **Minimal OAuth footprint:** Manifest scopes stay strictly sensitive-only (`spreadsheets.currentonly`, `script.container.ui`, `script.external_request`).
+- **Local browser test harness:** `dev/mock.html` stubs `google.script.run` against fixture payloads so UI and formula changes can be tested locally with zero Apps Script deployment lag.
+
+---
+
+## Data Flow
+
+```mermaid
+flowchart LR
+  A[Sheet Tabs: Google / Meta / TikTok / AppsFlyer / GA4 / Store] --> B[DataService.gs: Normalize ISO Dates & Floats]
+  B --> C[js_shared.html: Campaign Key Join & Goal Classifier]
+  C --> D[Safe Aggregation Engine: Recomputed Ratios & Vertical Presets]
+  D --> E[dashboard.html: KPI Cards, Funnels, Retention & Breakdowns]
+```
+
+---
+
+## Repository Structure
 
 | File | Ships to Apps Script | Purpose |
-|------|---|---------|
-| `Code.gs` | yes | Menu, dialogs, version and update check, AI proxy, authorize() helper |
-| `ConfigService.gs` | yes | Chunked config storage in Document Properties, legacy migration |
-| `DataService.gs` | yes | Sheet reading, normalization, auto-detection, zero-config first run |
-| `License.gs` | yes | Optional Gumroad license check (disabled until a product id is set) |
+| --- | --- | --- |
+| `Code.gs` | yes | Menu, modal dialogs, version/update check, optional AI proxy, `authorize()` helper |
+| `ConfigService.gs` | yes | Chunked config storage in Document Properties (under 9 KB limit) + legacy migration |
+| `DataService.gs` | yes | Sheet reading, normalization, header auto-detection, zero-config first run |
+| `License.gs` | yes | Optional Gumroad license check (disabled by default) |
 | `Demo.gs` | yes | Seeded demo data generator plus demo configuration |
-| `js_shared.html` | yes | Shared client JS: campaign key join, goal parser, formula engine, aggregation safety, vertical presets |
-| `sidebar.html` | yes | Config wizard: Sources, Fields, Display, Actions |
-| `dashboard.html` | yes | The dashboard (Chart.js, Tom Select, dark and light themes) |
-| `setApiKey.html` | yes | AI endpoint and key settings |
-| `appsscript.json` | yes | Manifest. Scopes stay sensitive-only: currentonly, container.ui, external_request |
-| `dev/` | no | Local test harness, fixtures, QA gate, sample-workbook and package builders |
-| `product/` | no | Listing copy, landing copy, buyer guide, license text |
+| `js_shared.html` | yes | Campaign key join, goal parser, formula engine, aggregation safety, vertical presets |
+| `sidebar.html` | yes | Configuration wizard: Sources, Fields, Display, Actions |
+| `dashboard.html` | yes | Interactive dashboard (Chart.js, Tom Select, dark and light themes) |
+| `setApiKey.html` | yes | Optional BYOK AI endpoint and key settings |
+| `appsscript.json` | yes | Manifest with minimal sensitive-only OAuth scopes |
+| `dev/` | no | Local test harness, fixtures, QA ship gate, sample-workbook builder |
+| `product/` | no | Bilingual install guide (`product/INSTALL.md`), buyer guide & docs |
 
-## Architecture
+---
 
-Server (Apps Script) reads configured tabs once per load, normalizes dates to
-ISO and numbers to floats, and returns compact arrays. The client joins ads
-rows with MMP and web-analytics rows by a normalized campaign key, classifies
-goals from naming-convention rules, and does all filtering and aggregation in
-the dialog. Source types: ads (paid and organic), mmp (attribution), web
-(analytics), and store (commerce, with product and category breakdown). Config lives in Document Properties, chunked under the 9 KB per
-property limit.
+## Local Development & QA Gate
 
-Aggregation safety: every metric carries an aggregation type. Base metrics
-sum. Ratios (CTR, CPC, ROAS and friends) are always recomputed from summed
-components and never summed themselves. Averages (ARPU, DAU/MAU, frequency)
-average across rows and are labeled as such. Unique counts show a dash for
-totals. The sidebar detects rate-like column headers on mapping and picks a
-safe aggregation with an explanation.
-
-Vertical presets (ecommerce, lead generation, mobile app, SaaS, local,
-awareness) seed KPI selection, metric labels, section layout and insight
-benchmarks. Everything a preset sets remains editable.
-
-## Development
-
-```
+```bash
 node dev/test_dataservice.js   # runs the real .gs code against fixture tabs, writes dev/payload.json
 node dev/server.js             # serve repo, then open http://localhost:8787/dev/mock.html
-node dev/qa_scan.js            # ship gate: AI-writing tells, dashes, emoji in shipped files
-node dev/make_sample_xlsx.js   # build product/BiutyDash-Sample-Data.xlsx (needs: npm install)
-node dev/package.js            # build dist/BiutyDash-v<version>.zip (regenerates the sample workbook)
+node dev/qa_scan.js            # ship gate: scans shipped files for writing/format issues
+node dev/make_sample_xlsx.js   # build product/BiutyDash-Sample-Data.xlsx (requires npm install)
+node dev/package.js            # build dist/BiutyDash-v<version>.zip
 ```
 
-`dev/mock.html` runs the full dashboard in a browser against fixture data with
-`google.script.run` stubbed, so client changes are testable without touching
-Apps Script.
-
-## Selling notes
-
-Sold as a file bundle (the ZIP from `dev/package.js`). Buyers install it
-themselves the standard Apps Script way: open their Google Sheet, Extensions,
-Apps Script, create the files, paste each one in, save, reload, then run once
-and grant consent. `product/INSTALL.md` walks them through it in English and
-Bahasa Indonesia. There is no automated deployment and no third-party service
-in the buyer's path; the dev-only helpers here never ship. Buyers fetch updates
-by re-downloading (the dashboard shows a notice when `UPDATE_INFO_URL` in
-`Code.gs` points at a version JSON). The Gumroad license
-check in `License.gs` activates when `GUMROAD_PRODUCT_ID` is set; it is a
-deterrent against casual resharing, not copy protection, and it fails open so
-a network problem never locks out a buyer. Keep scopes sensitive-only: do not
-enable the Sheets Advanced Service or call Google REST APIs with a token, both
-of which escalate to restricted scopes and, on the Marketplace route, a paid
-annual security assessment.
-
-### Distribution plan
-
-- International storefront: Gumroad, USD 9.99 launch pricing (license keys
-  come from here when licensing is switched on; currently sold without keys,
-  buyers get a no-resale notice instead).
-- Indonesian storefront: Mayar or Lynk.id, Rp 99.000 with a 50% launch promo
-  capped at the first 10 buyers. No license keys for now; the package ships a
-  bilingual NOTICE.txt against resharing. Switch the license system on (set
-  GUMROAD_PRODUCT_ID) once sales justify it. Keep the delivered ZIP identical
-  on all stores so updates stay one build.
-- Promotion: adkivo.my.id and databridge.id for the marketing pages
-  (`product/landing.md` is the draft copy), azzamadie.me for the personal
-  angle: build-in-public posts, tutorials, and the demo video. Point every
-  channel at the same checkout links and keep UTM tags on them so GA4 shows
-  which site sells.
-- Keep the GitHub repository private. The repository contains the entire
-  product; a public repo is a free copy of the thing being sold.
-
-Roadmap options, in the order the economics favor them: move core logic behind
-a Web App on the seller account (hides code, enables instant updates and real
-license enforcement), then a Google Workspace Marketplace listing (OAuth
-verification takes 2 to 3 weeks; billing must stay external).
+See `product/INSTALL.md` for step-by-step installation into any Google Sheet (English and Bahasa Indonesia).
